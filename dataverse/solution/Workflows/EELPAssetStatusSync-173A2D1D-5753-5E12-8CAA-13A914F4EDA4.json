@@ -1,0 +1,738 @@
+{
+  "name": "EELP Asset Status Sync",
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "displayName": "EELP Asset Status Sync",
+    "state": "Stopped",
+    "description": "Keeps the asset register status aligned with assignments (Active to Assigned, Returned to Available, Lost to Retired), blocks double assignment and grants the assignee read access to their assignment. Dataverse variant.",
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_office365users": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Users"
+        },
+        "api": {
+          "name": "shared_office365users"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "EELP Administrator Mailbox (eelp_AdministratorEmail)": {
+          "type": "String",
+          "defaultValue": "eelp-administrators@example.com",
+          "metadata": {
+            "description": "Receives failure notifications and Error items.",
+            "schemaName": "eelp_AdministratorEmail"
+          }
+        },
+        "EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)": {
+          "type": "String",
+          "defaultValue": "human-resources@example.com",
+          "metadata": {
+            "description": "Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded.",
+            "schemaName": "eelp_HumanResourcesMailbox"
+          }
+        },
+        "EELP Finance Mailbox (eelp_FinanceMailbox)": {
+          "type": "String",
+          "defaultValue": "finance-operations@example.com",
+          "metadata": {
+            "description": "Receives payment requests for approved claims.",
+            "schemaName": "eelp_FinanceMailbox"
+          }
+        },
+        "EELP Finance Approvers (eelp_FinanceApprovers)": {
+          "type": "String",
+          "defaultValue": "finance.approver@example.com",
+          "metadata": {
+            "description": "Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides).",
+            "schemaName": "eelp_FinanceApprovers"
+          }
+        },
+        "EELP IT Service Mailbox (eelp_ItServiceMailbox)": {
+          "type": "String",
+          "defaultValue": "it-service@example.com",
+          "metadata": {
+            "description": "Assignee of IT onboarding tasks.",
+            "schemaName": "eelp_ItServiceMailbox"
+          }
+        },
+        "EELP Facilities Mailbox (eelp_FacilitiesMailbox)": {
+          "type": "String",
+          "defaultValue": "facilities@example.com",
+          "metadata": {
+            "description": "Assignee of Facilities onboarding tasks.",
+            "schemaName": "eelp_FacilitiesMailbox"
+          }
+        },
+        "EELP Workplace URL (eelp_ApplicationUrl)": {
+          "type": "String",
+          "defaultValue": "https://apps.powerapps.com/",
+          "metadata": {
+            "description": "Deep link to the published EELP Workplace app.",
+            "schemaName": "eelp_ApplicationUrl"
+          }
+        },
+        "EELP Approvals Center URL (eelp_ApprovalsCenterUrl)": {
+          "type": "String",
+          "defaultValue": "https://make.powerautomate.com/approvals/received",
+          "metadata": {
+            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "schemaName": "eelp_ApprovalsCenterUrl"
+          }
+        },
+        "EELP Expense Thresholds (eelp_ExpenseThresholds)": {
+          "type": "String",
+          "defaultValue": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
+          "metadata": {
+            "description": "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.",
+            "schemaName": "eelp_ExpenseThresholds"
+          }
+        },
+        "EELP Visitor Retention Days (eelp_VisitorRetentionDays)": {
+          "type": "Float",
+          "defaultValue": 30,
+          "metadata": {
+            "description": "Days after the visit date before visitor personal data is redacted.",
+            "schemaName": "eelp_VisitorRetentionDays"
+          }
+        },
+        "EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)": {
+          "type": "Float",
+          "defaultValue": 10,
+          "metadata": {
+            "description": "Largest accepted attachment.",
+            "schemaName": "eelp_MaxAttachmentMegabytes"
+          }
+        }
+      },
+      "triggers": {
+        "When_an_item_changes": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 4,
+              "interval": "PT10S",
+              "minimumInterval": "PT5S",
+              "maximumInterval": "PT1H"
+            },
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 4,
+              "subscriptionRequest/entityname": "eelp_assetassignment",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/runas": 3
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          },
+          "conditions": [
+            {
+              "expression": "@and(not(equals(triggerOutputs()?['body/eelp_assignmentstatus'], 100000003)), or(empty(coalesce(triggerOutputs()?['body/eelp_correlationid'], '')), not(equals(triggerOutputs()?['body/eelp_assignmentstatus'], 100000000))))"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Initialize_Outcome": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varOutcome",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Initialize_DecisionBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Outcome": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionComment": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionComment",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionBy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionOn": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionOn",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionComment": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Approver": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApprover",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionOn": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_ApproverLogin": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApproverLogin",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Approver": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_AuditNote": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varAuditNote",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_ApproverLogin": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_QueueIds": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varQueueIds",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Main": {
+          "type": "Scope",
+          "actions": {
+            "Get_Asset": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_assets",
+                  "$filter": "eelp_name eq '@{triggerOutputs()?['body/eelp_assettag']}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Condition_Asset_Found": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Asset')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Get_Active_Assignments": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_assetassignments",
+                      "$filter": "eelp_assettag eq '@{triggerOutputs()?['body/eelp_assettag']}' and eelp_assignmentstatus eq 100000000",
+                      "$top": 5
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Condition_Already_Assigned": {
+                  "type": "If",
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@equals(triggerOutputs()?['body/eelp_assignmentstatus'], 100000000)",
+                          true
+                        ]
+                      },
+                      {
+                        "greater": [
+                          "@length(body('Get_Active_Assignments')?['value'])",
+                          1
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Flag_Double_Assignment": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_assetassignments",
+                          "recordId": "@triggerOutputs()?['body/eelp_assetassignmentid']",
+                          "item/eelp_assignmentstatus": 100000003,
+                          "item/eelp_auditnote": "Asset @{triggerOutputs()?['body/eelp_assettag']} already has an active assignment. Return it before assigning it again.",
+                          "item/eelp_correlationid": "@{workflow()?['run']?['name']}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Compose_Target_Status": {
+                        "type": "Compose",
+                        "inputs": "@if(equals(triggerOutputs()?['body/eelp_assignmentstatus'], 100000000), 'Assigned', if(equals(triggerOutputs()?['body/eelp_assignmentstatus'], 100000001), 'Available', 'Retired'))",
+                        "runAfter": {}
+                      },
+                      "Condition_Status_Differs": {
+                        "type": "If",
+                        "expression": {
+                          "not": {
+                            "equals": [
+                              "@first(body('Get_Asset')?['value'])?['eelp_assetstatus']",
+                              "@if(equals(outputs('Compose_Target_Status'), 'Available'), 100000000, if(equals(outputs('Compose_Target_Status'), 'Assigned'), 100000001, if(equals(outputs('Compose_Target_Status'), 'Maintenance'), 100000002, if(equals(outputs('Compose_Target_Status'), 'Retired'), 100000003, 0))))"
+                            ]
+                          }
+                        },
+                        "actions": {
+                          "Update_Asset_Status": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_commondataserviceforapps",
+                                "operationId": "UpdateRecord",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                              },
+                              "parameters": {
+                                "entityName": "eelp_assets",
+                                "recordId": "@first(body('Get_Asset')?['value'])?['eelp_assetid']",
+                                "item/eelp_assetstatus": "@if(equals(outputs('Compose_Target_Status'), 'Available'), 100000000, if(equals(outputs('Compose_Target_Status'), 'Assigned'), 100000001, if(equals(outputs('Compose_Target_Status'), 'Maintenance'), 100000002, if(equals(outputs('Compose_Target_Status'), 'Retired'), 100000003, 0))))"
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {}
+                        },
+                        "runAfter": {
+                          "Compose_Target_Status": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Condition_First_Processing": {
+                        "type": "If",
+                        "expression": "@empty(coalesce(triggerOutputs()?['body/eelp_correlationid'], ''))",
+                        "actions": {
+                          "Ensure_Assignee_User": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_commondataserviceforapps",
+                                "operationId": "ListRecords",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                              },
+                              "parameters": {
+                                "entityName": "systemusers",
+                                "$filter": "internalemailaddress eq '@{triggerOutputs()?['body/eelp_assigneeemail']}'",
+                                "$top": 1
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {}
+                          },
+                          "Break_Assignee_Inheritance": {
+                            "type": "Compose",
+                            "inputs": "Dataverse rows have no inherited permissions; ownership is assigned instead.",
+                            "runAfter": {
+                              "Ensure_Assignee_User": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Grant_Assignee_Access": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_commondataserviceforapps",
+                                "operationId": "UpdateRecord",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                              },
+                              "parameters": {
+                                "entityName": "eelp_assetassignments",
+                                "recordId": "@triggerOutputs()?['body/eelp_assetassignmentid']",
+                                "item/ownerid": "systemusers(@{first(body('Ensure_Assignee_User')?['value'])?['systemuserid']})"
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {
+                              "Break_Assignee_Inheritance": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Stamp_Assignment": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_commondataserviceforapps",
+                                "operationId": "UpdateRecord",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                              },
+                              "parameters": {
+                                "entityName": "eelp_assetassignments",
+                                "recordId": "@triggerOutputs()?['body/eelp_assetassignmentid']",
+                                "item/eelp_correlationid": "@{workflow()?['run']?['name']}"
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {
+                              "Grant_Assignee_Access": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Send_Assignment_Email": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_office365",
+                                "operationId": "SendEmailV2",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                              },
+                              "parameters": {
+                                "emailMessage/To": "@{triggerOutputs()?['body/eelp_assigneeemail']}",
+                                "emailMessage/Subject": "Asset assigned to you: @{triggerOutputs()?['body/eelp_assettag']}",
+                                "emailMessage/Body": "<p>Asset @{triggerOutputs()?['body/eelp_assettag']} is recorded as assigned to you from @{triggerOutputs()?['body/eelp_assigneddate']}. Review it under My assets in EELP Workplace.</p>",
+                                "emailMessage/Importance": "Normal"
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {
+                              "Stamp_Assignment": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {}
+                        },
+                        "runAfter": {
+                          "Condition_Status_Differs": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_Active_Assignments": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Flag_Unknown_Asset": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "UpdateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_assetassignments",
+                        "recordId": "@triggerOutputs()?['body/eelp_assetassignmentid']",
+                        "item/eelp_assignmentstatus": 100000003,
+                        "item/eelp_auditnote": "Asset tag @{triggerOutputs()?['body/eelp_assettag']} does not exist in the asset register.",
+                        "item/eelp_correlationid": "@{workflow()?['run']?['name']}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Asset": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_QueueIds": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Catch": {
+          "type": "Scope",
+          "actions": {
+            "Update_Item_Error_Status": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_assetassignments",
+                  "recordId": "@triggerOutputs()?['body/eelp_assetassignmentid']",
+                  "item/eelp_assignmentstatus": 100000003,
+                  "item/eelp_auditnote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified."
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Send_Failure_Notification": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                  "emailMessage/Subject": "EELP flow failure: Asset Assignments item @{triggerOutputs()?['body/eelp_assetassignmentid']}",
+                  "emailMessage/Body": "<p>The automated processing of item @{triggerOutputs()?['body/eelp_assetassignmentid']} in Asset Assignments failed.</p><p>Run: @{workflow()?['run']?['name']}</p><p>Diagnostic detail: @{string(result('Scope_Main'))}</p>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Update_Item_Error_Status": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Scope_Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Terminate_Failed": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "EELP_PROCESSING_FAILED",
+              "message": "EELP Asset Status Sync failed. See Scope_Catch for diagnostics."
+            }
+          },
+          "runAfter": {
+            "Scope_Catch": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

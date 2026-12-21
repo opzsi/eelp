@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
-"""EELP consistency validator. Checks template, flows, Dataverse definitions, app spec, scripts and docs.
-Run: python3 tests/validate.py   (exit code 0 = pass)"""
-import csv, hashlib, json, os, re, subprocess, sys
+"""EELP validator. Run: python3 tests/validate.py   (exit code 0 = pass)
+
+The validator never writes into the repository: it regenerates every artefact into a temporary directory and
+compares it with the committed files, then checks structure, security, flows (by simulation), data source
+separation, app specification rules, scripts and documentation. It verifies at the end that `git status` is
+unchanged by its own run."""
+import csv, filecmp, glob, json, os, re, shutil, subprocess, sys, tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+import schema as S  # noqa: E402
+import flowsim  # noqa: E402
+
 PNP = "{http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema}"
-errors, notes = [], []
+errors, notes, stats = [], [], {}
 
 
 def err(msg):
@@ -22,402 +31,593 @@ def exists(*p):
     return os.path.exists(os.path.join(ROOT, *p))
 
 
-REQUIRED_LISTS = ["New Hire Requests", "Onboarding Tasks", "Leave Requests", "Leave Balances", "Assets", "Asset Assignments",
-                  "Visitors", "Expense Claims", "Document Approvals"]
-LIBRARY = "Onboarding Documents"
-MODULES = {"Employee Onboarding", "Leave Management", "Asset Management", "Visitor Management", "Expense Claim", "Document Approval"}
-BUILTIN_CLASH = {"JobTitle", "Department", "StartDate", "TaskStatus", "Status", "Company", "Description", "Manager", "DueDate", "Priority"}
-BUILTIN_VIEW_FIELDS = {"LinkTitle", "Modified", "Created", "DocIcon", "LinkFilename", "Title", "Editor", "Author"}
+def git_status():
+    try:
+        return subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, capture_output=True, text=True, timeout=60).stdout
+    except Exception:
+        return None
 
-# ------------------------------------------------------------------ 0. generated artefacts are current
-def hashes():
-    out = {}
-    for rel in ["template/eelp.pnp.xml", "dataverse/tables.json", "dataverse/mapping.csv", "app/app-spec.md",
-                "flow/onboarding-approval.json", "flow/leave-approval.json", "flow/expense-approval.json"]:
-        out[rel] = hashlib.sha256(open(os.path.join(ROOT, rel), "rb").read()).hexdigest() if exists(rel) else None
+
+STATUS_BEFORE = git_status()
+ALL_LISTS = [l["title"] for l in S.LISTS]
+LIBRARY = S.LIBRARY["title"]
+GROUPS = [g for g, _ in S.GROUPS]
+
+# ================================================================== 0. regeneration drift (temp directory, no repo writes)
+import build  # noqa: E402
+tmp = tempfile.mkdtemp(prefix="eelp-validate-")
+try:
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build.py"), "--out", tmp], capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        err("tools/build.py --out failed: " + r.stderr[-600:])
+    else:
+        def walk_files(base, rel):
+            p = os.path.join(base, rel)
+            if os.path.isfile(p):
+                return {rel}
+            out = set()
+            for dp, dn, fns in os.walk(p):
+                for f in fns:
+                    out.add(os.path.relpath(os.path.join(dp, f), base))
+            return out
+        compared = 0
+        for rel in build.GENERATED:
+            gen, repo = walk_files(tmp, rel), walk_files(ROOT, rel)
+            for f in sorted(gen - repo):
+                err("Generated file %s is missing from the repository (run python3 tools/build.py)." % f)
+            for f in sorted(repo - gen):
+                err("%s is in a generated folder but is not produced by tools/build.py (stale or hand-made file)." % f)
+            for f in sorted(gen & repo):
+                compared += 1
+                if not filecmp.cmp(os.path.join(tmp, f), os.path.join(ROOT, f), shallow=False):
+                    err("%s differs from tools/schema.py output (hand edit or stale build; run python3 tools/build.py)." % f)
+        stats["generated files compared"] = compared
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+# ================================================================== 1. template
+CT_ID_ITEM = re.compile(r"^0x0100[0-9A-F]{32}$")
+CT_ID_DOC = re.compile(r"^0x010100[0-9A-F]{32}$")
+BUILTIN_CT = {"0x01": "Item", "0x0101": "Document", "0x0120": "Folder"}
+
+
+def check_content_type_ids(ids):
+    """ids: list of (name, id). Returns error strings. Each ID = parent ID + '00' + 32 hex digits; parent must resolve."""
+    out, seen = [], {}
+    known = dict(BUILTIN_CT)
+    known.update({i: n for n, i in ids})
+    for name, cid in ids:
+        if cid in seen:
+            out.append("Duplicate content type ID %s (%s and %s)." % (cid, seen[cid], name))
+        seen[cid] = name
+        if not re.match(r"^0x[0-9A-Fa-f]+$", cid):
+            out.append("Content type %s: ID %s is not hexadecimal." % (name, cid))
+            continue
+        parents = [p for p in known if cid.upper().startswith(p.upper()) and p.upper() != cid.upper()]
+        parent = max(parents, key=len) if parents else None
+        rest = cid[len(parent):] if parent else None
+        if parent is None or not re.match(r"^00[0-9A-F]{32}$", rest or ""):
+            out.append("Content type %s: ID %s is not <parent>00<32 hex digits>; the parent does not resolve or the GUID part has %d digits."
+                       % (name, cid, len(rest or cid) - 2))
+        if not (CT_ID_ITEM.match(cid) or CT_ID_DOC.match(cid)):
+            out.append("Content type %s: ID %s is neither an item child (0x0100 + 32 hex) nor a document child (0x010100 + 32 hex)." % (name, cid))
     return out
 
 
-before = hashes()
-r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "build.py")], capture_output=True, text=True)
-if r.returncode != 0:
-    err("tools/build.py failed: " + r.stderr[-400:])
-elif before != hashes():
-    err("Generated artefacts were out of date with tools/schema.py (they have been regenerated; review and commit).")
-
-# ------------------------------------------------------------------ 1. template
-tpl_fields = {}   # internal name -> (id, type, choices)
-list_fields = {}  # list title -> set of field names (incl Title)
-list_choices = {}  # field -> choices
+tpl_fields, list_fields, list_choices, tpl_lists = {}, {}, {}, {}
 try:
-    root = ET.parse(os.path.join(ROOT, "template", "eelp.pnp.xml")).getroot()
+    tpl_text = read("template", "eelp.pnp.xml")
+    root = ET.fromstring(tpl_text.encode("utf-8"))
 except Exception as e:  # noqa
     err("template/eelp.pnp.xml is not well-formed XML: %s" % e)
-    root = None
+    root, tpl_text = None, ""
 if root is not None:
-    for f in root.iter(PNP + "SiteFields"):
-        for fld in f:
-            n = fld.get("Name")
-            ch = [c.text for c in fld.iter("CHOICE")]
-            tpl_fields[n] = (fld.get("ID", "").strip("{}").lower(), fld.get("Type"), ch)
-            if not n.startswith("Eelp"):
-                err("Custom field '%s' lacks the Eelp prefix." % n)
-            if n in BUILTIN_CLASH:
-                err("Custom field '%s' clashes with a built-in column." % n)
-            if not fld.get("DisplayName"):
-                err("Site field %s has no DisplayName." % n)
-            d = fld.find("Default")
-            if ch and d is not None and d.text not in ch:
-                err("Default of %s is not one of its choices." % n)
+    pt = next(root.iter(PNP + "ProvisioningTemplate"))
+    if pt.get("BaseSiteTemplate") != "SITEPAGEPUBLISHING#0":
+        err("Template BaseSiteTemplate must be SITEPAGEPUBLISHING#0 (the reference site is a communication site).")
+    if "SITEPAGEPUBLISHING#0" not in tpl_text.split("<pnp:Provisioning")[0]:
+        err("Template header must declare SITEPAGEPUBLISHING#0 support.")
+    for fld in next(root.iter(PNP + "SiteFields")):
+        n = fld.get("Name")
+        ch = [c.text for c in fld.iter("CHOICE")]
+        tpl_fields[n] = dict(id=fld.get("ID", "").strip("{}").lower(), type=fld.get("Type"), choices=ch, display=fld.get("DisplayName"), el=fld)
+        list_choices[n] = ch
+        if not n.startswith("Eelp"):
+            err("Custom field '%s' lacks the Eelp prefix." % n)
+        if n in S.BUILTIN_CLASH:
+            err("Custom field '%s' clashes with a built-in column." % n)
+        d = fld.find("Default")
+        if ch and d is not None and d.text not in ch:
+            err("Default of %s is not one of its choices." % n)
+    if "EelpBalanceYear" in tpl_fields and tpl_fields["EelpBalanceYear"]["el"].get("Decimals") != "0":
+        err("Balance Year must be a whole number (Decimals=\"0\").")
+    du = tpl_fields.get("EelpDocumentUrl", {})
+    if du.get("type") != "URL" or du.get("display") != "Document URL":
+        err("EelpDocumentUrl must be a URL (hyperlink) column displayed as 'Document URL'.")
+    if tpl_fields.get("EelpTaskState", {}).get("display") != "Task Status":
+        err("EelpTaskState must be displayed as 'Task Status' (internal name unchanged).")
+    if tpl_fields.get("EelpDepartment", {}).get("el") is not None and tpl_fields["EelpDepartment"]["el"].find("Default") is not None:
+        err("Department must not have a default value (no silent HR default).")
+    for n_, f_ in tpl_fields.items():
+        if f_["el"].get("EnforceUniqueValues") or f_["el"].get("Indexed"):
+            err("Site column %s sets Indexed or EnforceUniqueValues; uniqueness is a list setting applied by Deploy-EELP.ps1." % n_)
+    cts = []
     for ct in root.iter(PNP + "ContentType"):
+        cts.append((ct.get("Name"), ct.get("ID")))
         for fr in ct.iter(PNP + "FieldRef"):
             if fr.get("DisplayName") is not None:
                 err("ContentType %s: FieldRef %s must not carry DisplayName." % (ct.get("Name"), fr.get("Name")))
-            n = fr.get("Name")
-            if n not in tpl_fields:
-                err("ContentType %s references unknown field %s." % (ct.get("Name"), n))
-            elif fr.get("ID", "").lower() != tpl_fields[n][0]:
-                err("ContentType %s: FieldRef %s ID does not match the site field." % (ct.get("Name"), n))
-    titles = []
+            if fr.get("Name") not in tpl_fields:
+                err("ContentType %s references unknown field %s." % (ct.get("Name"), fr.get("Name")))
+            elif fr.get("ID", "").lower() != tpl_fields[fr.get("Name")]["id"]:
+                err("ContentType %s: FieldRef %s ID does not match the site field." % (ct.get("Name"), fr.get("Name")))
+    for e in check_content_type_ids(cts):
+        err(e)
+    if len({n for n, _ in cts}) != len(cts):
+        err("Duplicate content type names.")
+    stats["content types"] = len(cts)
+    # site groups and role definitions
+    site_groups = [g.get("Title") for g in root.iter(PNP + "SiteGroup")]
+    for g in GROUPS:
+        if g not in site_groups:
+            err("Template lacks SharePoint group %s." % g)
+    role_defs = {r.get("Name") for r in root.iter(PNP + "RoleDefinition")} | {"Read", "Contribute", "Edit", "Full Control"}
+    ct_by_id = {i: n for n, i in cts}
     for li in root.iter(PNP + "ListInstance"):
         t = li.get("Title")
-        titles.append(t)
-        names = {"Title"}
+        tpl_lists[t] = li
+        names = {"Title"} if li.get("TemplateType") == "100" else {"FileLeafRef"}
         refs = li.find(PNP + "FieldRefs")
-        if refs is None:
-            err("List %s has no FieldRefs." % t)
-            continue
-        for fr in refs:
-            n = fr.get("Name")
-            names.add(n)
+        for fr in refs if refs is not None else []:
+            names.add(fr.get("Name"))
             if not fr.get("DisplayName"):
-                err("List %s: FieldRef %s lacks DisplayName." % (t, n))
-            if n != "Title" and n not in tpl_fields:
-                err("List %s: FieldRef %s is not a defined site field." % (t, n))
+                err("List %s: FieldRef %s lacks DisplayName." % (t, fr.get("Name")))
+            if fr.get("Name") not in ("Title",) and fr.get("Name") not in tpl_fields:
+                err("List %s: FieldRef %s is not a site field." % (t, fr.get("Name")))
         list_fields[t] = names
+        for b in li.iter(PNP + "ContentTypeBinding"):
+            if b.get("ContentTypeID") not in ct_by_id:
+                err("List %s binds unknown content type %s." % (t, b.get("ContentTypeID")))
+        att = li.get("EnableAttachments")
+        if t in ("Leave Requests", "Expense Claims") and att != "true":
+            err("Attachments must be enabled on %s." % t)
+        if li.get("TemplateType") == "100" and t not in ("Leave Requests", "Expense Claims") and att != "false":
+            err("Attachments must be disabled on %s." % t)
         views = li.find(PNP + "Views")
-        if views is None or len(list(views)) < 1:
-            err("List %s has no views." % t)
+        vlist = list(views) if views is not None else []
+        if not any(v.get("DefaultView") == "TRUE" for v in vlist):
+            err("List %s has no default view." % t)
+        disp_names = {tpl_fields[n]["display"] for n in names if n in tpl_fields}
+        for v in vlist:
+            vn = v.get("DisplayName")
+            q = ET.tostring(v.find("Query"), encoding="unicode") if v.find("Query") is not None else ""
+            if re.search(r">\s*(19|20)\d{2}\s*<", q):
+                err("List %s view %s filters on a literal year." % (t, vn))
+            if re.search(r"\d", vn) or vn in ("All Items", "Current Year") or re.match(r"^Open .*(Status|State)$", vn) or vn in disp_names \
+                    or any(vn == "Open " + d for d in disp_names):
+                err("List %s view name '%s' is technical; use business language such as 'Awaiting Decision'." % (t, vn))
+            for vf in v.iter("FieldRef"):
+                if vf.get("Name") not in names | {"LinkTitle", "Modified", "Created", "DocIcon", "LinkFilename", "Title", "Editor", "Author"}:
+                    err("List %s view %s references unknown field %s." % (t, vn, vf.get("Name")))
+        sec = li.find(PNP + "Security")
+        if sec is None or sec.find(PNP + "BreakRoleInheritance") is None:
+            err("List %s has no list-level security (BreakRoleInheritance)." % t)
         else:
-            if not any(v.get("DefaultView") == "TRUE" for v in views):
-                err("List %s has no default view." % t)
-            for v in views:
-                for vf in v.iter("FieldRef"):
-                    n = vf.get("Name")
-                    if n not in names and n not in BUILTIN_VIEW_FIELDS:
-                        err("List %s view %s references unknown field %s." % (t, v.get("DisplayName"), n))
+            for ra in sec.iter(PNP + "RoleAssignment"):
+                if ra.get("Principal") not in GROUPS + ["{associatedownergroup}"]:
+                    err("List %s assigns permissions to unknown principal %s." % (t, ra.get("Principal")))
+                if ra.get("RoleDefinition") not in role_defs:
+                    err("List %s uses unknown permission level %s." % (t, ra.get("RoleDefinition")))
         if t == LIBRARY:
-            fo = [f.get("Name") for f in li.iter(PNP + "Folder")]
-            if len(fo) < 3:
-                err("Library %s must define department folders." % LIBRARY)
-    for need in REQUIRED_LISTS + [LIBRARY]:
-        if need not in titles:
-            err("Template lacks list/library '%s'." % need)
-    for fname, (_, _, ch) in tpl_fields.items():
-        list_choices[fname] = ch
+            folders = list(li.iter(PNP + "Folder"))
+            if len(folders) < 5:
+                err("Library must define the five department folders.")
+            for fo in folders:
+                if fo.find(PNP + "Security") is None:
+                    err("Department folder %s has no unique permissions." % fo.get("Name"))
+    for need in ALL_LISTS + [LIBRARY]:
+        if need not in tpl_lists:
+            err("Template lacks list or library '%s'." % need)
+    for need in S.ORIGINAL_LISTS:
+        if tpl_lists.get(need) is not None and tpl_lists[need].get("Url") != [l["url"] for l in S.LISTS if l["title"] == need][0]:
+            err("List URL of %s changed; deployed list URLs must not change." % need)
+    for need in ("ContentType ID=\"0x010000",):
+        if need in tpl_text:
+            err("Template contains an invalid 0x010000-form content type ID.")
+    stats["template lists"] = len(tpl_lists)
 
-TPL_LISTS = set(REQUIRED_LISTS)
-# Status values (choices) per field for later checks
+# self-test: a reverted ID must be detected
+_bad = check_content_type_ids([("Probe", "0x010000" + "0" * 32)])
+if not _bad:
+    err("Validator self-test failed: the 0x010000 content type ID form was not detected.")
 
-# ------------------------------------------------------------------ 2. flows
-FLOWS = ["onboarding-approval.json", "leave-approval.json", "expense-approval.json"]
-EELP = re.compile(r"\bEelp[A-Za-z0-9]+\b")
-for fn in FLOWS:
+# ================================================================== 2. plan and security matrix
+plan = None
+try:
+    plan = json.loads(read("template", "eelp-plan.json"))
+except Exception as e:  # noqa
+    err("template/eelp-plan.json invalid: %s" % e)
+if plan:
+    if {l["title"] for l in plan["lists"]} != set(ALL_LISTS):
+        err("Plan lists differ from the template.")
+    if {g["name"] for g in plan["groups"]} != set(GROUPS):
+        err("Plan groups differ from the five EELP groups.")
+    led = [l for l in plan["lists"] if l["title"] == "Leave Balance Transactions"]
+    if not led or "EelpIdempotencyKey" not in led[0]["uniqueColumns"]:
+        err("The ledger list must enforce a unique Idempotency Key (plan uniqueColumns).")
+    own = [l["title"] for l in plan["lists"] if l["itemSecurity"] == "own"]
+    for need in ("Leave Requests", "Expense Claims"):
+        if need not in own:
+            err("%s must use own-item security." % need)
+if exists("docs", "security-model.md"):
+    sm = read("docs", "security-model.md")
+    sm_matrix = sm.split("## 4. Permission matrix")[1].split("\n## ")[0] if "## 4. Permission matrix" in sm else ""
+    rows = {m.group(1).strip(): [c.strip() for c in m.group(2).split("|")] for m in re.finditer(r"^\| ([^|]+) \| [^|]+ \| (.+) \|$", sm_matrix, re.M)}
+    for l in S.LISTS:
+        row = rows.get(l["title"])
+        if not row:
+            err("Security matrix lacks list %s." % l["title"])
+            continue
+        for g, cell in zip(GROUPS, row):
+            want = l["security"].get(g, "No access")
+            if cell != want:
+                err("Security matrix %s/%s says %s, template grants %s." % (l["title"], g, cell, want))
+        li = tpl_lists.get(l["title"])
+        if li is not None:
+            granted = {ra.get("Principal"): ra.get("RoleDefinition") for ra in li.iter(PNP + "RoleAssignment") if ra.get("Principal") != "{associatedownergroup}"}
+            if granted != l["security"]:
+                err("Template security of %s differs from the schema." % l["title"])
+    if LIBRARY + " (library)" not in rows:
+        err("Security matrix lacks the %s library." % LIBRARY)
+    for need in ("Manager item grants", "Department folder permissions", "Scale limits", "50,000", "5,000", "Override List Behaviors"):
+        if need not in sm:
+            err("docs/security-model.md lacks '%s'." % need)
+else:
+    err("docs/security-model.md is missing.")
+
+# ================================================================== 3. Dataverse model and solution
+dv = None
+try:
+    dv = json.loads(read("dataverse", "tables.json"))
+except Exception as e:  # noqa
+    err("dataverse/tables.json invalid: %s" % e)
+dv_names, dv_logical, dv_plural, dv_singular, dv_sets = set(), set(), set(), set(), set()
+if dv:
+    by_list = {t["sharePointList"]: t for t in dv["tables"] if t["sharePointList"]}
+    if set(by_list) != set(ALL_LISTS):
+        err("Dataverse tables and SharePoint lists differ: %s" % sorted(set(by_list) ^ set(ALL_LISTS)))
+    if not any(t.get("sharePointLibrary") == LIBRARY for t in dv["tables"]):
+        err("Dataverse model lacks the onboarding document table (library equivalent).")
+    for t in dv["tables"]:
+        dv_plural.add(t["pluralDisplayName"]); dv_singular.add(t["displayName"]); dv_logical.add(t["logicalName"]); dv_sets.add(t["entitySetName"])
+        dv_names.add(t["primaryColumn"]["displayName"])
+        dv_logical.add(t["primaryColumn"]["logicalName"])
+        for c in t["columns"]:
+            dv_logical.add(c["logicalName"]); dv_names.add(c["displayName"])
+            if c["type"] == "Choice":
+                labels = [x["label"] for x in c["choices"]]
+                if labels != list_choices.get(c["sharePointColumn"]):
+                    err("Choice values of %s differ between SharePoint and Dataverse." % c["sharePointColumn"])
+                if any(x["value"] != S.option_value(c["sharePointColumn"], x["label"]) for x in c["choices"]):
+                    err("Option values of %s do not follow the publisher prefix." % c["logicalName"])
+        for r_ in t["relationships"]:
+            dv_logical.add(r_["lookupColumn"]["logicalName"])
+            if r_["referencedTable"] not in {x["logicalName"] for x in dv["tables"]}:
+                err("Relationship %s references an unknown table." % r_["name"])
+        if t["sharePointList"]:
+            cols = {c["sharePointColumn"] for c in t["columns"] if c["type"] != "File"}
+            if cols != list_fields.get(t["sharePointList"], set()) - {"Title"}:
+                err("Dataverse table %s columns differ from the list: %s" % (t["logicalName"], sorted(cols ^ (list_fields.get(t["sharePointList"], set()) - {"Title"}))))
+    led = by_list.get("Leave Balance Transactions")
+    if not led or not any(k["columns"] == ["eelp_idempotencykey"] for k in led["alternateKeys"]):
+        err("The ledger table must have an alternate key on eelp_idempotencykey.")
+    for t_ in ("Leave Requests", "Expense Claims"):
+        if t_ in by_list and not any(c["type"] == "File" for c in by_list[t_]["columns"]):
+            err("Dataverse table for %s lacks a file column." % t_)
+    if sum(len(t["relationships"]) for t in dv["tables"]) < 3:
+        err("Dataverse model must define at least three relationships.")
+    if len(dv.get("businessRules", [])) < 5:
+        err("Dataverse model must define the business rules.")
+    rows_csv = list(csv.DictReader(open(os.path.join(ROOT, "dataverse", "mapping.csv"), encoding="utf-8")))
+    if len(rows_csv) != sum(len(t["columns"]) + 1 + len(t["relationships"]) for t in dv["tables"]):
+        err("dataverse/mapping.csv row count does not match tables.json.")
+SOL = os.path.join(ROOT, "dataverse", "solution")
+if os.path.isdir(SOL):
+    xml_ok = 0
+    for f in glob.glob(os.path.join(SOL, "**", "*.xml"), recursive=True):
+        try:
+            ET.parse(f)
+            xml_ok += 1
+        except Exception as e:  # noqa
+            err("%s is not well-formed XML: %s" % (os.path.relpath(f, ROOT), e))
+    stats["solution XML files"] = xml_ok
     try:
-        d = json.load(open(os.path.join(ROOT, "flow", fn), encoding="utf-8"))
+        sx = ET.parse(os.path.join(SOL, "Other", "Solution.xml")).getroot()
+        man = sx.find("SolutionManifest")
+        if man.findtext("UniqueName") != S.SOLUTION_UNIQUE_NAME or man.find("Publisher").findtext("CustomizationPrefix") != "eelp" or man.find("Publisher").findtext("UniqueName") != "eelp":
+            err("Solution.xml must declare unique name EELPCore and publisher eelp.")
+        rc = [(x.get("type"), x.get("schemaName") or x.get("id")) for x in man.iter("RootComponent")]
+        if dv:
+            for t in dv["tables"]:
+                if ("1", t["logicalName"]) not in rc:
+                    err("Solution.xml lacks root component for table %s." % t["logicalName"])
+        if len([x for x in rc if x[0] == "20"]) != 5:
+            err("Solution.xml must include the five security roles.")
+        if len([x for x in rc if x[0] == "29"]) != len(glob.glob(os.path.join(SOL, "Workflows", "*.json"))):
+            err("Solution.xml workflow components differ from Workflows/.")
+        if len([x for x in rc if x[0] == "380"]) != len(os.listdir(os.path.join(SOL, "environmentvariabledefinitions"))):
+            err("Solution.xml environment variable components differ from environmentvariabledefinitions/.")
     except Exception as e:  # noqa
-        err("flow/%s invalid JSON: %s" % (fn, e))
-        continue
-    p = d.get("properties", {})
-    definition = p.get("definition", {})
-    if "$schema" not in definition or "triggers" not in definition or "actions" not in definition:
-        err("flow/%s is not in workflow definition format." % fn)
-        continue
-    trig = list(definition["triggers"].values())[0]
-    conds = trig.get("runtimeConfiguration", {}).get("conditions", [])
-    if not conds:
-        err("flow/%s has no trigger condition." % fn)
-    acts = definition["actions"]
-    for need in ("Scope_Main", "Scope_Catch", "Terminate_Failed"):
-        if need not in acts:
-            err("flow/%s lacks %s." % (fn, need))
-    if "Scope_Catch" in acts and set(acts["Scope_Catch"].get("runAfter", {}).get("Scope_Main", [])) != {"Failed", "TimedOut"}:
-        err("flow/%s: Scope_Catch must run after Scope_Main Failed and TimedOut." % fn)
-    t = acts.get("Terminate_Failed", {})
-    if t.get("type") != "Terminate" or t.get("inputs", {}).get("runStatus") != "Failed":
-        err("flow/%s: Terminate_Failed must terminate with status Failed." % fn)
-    text = json.dumps(d)
-    ops = re.findall(r'"operationId": "(\w+)"', text)
-    for need in ("SendEmailV2", "PatchItem"):
-        if need not in ops:
-            err("flow/%s lacks a %s action." % (fn, need))
-    if fn.startswith("onboarding") and "PostItem" not in ops:
-        err("flow/onboarding-approval.json must create onboarding tasks (PostItem).")
-    catch_text = json.dumps(acts.get("Scope_Catch", {}))
-    if "SendEmailV2" not in catch_text or "PatchItem" not in catch_text:
-        err("flow/%s: Scope_Catch must set an error status and send an email." % fn)
-    for tok in set(EELP.findall(text)):
-        if tok not in tpl_fields:
-            err("flow/%s references unknown column %s." % (fn, tok))
+        err("dataverse/solution/Other/Solution.xml cannot be read: %s" % e)
+    cust = read("dataverse", "solution", "Other", "Customizations.xml")
+    for ln, c, d, sc in S.CONNECTION_REFERENCES:
+        if sc in ("both", "dataverse") and ln not in cust:
+            err("Customizations.xml lacks connection reference %s." % ln)
+    if dv:
+        for t in dv["tables"]:
+            p = os.path.join(SOL, "Entities", t["logicalName"], "Entity.xml")
+            if not os.path.exists(p):
+                err("Solution lacks Entities/%s/Entity.xml." % t["logicalName"])
+                continue
+            ex = open(p, encoding="utf-8").read()
+            for c in t["columns"]:
+                if "<LogicalName>%s</LogicalName>" % c["logicalName"] not in ex:
+                    err("Entity.xml of %s lacks column %s." % (t["logicalName"], c["logicalName"]))
+            for k in t["alternateKeys"]:
+                if k["logicalName"] not in ex:
+                    err("Entity.xml of %s lacks alternate key %s." % (t["logicalName"], k["name"]))
+    roles = json.loads(read("dataverse", "security-roles.json"))["roles"]
+    if sorted(roles) != sorted(S.DV_ROLE_NAMES):
+        err("Security roles must be %s." % S.DV_ROLE_NAMES)
+    for role in S.DV_ROLE_NAMES:
+        p = os.path.join(SOL, "Roles", role + ".xml")
+        if not os.path.exists(p):
+            err("Solution lacks Roles/%s.xml." % role)
+            continue
+        rx = ET.parse(p).getroot()
+        privs = {(x.get("name"), x.get("level")) for x in rx.iter("RolePrivilege")}
+        for ent, pr in roles[role].items():
+            for k, lvl in pr.items():
+                if ("prv%s%s" % (k, ent), lvl) not in privs:
+                    err("Role %s XML lacks %s on %s at %s." % (role, k, ent, lvl))
+    if roles["EELP Employee"].get("eelp_leavebalancetransaction"):
+        err("EELP Employee must have no privilege on the ledger table.")
+    if roles["EELP Employee"].get("eelp_leaverequest", {}).get("Read") != "Basic":
+        err("EELP Employee must read only own leave requests (Basic).")
+    for f in glob.glob(os.path.join(SOL, "Workflows", "*.json")):
+        try:
+            json.load(open(f, encoding="utf-8"))
+        except Exception as e:  # noqa
+            err("%s invalid JSON: %s" % (os.path.relpath(f, ROOT), e))
+else:
+    err("dataverse/solution/ is missing.")
+if exists("dataverse", "migration-guide.md"):
+    g = read("dataverse", "migration-guide.md")
+    for need in ("pac solution pack", "pac solution import", "Why SharePoint is the default", "Data migration", "Flows", "Licensing"):
+        if need not in g:
+            err("dataverse/migration-guide.md lacks '%s'." % need)
+else:
+    err("dataverse/migration-guide.md is missing.")
 
-    def walk(o):
-        if isinstance(o, dict):
-            params = o.get("parameters")
-            if isinstance(params, dict) and "table" in params:
-                tv = params["table"]
-                m_ = re.match(r"@parameters\('([^']+)'\)$", tv)
-                if m_:
-                    tv = definition["parameters"].get(m_.group(1), {}).get("defaultValue")
-                if tv not in TPL_LISTS:
-                    err("flow/%s references unknown list '%s'." % (fn, params["table"]))
-                if "retryPolicy" not in (o.get("inputs") or {}) and False:
-                    pass
-                for k, v in params.items():
-                    m = re.match(r"item/(Eelp\w+)/Value$", k)
-                    if m and isinstance(v, str) and not v.startswith("@"):
-                        if v not in list_choices.get(m.group(1), []):
-                            err("flow/%s writes '%s' which is not a choice of %s." % (fn, v, m.group(1)))
-            for v in o.values():
-                walk(v)
-        elif isinstance(o, list):
-            for v in o:
-                walk(v)
-    walk(definition)
-    for m in re.finditer(r"equals\([^,]*?(Eelp\w+)/Value'\], '([^']+)'\)", text):
-        if m.group(2) not in list_choices.get(m.group(1), []):
-            err("flow/%s compares %s with unknown choice '%s'." % (fn, m.group(1), m.group(2)))
+# ================================================================== 4. flows
+import build_flows  # noqa: E402
+FLOW_FILES = [fn for fn, _ in build_flows.FLOWS]
+APPROVAL_FLOWS = ["leave-approval.json", "expense-approval.json", "document-approval.json", "onboarding-approval.json", "visitor-host-approval.json"]
+ESCALATING = ["leave-approval.json", "expense-approval.json", "document-approval.json", "onboarding-approval.json"]
+MANAGER_CHECKED = ["leave-approval.json", "expense-approval.json", "onboarding-approval.json"]
+SERIAL_FLOWS = ["leave-balance-posting.json", "asset-status-sync.json", "leave-balance-access.json", "operations-maintenance.json"]
+env_names = {e[0] for e in S.ENV_VARS}
 
 
-# ---- flow extras: retry, environment variables, idempotency, simulated trigger tests
-def all_actions(defn):
-    out = {}
-    def rec(a):
-        for k, v in a.items():
-            out[k] = v
-            for key in ("actions",):
-                if isinstance(v.get(key), dict):
-                    rec(v[key])
-            if isinstance(v.get("else"), dict) and isinstance(v["else"].get("actions"), dict):
-                rec(v["else"]["actions"])
-    rec(defn["actions"])
+def all_actions(acts, out=None):
+    out = {} if out is None else out
+    for k, v in acts.items():
+        out[k] = v
+        for sub in ("actions",):
+            if isinstance(v.get(sub), dict):
+                all_actions(v[sub], out)
+        if isinstance(v.get("else"), dict):
+            all_actions(v["else"].get("actions", {}), out)
+        if isinstance(v.get("cases"), dict):
+            for c in v["cases"].values():
+                all_actions(c.get("actions", {}), out)
+        if isinstance(v.get("default"), dict):
+            all_actions(v["default"].get("actions", {}), out)
     return out
 
 
-flow_defs = {}
-for fn in FLOWS:
-    try:
-        flow_defs[fn] = json.load(open(os.path.join(ROOT, "flow", fn), encoding="utf-8"))["properties"]["definition"]
-    except Exception:
-        continue
-for fn, defn in flow_defs.items():
-    for name, a in all_actions(defn).items():
-        if a.get("type") == "OpenApiConnection":
-            rp = a["inputs"].get("retryPolicy", {})
-            if rp.get("type") not in ("exponential", "fixed", "none"):
-                err("flow/%s action %s lacks a retry policy." % (fn, name))
-            if name != "Start_Manager_Approval" and rp.get("type") != "exponential":
-                err("flow/%s action %s must use an exponential retry policy." % (fn, name))
-    for k in defn["parameters"]:
-        if k.startswith("EELP ") and not re.search(r"\(eelp_\w+\)$", k):
-            err("flow/%s parameter %s is not an environment variable name." % (fn, k))
-if "onboarding-approval.json" in flow_defs:
-    aa = all_actions(flow_defs["onboarding-approval.json"])
-    if "Get_Existing_Tasks" not in aa or "Condition_Tasks_Missing" not in aa:
-        err("Onboarding flow lacks the idempotency check for task creation.")
-if exists("flow", "environment-variables.json"):
-    ev = json.load(open(os.path.join(ROOT, "flow", "environment-variables.json"), encoding="utf-8"))
-    schema_names = {e["schemaName"] for e in ev["environmentVariables"]}
-    for need in ["eelp_SiteUrl"] + ["eelp_List" + t.replace(" ", "") for t in REQUIRED_LISTS]:
-        if need not in schema_names:
-            err("Environment variable %s is not defined." % need)
-    for e in ev["environmentVariables"]:
-        if e["schemaName"].startswith("eelp_List") and e["defaultValue"] not in TPL_LISTS:
-            err("Environment variable %s does not point to a template list." % e["schemaName"])
-else:
-    err("flow/environment-variables.json is missing.")
-
-
-def eval_condition(expr, item):
-    def T(path):
-        return item.get(path[len("body/"):])
-    e = expr.lstrip("@")
-    e = re.sub(r"triggerOutputs\(\)\?\['(body/[^']+)'\]", lambda m: "T(%r)" % m.group(1), e)
-    e = re.sub(r"\b(or|and|not)\(", lambda m: m.group(1) + "_(", e)
-    env = dict(T=T, or_=lambda *a: any(a), and_=lambda *a: all(a), not_=lambda x: not x, equals=lambda a, b: a == b,
-               coalesce=lambda *a: next((x for x in a if x is not None), None))
-    return bool(eval(e, {"__builtins__": {}}, env))
-
-
-if exists("flow", "test-cases.json"):
-    tc = json.load(open(os.path.join(ROOT, "flow", "test-cases.json"), encoding="utf-8"))["cases"]
-    per = {}
-    for c in tc:
-        per.setdefault(c["flow"], []).append(c)
-        defn = flow_defs.get(c["flow"])
-        if not defn:
-            err("Test case %s references unknown flow." % c["id"])
-            continue
-        cond = list(defn["triggers"].values())[0]["runtimeConfiguration"]["conditions"][0]["expression"]
-        for k, v in c["triggerItem"].items():
-            m_ = re.match(r"(Eelp\w+)/Value$", k)
-            if m_:
-                if v not in list_choices.get(m_.group(1), []):
-                    err("Test %s uses invalid choice %s for %s." % (c["id"], v, m_.group(1)))
-            elif k.startswith("Eelp") and k not in tpl_fields:
-                err("Test %s uses unknown column %s." % (c["id"], k))
+EELP = re.compile(r"\bEelp[A-Za-z0-9]+\b")
+flow_defs, flow_names = {"sharepoint": {}, "dataverse": {}}, {}
+for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow", "dataverse"))):
+    for fn in FLOW_FILES:
+        rel = os.path.join(folder, fn)
         try:
-            fires = eval_condition(cond, c["triggerItem"])
-        except Exception as ex_:
-            err("Test %s: trigger condition could not be evaluated: %s" % (c["id"], ex_))
+            d = json.loads(read(rel))
+        except Exception as e:  # noqa
+            err("%s invalid JSON: %s" % (rel, e))
             continue
-        if fires != c["triggerFires"]:
-            err("Test %s: trigger condition returns %s, expected %s." % (c["id"], fires, c["triggerFires"]))
-        names = all_actions(defn)
-        for a in c["actionsExecuted"] + c["actionsNotExecuted"]:
-            if a not in names:
-                err("Test %s references unknown action %s." % (c["id"], a))
-        if c["triggerFires"] and not c["expectedOutcome"]:
-            err("Test %s lacks an expected outcome." % c["id"])
-    for fn in FLOWS:
-        cs = per.get(fn, [])
-        if len(cs) < 5:
-            err("flow/%s has fewer than 5 test cases." % fn)
-        if not any(not c["triggerFires"] for c in cs):
-            err("flow/%s has no non-firing (loop guard or filter) test case." % fn)
-        if not any(c["simulatedFailure"] for c in cs):
-            err("flow/%s has no failure-path test case." % fn)
-else:
-    err("flow/test-cases.json is missing.")
-if not exists("docs", "flow-deployment-guide.md"):
-    err("docs/flow-deployment-guide.md is missing.")
-else:
-    g = read("docs", "flow-deployment-guide.md")
-    for need in ("Connection references", "Environment variables", "Approvals", "Retry", "Concurrency", "Idempotency", "Test cases"):
-        if need.lower() not in g.lower():
-            err("Flow deployment guide lacks '%s'." % need)
+        definition = d["properties"]["definition"]
+        flow_defs[variant][fn] = definition
+        flow_names.setdefault(fn, set()).add(d["properties"]["displayName"])
+        acts = definition["actions"]
+        for need in ("Scope_Main", "Scope_Catch", "Terminate_Failed"):
+            if need not in acts:
+                err("%s lacks %s." % (rel, need))
+        if set(acts.get("Scope_Catch", {}).get("runAfter", {}).get("Scope_Main", [])) != {"Failed", "TimedOut"}:
+            err("%s: Scope_Catch must run after Scope_Main Failed and TimedOut." % rel)
+        trig = list(definition["triggers"].values())[0]
+        runs = trig.get("runtimeConfiguration", {}).get("concurrency", {}).get("runs")
+        if fn in APPROVAL_FLOWS and runs != build_flows.APPROVAL_RUNS:
+            err("%s: approval flows wait for days per run and must allow %d parallel runs, found %s." % (rel, build_flows.APPROVAL_RUNS, runs))
+        if fn in SERIAL_FLOWS and runs != 1:
+            err("%s: trigger concurrency must be 1 (single writer)." % rel)
+        if trig.get("type") == "OpenApiConnection" and not trig.get("conditions"):
+            err("%s: list trigger has no trigger condition." % rel)
+        aa = all_actions(acts)
+        text = json.dumps(d)
+        for name, a in aa.items():
+            if a.get("type") == "OpenApiConnection":
+                op = a["inputs"]["host"]["operationId"]
+                rp = a["inputs"].get("retryPolicy", {}).get("type")
+                if op == "StartAndWaitForAnApproval":
+                    if rp != "none":
+                        err("%s %s: approval actions must not retry." % (rel, name))
+                    if a.get("limit", {}).get("timeout") != "P7D":
+                        err("%s %s: approval timeout must be P7D." % (rel, name))
+                    if a["inputs"]["parameters"].get("ApprovalCreationInput/enableReassignment") is not False:
+                        err("%s %s: reassignment must be disabled so the directory approver cannot be bypassed." % (rel, name))
+                elif rp != "exponential":
+                    err("%s %s: connector actions must use exponential retry." % (rel, name))
+            if a.get("type") == "Foreach" and a.get("runtimeConfiguration", {}).get("concurrency", {}).get("repetitions") != 1:
+                err("%s %s: loops must run one repetition at a time." % (rel, name))
+        for m in re.finditer(r"parameters\('([^']+) \((eelp_\w+)\)'\)", text):
+            if m.group(2) not in env_names:
+                err("%s uses unknown environment variable %s." % (rel, m.group(2)))
+            elif "%s (%s)" % (m.group(1), m.group(2)) not in definition["parameters"]:
+                err("%s references parameter %s that it does not declare." % (rel, m.group(1)))
+        if variant == "sharepoint":
+            for tok in set(EELP.findall(text)):
+                if tok not in tpl_fields:
+                    err("%s references unknown column %s." % (rel, tok))
+            for name, a in aa.items():
+                p = a.get("inputs", {}).get("parameters", {}) if isinstance(a.get("inputs"), dict) else {}
+                tv = p.get("table") if isinstance(p, dict) else None
+                if isinstance(tv, str):
+                    m = re.match(r"@parameters\('([^']+)'\)$", tv)
+                    val = definition["parameters"].get(m.group(1), {}).get("defaultValue") if m else tv
+                    if val not in ALL_LISTS + [LIBRARY]:
+                        err("%s %s targets unknown list %s." % (rel, name, tv))
+                for k, v in (p.items() if isinstance(p, dict) else []):
+                    m = re.match(r"item/(Eelp\w+)/Value$", k)
+                    if m and isinstance(v, str) and not v.startswith("@"):
+                        if v not in list_choices.get(m.group(1), []):
+                            err("%s %s writes '%s', not a choice of %s." % (rel, name, v, m.group(1)))
+            for m in re.finditer(r"equals\([^,()]*?(Eelp\w+)/Value'\], '([^']+)'\)", text):
+                if m.group(2) not in list_choices.get(m.group(1), []):
+                    err("%s compares %s with unknown choice '%s'." % (rel, m.group(1), m.group(2)))
+        else:
+            for tok in set(re.findall(r"\beelp_[a-z0-9]+\b", text)):
+                if tok not in dv_logical and tok not in dv_sets and tok + "id" not in {x + "id" for x in dv_logical} and not tok.endswith("_key") \
+                        and tok not in {e[0].lower() for e in S.ENV_VARS} and not any(tok == t_["logicalName"] + "id" for t_ in (dv or {}).get("tables", [])):
+                    err("%s references unknown Dataverse name %s." % (rel, tok))
+            if "shared_sharepointonline" in text:
+                err("%s (Dataverse variant) uses the SharePoint connector." % rel)
+        # functional structure
+        if fn in APPROVAL_FLOWS:
+            if "StartAndWaitForAnApproval" not in text:
+                err("%s lacks a StartAndWaitForAnApproval action." % rel)
+            if any(a.get("type") == "Wait" for a in aa.values()):
+                err("%s must not wait inside the approval run; reminders are sent by the maintenance flow." % rel)
+            if not any(n.startswith("Create_") and n.endswith("_Queue_Item") for n in aa) or not any(n.startswith("Grant_") and "Approver" in n for n in aa):
+                err("%s must create an Approval Queue item and grant the approver access." % rel)
+            for f_ in ("EelpDecisionBy", "EelpDecisionOn", "EelpCorrelationId", "EelpAuditNote") if variant == "sharepoint" else ("eelp_decisionby", "eelp_decisionon", "eelp_correlationid", "eelp_auditnote"):
+                if f_ not in text:
+                    err("%s does not write the audit field %s." % (rel, f_))
+        if fn in ESCALATING and "Get_Escalation_Manager" not in aa:
+            err("%s lacks escalation to the manager's manager." % rel)
+        if fn in MANAGER_CHECKED:
+            if aa.get("Get_Directory_Manager", {}).get("inputs", {}).get("host", {}).get("operationId") != "Manager_V2":
+                err("%s must re-derive the manager server-side with Get manager (V2)." % rel)
+            if "Flag_Manager_Mismatch" not in aa or "Notify_HR_Manager_Mismatch" not in aa or "Flag_No_Manager" not in aa:
+                err("%s must reject a manager mismatch or a missing manager to Human Resources." % rel)
+            elif "Error" not in json.dumps(aa["Flag_Manager_Mismatch"]) and str(S.option_value("EelpLeaveStatus", "Error"))[:4] not in json.dumps(aa["Flag_Manager_Mismatch"]):
+                err("%s: a manager mismatch must set status Error." % rel)
+        if fn == "document-approval.json" and "Get_Matrix_Rule" not in aa:
+            err("%s must resolve the approver from the Approval Matrix." % rel)
+        if fn == "expense-approval.json":
+            for need in ("Get_Receipts", "Condition_Receipt_Present", "Stage_Finance", "Get_Receipts_Before_Finance"):
+                if need not in aa:
+                    err("%s lacks %s." % (rel, need))
+        if fn == "leave-approval.json":
+            for need in ("Get_Existing_Deduction", "Condition_Deduction_Missing", "Create_Deduction_Entry", "Create_Reversal_Entry", "Get_Existing_Reversal", "Get_Balance_Precheck"):
+                if need not in aa:
+                    err("%s lacks %s." % (rel, need))
+        if fn == "operations-maintenance.json":
+            for need in ("Get_Reminders_Due", "Send_Approval_Reminder", "Stamp_Reminder", "Get_Unverified_LeaveRequests", "Flag_Unverified_ExpenseClaims"):
+                if need not in aa:
+                    err("%s lacks %s." % (rel, need))
+        if fn == "request-action.json" and "Condition_LeaveRequests_Owner" not in aa:
+            err("%s must check that the caller owns the request." % rel)
+        if fn == "leave-balance-posting.json":
+            if "Condition_Already_Applied" not in aa or "max(0, add(" not in text or "Get_Entry" not in aa:
+                err("%s must check applied keys, re-read the entry and floor the balance at zero." % rel)
+    stats["%s flows" % variant] = len(flow_defs[variant])
+for fn in FLOW_FILES:
+    if len(flow_names.get(fn, set())) != 1:
+        err("%s: SharePoint and Dataverse variants must share one display name (the app calls it by name)." % fn)
+    sp_a = set(all_actions(flow_defs["sharepoint"].get(fn, {}).get("actions", {})))
+    dv_a = set(all_actions(flow_defs["dataverse"].get(fn, {}).get("actions", {})))
+    adapter_only = {"Get_Creator", "Get_HR_Group", "Grant_Contract_HR", "Get_Admin_Group", "Grant_Contract_Admin"}
+    if sp_a ^ dv_a:
+        diff = sorted(x for x in (sp_a ^ dv_a) - adapter_only if not x.endswith("_Creator"))
+        if diff:
+            err("%s: SharePoint and Dataverse variants differ in actions %s." % (fn, diff[:6]))
+ev = json.loads(read("flow", "environment-variables.json"))
+if {e["schemaName"] for e in ev["environmentVariables"]} != env_names:
+    err("flow/environment-variables.json differs from the schema.")
 
-# ------------------------------------------------------------------ 3. dataverse parity
+# ---- simulation of every scenario
+cases = json.loads(read("flow", "test-cases.json"))["cases"]
+sp_defs = flow_defs["sharepoint"]
+fails = 0
+for c in cases:
+    errs, _sim = flowsim.run_scenario(sp_defs, S.FIELDS, c)
+    if errs:
+        fails += 1
+        for e in errs[:4]:
+            err("Flow scenario %s (%s): %s" % (c["id"], c["title"], e))
+stats["flow scenarios executed"] = len(cases)
+stats["flow scenarios passed"] = len(cases) - fails
+REQUIRED_SCENARIOS = {"double run": "LV-03", "failure after ledger": "LV-04", "failure after balance update": "LV-05", "insufficient balance": "LV-06", "reversal": "LV-08",
+                      "approve": "LV-01", "reject": "LV-02", "timeout and escalation": "LV-15", "finance stage": "EX-04", "missing receipt": "EX-02",
+                      "manager mismatch": "LV-11", "no manager": "LV-12", "matrix mismatch": "DA-02", "host approval": "VS-02", "asset sync": "AS-01",
+                      "requester cannot act on another request": "RA-02", "reminder after 3 days": "MT-05", "approval set outside the flow": "MT-06",
+                      "per-currency threshold": "EX-12", "balance read grant": "BA-01"}
+ids = {c["id"] for c in cases}
+for what, cid in REQUIRED_SCENARIOS.items():
+    if cid not in ids:
+        err("Flow scenario %s (%s) is missing." % (cid, what))
+for fn in FLOW_FILES:
+    if not any(c["flow"] == fn for c in cases):
+        err("No scenario exercises %s." % fn)
+# ---- sensitivity self-test: the simulator must catch a broken idempotency guard and a broken approval timeout
+import copy as _copy  # noqa: E402
+by_id = {c["id"]: c for c in cases}
+mut = _copy.deepcopy(sp_defs)
 try:
-    dv = json.load(open(os.path.join(ROOT, "dataverse", "tables.json"), encoding="utf-8"))
-except Exception as e:  # noqa
-    dv = None
-    err("dataverse/tables.json invalid: %s" % e)
-dv_names = set()   # quoted display names allowed in formulas
-dv_logical = set()
-dv_plural = set()
-dv_singular = set()
-if dv:
-    dvlists = {t["sharePointList"]: t for t in dv["tables"]}
-    if set(dvlists) != TPL_LISTS:
-        err("Dataverse tables and SharePoint lists differ: %s" % sorted(set(dvlists) ^ TPL_LISTS))
-    if {t["module"] for t in dv["tables"]} != MODULES:
-        err("Dataverse modules differ from the six data modules.")
-    for lt, t in dvlists.items():
-        dv_plural.add(t["pluralDisplayName"])
-        dv_singular.add(t["displayName"])
-        dv_logical.add(t["logicalName"])
-        dv_names.add(t["primaryColumn"]["displayName"])
-        cols = {c["sharePointColumn"]: c for c in t["columns"]}
-        sp_cols = list_fields.get(lt, set()) - {"Title"}
-        if set(cols) != sp_cols:
-            err("Dataverse table %s columns differ from SharePoint list: %s" % (lt, sorted(set(cols) ^ sp_cols)))
-        seen = set()
-        for c in t["columns"]:
-            dv_logical.add(c["logicalName"])
-            dv_names.add(c["displayName"])
-            if not c["logicalName"].startswith("eelp_"):
-                err("Dataverse column %s lacks eelp_ prefix." % c["logicalName"])
-            if c["displayName"] in seen:
-                err("Duplicate Dataverse display name %s in %s." % (c["displayName"], lt))
-            seen.add(c["displayName"])
-            if c["type"] == "Choice" and c.get("choices") != list_choices.get(c["sharePointColumn"]):
-                err("Choice values of %s differ between SharePoint and Dataverse." % c["sharePointColumn"])
-        for rel in t.get("relationships", []):
-            dv_logical.add(rel["lookupColumn"]["logicalName"])
-            dv_names.add(rel["lookupColumn"]["displayName"])
-            if rel["referencedTable"] not in {x["logicalName"] for x in dv["tables"]}:
-                err("Relationship %s references an unknown table." % rel["name"])
-    rel_total = sum(len(t.get("relationships", [])) for t in dv["tables"])
-    if rel_total < 2:
-        err("Dataverse model must define relationships.")
-    rows = list(csv.DictReader(open(os.path.join(ROOT, "dataverse", "mapping.csv"), encoding="utf-8")))
-    expected = sum(len(t["columns"]) + 1 + len(t["relationships"]) for t in dv["tables"])
-    if len(rows) != expected:
-        err("dataverse/mapping.csv has %d rows, expected %d." % (len(rows), expected))
-    if not exists("dataverse", "migration-guide.md"):
-        err("dataverse/migration-guide.md is missing.")
-    else:
-        g = read("dataverse", "migration-guide.md")
-        for h in ("Why SharePoint is the default", "Data migration", "Flows"):
-            if h not in g:
-                err("migration-guide.md lacks section '%s'." % h)
+    pa = all_actions(mut["leave-balance-posting.json"]["actions"])
+    pa["Condition_Already_Applied"]["expression"] = "@false"
+    if not flowsim.run_scenario(mut, S.FIELDS, by_id["LV-05"])[0]:
+        err("Simulator self-test: removing the applied-key check was not detected.")
+    mut = _copy.deepcopy(sp_defs)
+    la = all_actions(mut["leave-approval.json"]["actions"])
+    la["Start_Manager_Approval"]["limit"]["timeout"] = "P30D"
+    if not flowsim.run_scenario(mut, S.FIELDS, by_id["LV-15"])[0]:
+        err("Simulator self-test: changing the approval timeout was not detected.")
+    mut = _copy.deepcopy(sp_defs)
+    ea = all_actions(mut["expense-approval.json"]["actions"])
+    ea["Condition_Receipt_Present"]["expression"] = "@true"
+    if not flowsim.run_scenario(mut, S.FIELDS, by_id["EX-02"])[0]:
+        err("Simulator self-test: removing the receipt check was not detected.")
+    stats["simulator self-tests"] = 3
+except KeyError as e:
+    err("Simulator self-test could not run: %s" % e)
 
-# ------------------------------------------------------------------ 4. app spec
-spec = read("app", "app-spec.md")
-blocks = re.findall(r"```powerfx\n(.*?)\n```", spec, re.S)
+# ================================================================== 5. app specifications
+SPECS = {"ALL": "app-spec.md", "SP": "app-spec-sharepoint.md", "DV": "app-spec-dataverse.md"}
+CONTROL_RE = re.compile(r"\b((?:con|gal|lbl|txt|dd|dp|rdo|btn|ico|cmb|chk|att)[A-Z][A-Za-z0-9]*_[A-Z][a-z])\b")
+REQUIRED_SCREENS = ["scrHome", "scrDashboard", "scrNewLeave", "scrMyRequests", "scrExpense", "scrManagerApprovals", "scrOnboarding", "scrAssets", "scrVisitors", "scrDocuments", "scrAdminDiagnostics"]
 SYSTEM_QUOTED = {"Modified On"}
-allowed_quoted = set(TPL_LISTS) | dv_plural | dv_singular | dv_names | SYSTEM_QUOTED
-connector_names = set(TPL_LISTS) | dv_plural
-CONTROL_RE = re.compile(r"\b((?:con|gal|lbl|txt|dd|dp|rdo|btn|ico|rec)[A-Z][A-Za-z0-9]*_[A-Z][a-z])\b")
-SCREEN_RE = re.compile(r"\bscr[A-Z][A-Za-z]+\b")
+enum_re = re.compile(r"^[A-Z][A-Za-z ]+ \(EELP [A-Za-z ]+\)$")
 
 
 def strip(b):
-    b = re.sub(r"//[^\n]*", "", b)
+    b = re.sub(r"(?m)^\s*//[^\n]*", "", b)
     return re.sub(r'"(?:[^"]|"")*"', '""', b)
 
 
-# declared controls and screens
-screens = re.findall(r"^### 8\.\d+ (.+?) \(`(scr\w+)`\)", spec, re.M)
-screen_names = {s for _, s in screens}
-for need in ("scrDashboard", "scrHome", "scrNewLeave", "scrMyRequests", "scrExpense", "scrManagerApprovals"):
-    if need not in screen_names:
-        err("App spec lacks screen %s." % need)
-controls = re.findall(r"^\| \d+ \| `(\w+)` \| ([^|]+) \| `(\w+)` \|", spec, re.M)
-control_names = [c[0] for c in controls]
-if len(control_names) != len(set(control_names)):
-    err("Duplicate control names in app spec: %s" % sorted({n for n in control_names if control_names.count(n) > 1}))
-for n, typ, parent in controls:
-    if not re.match(r"^(con|gal|lbl|txt|dd|dp|rdo|btn|ico|rec)[A-Z][A-Za-z0-9]*_[A-Z][a-z]$", n):
-        err("Control '%s' violates the naming convention." % n)
-    if not typ.strip():
-        err("Control %s has no type." % n)
-cset = set(control_names)
-for _, typ, parent in controls:
-    pass
-for n, typ, parent in controls:
-    if parent != "Screen" and parent not in cset:
-        err("Control %s has unknown parent %s." % (n, parent))
-
-REQUIRED_COLLECTIONS = ["colLeaveRequests", "colLeaveBalances", "colExpenseClaims", "colAssets", "colVisitors", "colApprovals"]
-declared_cols = set(re.findall(r"^\| `(col\w+)`", spec, re.M)) | {"colChartExpense"}
-if not blocks:
-    err("App spec has no Power Fx blocks.")
-onstart = next((b for b in blocks if 'Set(varDataSource, "SharePoint");' in b), None)
-if onstart is None:
-    err('App.OnStart must contain Set(varDataSource, "SharePoint");')
-else:
-    if not onstart.lstrip().startswith("// 1.") or onstart.index('Set(varDataSource, "SharePoint");') > 200:
-        err("varDataSource must be the first statement in App.OnStart.")
-    for c in REQUIRED_COLLECTIONS:
-        if "ClearCollect(%s," % c in onstart or ("Collect(%s," % c) in onstart:
-            pass
-        else:
-            err("App.OnStart does not load %s." % c)
-    m = re.search(r"// 6\.[^\n]*\n(.*)$", onstart, re.S)
-    loader = m.group(1).strip() if m else ""
-    if not loader:
-        err("Loader block not found in App.OnStart.")
-    else:
-        reloaders = [b for b in blocks if "Set(varLoadError" in b and b is not onstart]
-        if len(reloaders) < 2:
-            err("Reload actions (Home and Dashboard) must reuse the loader.")
-        for b in reloaders:
-            if loader not in b:
-                err("A Reload action differs from the App.OnStart loader.")
-
 def balanced(b):
-    b = re.sub(r"//[^\n]*", "", b)
+    b = re.sub(r"(?m)^\s*//[^\n]*", "", b)
     stack, i, inq = [], 0, False
     pairs = {")": "(", "}": "{", "]": "["}
     while i < len(b):
@@ -444,167 +644,364 @@ def balanced(b):
     return not stack and not inq
 
 
-for b in blocks:
-    if not balanced(b):
-        err("Unbalanced brackets or quotes in formula starting: %s" % b.strip()[:70].replace("\n", " "))
-
-used_collections, quoted_seen, sp_seen, dv_seen = set(), set(), False, False
-for b in blocks:
-    s = strip(b)
-    for tok in set(EELP.findall(s)):
-        if tok not in tpl_fields:
-            err("App spec formula references unknown column %s." % tok)
-    for q in re.findall(r"'([^']+)'", s):
-        quoted_seen.add(q)
-        if q not in allowed_quoted:
-            err("App spec formula references unknown quoted name '%s'." % q)
-    for tok in re.findall(r"\beelp_\w+", s):
-        if tok not in dv_logical:
-            err("App spec formula references unknown logical name %s." % tok)
-    for tok in re.findall(r"\bcol[A-Z]\w+", s):
-        if tok not in declared_cols:
-            err("App spec formula references undeclared collection %s." % tok)
-        used_collections.add(tok)
-    touches = [q for q in re.findall(r"'([^']+)'", s) if q in connector_names]
-    if touches and "varDataSource" not in s:
-        err("A formula binds directly to a connector table without the varDataSource switch: %s" % touches[:2])
-    if "Patch(" in s:
-        if "varDataSource" not in s:
-            err("A Patch is not wrapped in the varDataSource switch.")
-        sp_hit = any(("Patch('%s'" % t) in s for t in TPL_LISTS)
-        dv_hit = any(("Patch('%s'" % t) in s for t in dv_plural)
-        if not (sp_hit and dv_hit):
-            err("A Patch block lacks the SharePoint or the Dataverse branch.")
-    for m in CONTROL_RE.findall(s):
-        if m not in cset:
-            err("Formula references unknown control %s." % m)
-    for m in SCREEN_RE.findall(s):
-        if m not in screen_names:
-            err("Formula navigates to unknown screen %s." % m)
-    for m in re.findall(r"\bic_\w+_24_regular\b", s):
-        if ("`%s`" % m) not in spec.split("### 3.1")[1].split("## 4.")[0]:
-            err("Media %s is not in the icon registry." % m)
-        if m in ("",):
-            pass
-    sp_seen |= "Patch('" in s
-for c in REQUIRED_COLLECTIONS:
-    screen_use = [b for b in blocks if c in b and b is not onstart and "ClearCollect(" + c not in b]
-    if not screen_use:
-        err("Collection %s is never used by a screen formula." % c)
-# screens bind to collections: screen sections must reference collections
-for need_prop in ("**Items**",):
-    if need_prop not in spec:
-        err("No Items property blocks found.")
-if re.search(r"^\*\*(X|Y)\*\*$", spec, re.M):
-    err("Main layout must not use absolute X/Y positioning.")
-low = spec.lower()
-for kw in ("horizontal container", "vertical container", "breakpoint", "phone", "tablet", "desktop", "varbpphone", "varbptablet", "creator kit",
-           "segoe ui", "4 px", "fluent system icons", "layoutwrap", "wrapcount", "dropshadow", "ic_home_24_regular"):
-    if kw not in low:
-        err("App spec lacks '%s'." % kw)
-for title, name in screens:
-    sec = re.search(r"### 8\.\d+ %s \(`%s`\)(.*?)(?=\n### 8\.|\n## 9\.)" % (re.escape(title), name), spec, re.S)
-    if not sec:
-        err("Screen section %s not found." % name)
+specs = {}
+for mode, fn in SPECS.items():
+    if not exists("app", fn):
+        err("app/%s is missing." % fn)
         continue
-    t = sec.group(1)
-    for need in ("Phone", "Tablet", "Desktop", "Fluent icon", "_24_regular", "Horizontal container", "Vertical container", "OnVisible"):
-        if need not in t:
-            err("Screen %s section lacks '%s'." % (name, need))
-    if not re.search(r"\| `ico\w+_\w\w` \| Image", t):
-        err("Screen %s lacks Fluent icon image controls." % name)
-
-# ---- Fluent design and accessibility evidence
-def _lum(h):
-    h = h.lstrip("#")
-    f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-    r, g, b_ = [f(int(h[i:i + 2], 16) / 255) for i in (0, 2, 4)]
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b_
-
-
-def _ratio(a, b):
-    x, y = sorted([_lum(a), _lum(b)], reverse=True)
-    return (x + 0.05) / (y + 0.05)
-
-
-pairs = re.findall(r"^\| ([^|]+) \| `(#[0-9A-F]{6})` \| `(#[0-9A-F]{6})` \| ([0-9.]+):1 \| ([0-9.]+):1 \|$", spec, re.M)
-if len(pairs) < 12:
-    err("Contrast table incomplete (%d pairs)." % len(pairs))
-for n_, f_, b_, shown, need in pairs:
-    real = _ratio(f_, b_)
-    if abs(real - float(shown)) > 0.01:
-        err("Contrast ratio for '%s' is stated %s but computes %.2f." % (n_.strip(), shown, real))
-    if real < float(need):
-        err("Contrast '%s' is %.2f, below the required %s:1." % (n_.strip(), real, need))
-for kw in ("Typography scale", "Subtitle 2", "Body 1", "Caption 1", "Title 2", "Corner radius", "Elevation", "Stroke width", "StrokeAccessible",
-           "Accessibility requirements", "44 x 44", "AccessibleLabel", "TabIndex", "Creator Kit component", "Property mapping", "Fluent component mapping"):
-    if kw not in spec:
-        err("App spec lacks Fluent/accessibility item '%s'." % kw)
-for title, name in screens:
-    sec = re.search(r"### 8\.\d+ %s \(`%s`\)(.*?)(?=\n### 8\.|\n## 9\.)" % (re.escape(title), name), spec, re.S)
-    if not sec:
+    spec = read("app", fn)
+    specs[mode] = spec
+    tag = "app/" + fn
+    if not spec.startswith("# %s canvas app specification" % S.APP_NAME):
+        err("%s must be titled with the app name %s." % (tag, S.APP_NAME))
+    if re.search(r"EELP Employee\b(?!s)", spec):
+        err("%s still uses the old app name." % tag)
+    if mode == "SP" and re.search(r"dataverse", spec, re.I):
+        err("%s mentions Dataverse %d time(s); the SharePoint build must have none." % (tag, len(re.findall(r"dataverse", spec, re.I))))
+    if mode == "DV" and re.search(r"sharepoint", spec, re.I):
+        err("%s mentions SharePoint %d time(s); the Dataverse build must have none." % (tag, len(re.findall(r"sharepoint", spec, re.I))))
+    blocks = re.findall(r"```powerfx\n(.*?)\n```", spec, re.S)
+    screens = re.findall(r"^### 8\.\d+ (.+?) \(`(scr\w+)`\)", spec, re.M)
+    sn = {s for _, s in screens}
+    for need in REQUIRED_SCREENS:
+        if need not in sn:
+            err("%s lacks screen %s." % (tag, need))
+    controls = re.findall(r"^\| \d+ \| `(\w+)` \| ([^|]+) \| `(\w+)` \|", spec, re.M)
+    cnames = [c[0] for c in controls]
+    if len(cnames) != len(set(cnames)):
+        err("%s: duplicate control names %s." % (tag, sorted({n for n in cnames if cnames.count(n) > 1})[:5]))
+    cset = set(cnames)
+    ctype = {n: t.strip() for n, t, _ in controls}
+    for n, t, parent in controls:
+        if not re.match(r"^(con|gal|lbl|txt|dd|dp|rdo|btn|ico|cmb|chk|att)[A-Z][A-Za-z0-9]*_[A-Z][a-z]$", n):
+            err("%s: control %s violates the naming convention." % (tag, n))
+        if parent != "Screen" and parent not in cset:
+            err("%s: control %s has unknown parent %s." % (tag, n, parent))
+    declared = set(re.findall(r"^\| `(col\w+)`", spec, re.M))
+    tables = set(ALL_LISTS) if mode in ("ALL", "SP") else set()
+    tables |= dv_plural if mode in ("ALL", "DV") else set()
+    allowed_q = tables | dv_singular | dv_names | SYSTEM_QUOTED
+    onstart = next((b for b in blocks if "Set(varUserEmail" in b), None)
+    if onstart is None:
+        err("%s: App.OnStart not found." % tag)
         continue
-    t = sec.group(1)
-    if "**Accessibility**" not in t or "**Fluent component mapping**" not in t:
-        err("Screen %s lacks accessibility or Fluent component mapping tables." % name)
-        continue
-    acc = t.split("**Accessibility**")[1].split("**Properties**")[0]
-    mapped = set(re.findall(r"^\| `(\w+)` \| (?!Creator)", t.split("**Fluent component mapping**")[1].split("**Accessibility**")[0], re.M))
-    ctl_rows = re.findall(r"^\| \d+ \| `((?:btn|dd|dp|txt|rdo|gal)\w+)` \|", acc, re.M)
-    expected = [cn for cn, ty, par in controls if re.search(r"\| `%s` \|" % cn, t) and re.match(r"(btn|dd|dp|txt|rdo|gal)", cn)
-                and not cn.startswith("btnLeaveRecalc")]
-    if set(ctl_rows) != set(expected):
-        err("Screen %s accessibility table differs from interactive controls: %s" % (name, sorted(set(ctl_rows) ^ set(expected))))
-    for cn in expected:
-        if cn not in mapped:
-            err("Screen %s control %s lacks a Creator Kit mapping row." % (name, cn))
-    if len(re.findall(r"\| (?:btn|dd|dp|txt|rdo|gal)\w+` \| \"", acc)) and re.search(r"\| 0 \| 3[0-9] x", acc):
-        err("Touch target below minimum in %s." % name)
-for hdr in ("Naming conventions", "Data source switch", "Notification catalogue", "Acceptance tests", "Collections", "Responsive design system"):
-    if hdr.lower() not in low:
-        err("App spec lacks section %s." % hdr)
-if "Notify(" not in spec or spec.count("IfError(") < 5:
-    err("App spec must use IfError and Notify for error handling.")
-if "RemoveIf(" not in spec or "UpdateIf(" not in spec or "DateDiff(" not in spec:
-    err("App spec must include the decision and balance/overlap logic.")
-if "varLeaveOverlap" not in spec or "varLeaveAvailable" not in spec:
-    err("App spec lacks balance and overlap checks.")
-# both data sources used in the spec
-if not any(q in quoted_seen for q in TPL_LISTS):
-    err("App spec never uses SharePoint lists.")
-if not any(q in quoted_seen for q in dv_plural):
-    err("App spec never uses Dataverse tables.")
+    if mode == "ALL" and not onstart.startswith('// 1. Data source switch') or (mode == "ALL" and onstart.index('Set(varDataSource, "SharePoint");') > 200):
+        err("%s: varDataSource must be the first statement of App.OnStart." % tag)
+    if mode != "ALL" and "varDataSource" in spec:
+        err("%s: a single-source build must not contain the varDataSource switch." % tag)
+    loader = onstart.split("// 7.")[1] if "// 7." in onstart else ""
+    for b in blocks:
+        s = strip(b)
+        if not balanced(b):
+            err("%s: unbalanced brackets or quotes in formula starting: %s" % (tag, b.strip()[:80].replace("\n", " ")))
+        for tok in set(EELP.findall(s)):
+            if tok not in tpl_fields:
+                err("%s: unknown column %s." % (tag, tok))
+        for q in re.findall(r"'([^']+)'", s):
+            if q not in allowed_q and not enum_re.match(q):
+                err("%s: unknown quoted name '%s'." % (tag, q))
+        for tok in re.findall(r"\bcol[A-Z]\w+", s):
+            if tok not in declared:
+                err("%s: undeclared collection %s." % (tag, tok))
+        for m in CONTROL_RE.findall(s):
+            if m not in cset:
+                err("%s: formula references unknown control %s." % (tag, m))
+        for m in re.findall(r"\bscr[A-Z]\w+", s):
+            if m not in sn:
+                err("%s: formula navigates to unknown screen %s." % (tag, m))
+        for m in re.findall(r"\bic_\w+_24_regular\b", s):
+            if not exists("app", "media", m + ".svg"):
+                err("%s: media %s has no file in app/media." % (tag, m))
+        touches = [q for q in re.findall(r"'([^']+)'", s) if q in tables]
+        if mode == "ALL" and touches and "varDataSource" not in s:
+            err("%s: a formula uses a data source without the varDataSource switch: %s" % (tag, touches[:2]))
+        if "Patch(" in s and mode == "ALL":
+            sp_hit = any(("Patch('%s'" % t) in s for t in ALL_LISTS)
+            dv_hit = any(("Patch('%s'" % t) in s for t in dv_plural)
+            if not (sp_hit and dv_hit):
+                err("%s: a Patch block lacks the SharePoint or the Dataverse branch." % tag)
+    # screens bind collections: Items never name a data source
+    for sec_ in spec.split("\n#### `")[1:]:
+        cname = sec_.split("`", 1)[0]
+        im = re.search(r"\*\*Items\*\*\n```powerfx\n(.*?)\n```", sec_.split("\n### ")[0], re.S)
+        if im and not cname.startswith(("cmb",)) and any(("'%s'" % t) in im.group(1) for t in tables):
+            err("%s: %s binds Items directly to a data source; screens must bind collections." % (tag, cname))
+        if im and not cname.startswith("cmb") and not re.search(r"\bcol[A-Z]|^\[", im.group(1).strip()):
+            err("%s: %s Items must be a collection or a fixed option list." % (tag, cname))
+    # approver rule: no editable approver or manager input anywhere
+    for n, t in ctype.items():
+        if t in ("Text input", "Text input (multiline)", "Combo box", "Dropdown") and re.search(r"Manager|Approver", n):
+            err("%s: control %s is an editable approver or manager input." % (tag, n))
+    for cap in re.findall(r'lblCap\w+` \(Label\)\n\n\*\*Text\*\*\n```powerfx\n"([^\n]*)"', spec):
+        if re.search(r"(manager|approver)", cap, re.I) and "read-only" not in cap.lower() and "company directory" not in cap.lower() and "approval matrix" not in cap.lower():
+            err("%s: field caption '%s' suggests an editable approver." % (tag, cap))
+    for m in re.finditer(r"(EelpManagerEmail|EelpApproverEmail|'Manager Email'|'Approver Email'): ([^,}]+)", "\n".join(blocks)):
+        if m.group(2).strip() not in ("varManagerEmail", "varDocApprover", "varUserEmail"):
+            err("%s: %s is written from '%s'; approvers come only from the directory or the approval matrix." % (tag, m.group(1), m.group(2).strip()))
+    if "Office365Users.ManagerV2(varUserEmail)" not in onstart:
+        err("%s: the manager must be resolved with Office365Users.ManagerV2 in App.OnStart." % tag)
+    for key in ("btnLeaveSubmit_Lv", "btnExpenseSubmit_Ex", "btnNewHireSubmit_Ob"):
+        blk = re.search(r"#### `%s` \(Button\)(.*?)(?=\n#### )" % key, spec, re.S)
+        if not blk or "!varHasManager" not in blk.group(1) or "varHrMailbox" not in blk.group(1):
+            err("%s: %s must block submission without a directory manager and name the Human Resources mailbox." % (tag, key))
+    if "varContext.hrmailbox" not in onstart:
+        err("%s: the Human Resources mailbox must come from the eelp_HumanResourcesMailbox environment variable through EELPGetUserContext." % tag)
+    # attachments
+    for att in ("attLeave_Lv", "attReceipt_Ex", "attDocument_Dc"):
+        if ctype.get(att) != "Attachments (modern)":
+            err("%s: %s must be an Attachments (modern) control." % (tag, att))
+    if spec.count('["pdf", "jpg", "jpeg", "png"]') < 2 or "LookUp(colThresholds, Code = ddExpenseCurrency_Ex.Selected.Value).Receipt && CountRows(attReceipt_Ex.Attachments) = 0" not in spec:
+        err("%s: attachment type validation or the per-currency receipt rule is missing." % tag)
+    for nd in ('EELPRequestAction.Run("Leave Requests", varSavedId, "Submit")', 'EELPRequestAction.Run("Expense Claims", varSavedId, "Submit")', 'EELPRequestAction.Run("Leave Requests", ThisItem.ItemId, "Cancel")'):
+        if nd not in spec:
+            err("%s: requesters must submit and cancel through EELPRequestAction (%s)." % (tag, nd))
+    for m in re.finditer(r"(EelpLeaveStatus|EelpExpenseStatus|'Leave Status'|'Expense Status'): (\{Value: )?(LookUp\(Choices\([^)]*\), Value = )?\"(Submitted|Cancelled|Approved)\"", "\n".join(blocks)):
+        err("%s: the app writes status %s directly; status changes after creation go through flows." % (tag, m.group(4)))
+    # create and decision paths per module
+    paths = {
+        "Leave": ["Defaults(%s)" % ("'Leave Requests'" if mode != "DV" else "'EELP Leave Requests'"), "EELPAttachFile.Run(\"Leave Requests\""],
+        "Expense": ["Defaults(%s)" % ("'Expense Claims'" if mode != "DV" else "'EELP Expense Claims'"), "attReceipt_Ex"],
+        "Onboarding": ["Defaults(%s)" % ("'New Hire Requests'" if mode != "DV" else "'EELP New Hire Requests'"), "btnSaveTask_Ob"],
+        "Asset": ["Defaults(%s)" % ("'Asset Assignments'" if mode != "DV" else "'EELP Asset Assignments'"), "btnReturnAsset_As", "btnLostAsset_As"],
+        "Visitor": ["Defaults(%s)" % ("'Visitors'" if mode != "DV" else "'EELP Visitors'"), "btnArrive_Vs", "btnDepart_Vs", "chkPrivacy_Vs"],
+        "Document": ["Defaults(%s)" % ("'Document Approvals'" if mode != "DV" else "'EELP Document Approvals'"), "EELPSubmitDocument.Run("],
+    }
+    for mod, needles in paths.items():
+        for nd in needles:
+            if nd not in spec:
+                err("%s: module %s lacks its create or decision path (%s)." % (tag, mod, nd))
+    # dashboard and home
+    dbm = re.search(r"\*\*scrDashboard\.OnVisible\*\*\n```powerfx\n(.*?)\n```", spec, re.S)
+    if not dbm or "!varCanViewOperations" not in dbm.group(1):
+        err("%s: Operations overview must be gated in OnVisible." % tag)
+    if "Set(varCanViewOperations, varIsHr || varIsFinance || varIsAdministrator)" not in onstart:
+        err("%s: the operations gate must be computed in App.OnStart from EELP HR, Finance and Administrators." % tag)
+    if '"Operations overview"' not in spec or "### 8.1 Home (`scrHome`)" not in spec or "My workload" not in spec:
+        err("%s: Home (My workload) and Operations overview must be separate, labelled screens." % tag)
+    if "Common tasks" not in spec or re.search(r"quick actions", spec, re.I):
+        err("%s: use 'Common tasks', not 'quick actions'." % tag)
+    for m in re.finditer(r'"Data source: "', spec):
+        before = spec[:m.start()]
+        if before.rfind("### 8.") != before.rfind("### 8.11"):
+            err("%s: the data source label belongs on Administration diagnostics only." % tag)
+            break
+    if spec.count('If(ThisItem.CurrencyCode = "IDR", "#,##0", "#,##0.00")') < 1:
+        err("%s: amounts must follow the currency formatting rule." % tag)
+    # Fluent and accessibility evidence
+    pairs = re.findall(r"^\| ([^|]+) \| `(#[0-9A-F]{6})` \| `(#[0-9A-F]{6})` \| ([0-9.]+):1 \| ([0-9.]+):1 \|$", spec, re.M)
+    if len(pairs) < 14:
+        err("%s: contrast table incomplete." % tag)
+    import build_app_spec as _bas  # noqa: E402
+    for n_, f_, b_, shown, need in pairs:
+        real = _bas.contrast(f_, b_)
+        if abs(real - float(shown)) > 0.01 or real < float(need):
+            err("%s: contrast '%s' stated %s, computes %.2f, needs %s." % (tag, n_.strip(), shown, real, need))
+    for kw in ("Segoe UI", "Title 2", "Caption 1", "Corner radius", "Elevation", "StrokeAccessible", "44 x 44", "AccessibleLabel", "TabIndex",
+               "horizontal container", "vertical container", "LayoutWrap", "WrapCount", "varBpPhone", "varBpTablet"):
+        if kw.lower() not in spec.lower():
+            err("%s lacks '%s'." % (tag, kw))
+    if re.search(r"Property mapping", spec) or "could not be confirmed" not in spec:
+        err("%s: Creator Kit property mappings must be removed unless confirmed from Microsoft documentation." % tag)
+    for title, name in screens:
+        sec = re.search(r"### 8\.\d+ %s \(`%s`\)(.*?)(?=\n### 8\.|\n## 9\.)" % (re.escape(title), name), spec, re.S)
+        if not sec:
+            continue
+        t = sec.group(1)
+        for need in ("Phone", "Tablet", "Desktop", "OnVisible", "**Accessibility**", "**Component choice**"):
+            if need not in t:
+                err("%s: screen %s lacks '%s'." % (tag, name, need))
+        acc = t.split("**Accessibility**")[1].split("**Properties**")[0]
+        rows_ = set(re.findall(r"^\| \d+ \| `((?:btn|dd|dp|txt|rdo|gal|cmb|chk|att)\w+)` \|", acc, re.M))
+        expected = {cn for cn, ty, par in controls if re.search(r"\| `%s` \|" % cn, t) and re.match(r"(btn|dd|dp|txt|rdo|gal|cmb|chk|att)", cn)
+                    and not cn.startswith(("btnLeaveRecalc", "btnReload_Hm"))}
+        if rows_ != expected:
+            err("%s: screen %s accessibility table differs from its interactive controls: %s" % (tag, name, sorted(rows_ ^ expected)[:6]))
+    stats["%s formula blocks" % fn] = len(blocks)
+    stats["%s controls" % fn] = len(cnames)
 
-# ------------------------------------------------------------------ 5. scripts
-for fn in ("Deploy-EELP.ps1", "Import-SampleData.ps1"):
+# ================================================================== 6. icons
+import build_app_spec  # noqa: E402
+media = {os.path.splitext(f)[0] for f in os.listdir(os.path.join(ROOT, "app", "media")) if f.endswith(".svg")} if exists("app", "media") else set()
+reg = {v[0] for v in build_app_spec.ICONS.values()}
+if len(reg) != 18:
+    err("The icon registry must have 18 icons (found %d)." % len(reg))
+if media != reg:
+    err("app/media SVG files differ from the registry: %s" % sorted(media ^ reg))
+for m in sorted(media):
+    try:
+        svg = ET.parse(os.path.join(ROOT, "app", "media", m + ".svg")).getroot()
+        if not svg.tag.endswith("svg") or svg.get("viewBox") != "0 0 24 24":
+            err("app/media/%s.svg is not a 24 x 24 SVG." % m)
+        txt = read("app", "media", m + ".svg")
+        if "Not an official Microsoft asset" not in txt:
+            err("app/media/%s.svg must state that it is not an official Microsoft asset." % m)
+    except Exception as e:  # noqa
+        err("app/media/%s.svg is not valid SVG: %s" % (m, e))
+if exists("app", "media", "NOTICE.md"):
+    nt = read("app", "media", "NOTICE.md")
+    if "MIT" not in nt or "not** official" not in nt:
+        err("app/media/NOTICE.md must carry the MIT licence attribution and the not-official statement.")
+else:
+    err("app/media/NOTICE.md is missing.")
+stats["icon files"] = len(media)
+
+# ================================================================== 7. naming and wording rules across deliverables
+DELIVERABLES = ["template/eelp.pnp.xml", "app", "flow", "dataverse", "MANUAL.md", "README.md", "docs", "scripts"]
+LEGACY_OK = {"scripts/Update-EELPRelease.ps1", "template/eelp-plan.json", "docs/naming-conventions.md", "docs/qa-report.md", "README.md"}
+
+
+def deliverable_files():
+    for d in DELIVERABLES:
+        p = os.path.join(ROOT, d)
+        if os.path.isfile(p):
+            yield d
+        else:
+            for dp, dn, fns in os.walk(p):
+                for f in fns:
+                    if f.endswith((".md", ".json", ".xml", ".ps1", ".csv", ".svg")):
+                        yield os.path.relpath(os.path.join(dp, f), ROOT)
+
+
+GREP = [(r"\bPending\b", "the retired status value Pending"), (r"['\"]Done['\"]|<CHOICE>Done<", "the retired task state Done"),
+        (r"Document Url\b", "'Document Url' (use 'Document URL')"), (r"\bTask State\b", "the display name 'Task State' (use 'Task Status')"),
+        (r"\bOpen (Request|Leave|Expense|Approval|Visitor|Asset|Assignment) Status\b|\bOpen Task State\b", "a technical view name"),
+        (r"(?i)quick actions", "'quick actions' (use 'Common tasks')")]
+for rel in deliverable_files():
+    text = read(rel)
+    for pat, what in GREP:
+        if rel in LEGACY_OK and what.startswith(("the retired", "a technical", "the display name")):
+            continue
+        if re.search(pat, text):
+            err("%s contains %s." % (rel, what))
+for f, ch in list_choices.items():
+    if "Pending" in ch or "Done" in ch:
+        err("Choice column %s still offers Pending or Done." % f)
+
+# ================================================================== 8. scripts
+SCRIPTS = ["Deploy-EELP.ps1", "Import-SampleData.ps1", "Set-EELPSecurity.ps1", "Update-EELPRelease.ps1"]
+for fn in SCRIPTS:
     if not exists("scripts", fn):
-        err("scripts/%s missing." % fn)
+        err("scripts/%s is missing." % fn)
         continue
     s = read("scripts", fn)
-    for need in ("$SiteUrl", "$ClientId", "[switch]$DryRun", "Connect-PnPOnline"):
+    for need in ("$SiteUrl", "$ClientId", "[switch]$DryRun", "Connect-PnPOnline", "if ($DryRun)"):
         if need not in s:
             err("scripts/%s lacks %s." % (fn, need))
-    if fn.startswith("Deploy") and "Invoke-PnPSiteTemplate" not in s:
-        err("Deploy-EELP.ps1 must apply the template with Invoke-PnPSiteTemplate.")
+    if re.search(r"-ClientSecret|-Credentials|ConvertTo-SecureString|-Password", s):
+        err("scripts/%s must not use secrets or credentials." % fn)
     for tok in set(EELP.findall(s)):
         if tok not in tpl_fields:
             err("scripts/%s references unknown column %s." % (fn, tok))
-    if re.search(r"-ClientSecret|-Credentials|ConvertTo-SecureString|-Password", s):
-        err("scripts/%s must not use secrets or credentials." % fn)
-s = read("scripts", "Import-SampleData.ps1") if exists("scripts", "Import-SampleData.ps1") else ""
-imp_lists = re.findall(r"^    '([^']+)' = @\($", s, re.M)
-if set(imp_lists) != TPL_LISTS - set() and not set(imp_lists) <= TPL_LISTS:
-    err("Import-SampleData.ps1 lists are not all in the template.")
-for lt in imp_lists:
-    if lt not in TPL_LISTS:
-        err("Import-SampleData.ps1 targets unknown list %s." % lt)
-for lt in REQUIRED_LISTS:
-    if lt not in imp_lists:
-        err("Import-SampleData.ps1 has no sample data for %s." % lt)
-for m in re.finditer(r"^        @\{(.*)\}[,]?$", s, re.M):
-    pass
+    pre = s.split("if ($DryRun)")[0]
+    if "Connect-PnPOnline" in pre:
+        err("scripts/%s connects before the DryRun exit." % fn)
+if exists("scripts", "Set-EELPSecurity.ps1"):
+    s = read("scripts", "Set-EELPSecurity.ps1")
+    for need in ("eelp-plan.json", "New-PnPGroup", "Add-PnPRoleDefinition", "Set-PnPListPermission", "Set-PnPFolderPermission", "ReadSecurity", "WriteSecurity", "Verification"):
+        if need not in s:
+            err("scripts/Set-EELPSecurity.ps1 lacks %s." % need)
+if exists("scripts", "Deploy-EELP.ps1"):
+    s = read("scripts", "Deploy-EELP.ps1")
+    for need in ("Invoke-PnPSiteTemplate", "EnforceUniqueValues", "0x0100", "eelp-plan.json"):
+        if need not in s:
+            err("scripts/Deploy-EELP.ps1 lacks %s." % need)
+if exists("scripts", "Import-SampleData.ps1"):
+    s = read("scripts", "Import-SampleData.ps1")
+    blocks_ = re.findall(r"^    '([^']+)' = @\($", s, re.M)
+    for lt in blocks_:
+        if lt not in ALL_LISTS:
+            err("Import-SampleData.ps1 targets unknown list %s." % lt)
+    for lt in S.ORIGINAL_LISTS + ["Leave Balance Transactions", "Approval Matrix"]:
+        if lt not in blocks_:
+            err("Import-SampleData.ps1 has no sample data for %s." % lt)
+    for m in re.finditer(r"(Eelp\w+) = '([^']*)'", s):
+        ch = list_choices.get(m.group(1))
+        if ch and m.group(2) not in ch:
+            err("Import-SampleData.ps1 sets %s to '%s', which is not a choice." % (m.group(1), m.group(2)))
+# PowerShell syntax check with the tree-sitter grammar when available (best effort; PowerShell itself is not required)
+TS_DIR = os.environ.get("EELP_TREE_SITTER_DIR", "/opt/kiro-agent/node_modules")
+if os.path.exists(os.path.join(TS_DIR, "web-tree-sitter", "web-tree-sitter.js")) and shutil.which("node"):
+    try:
+        r = subprocess.run(["node", os.path.join(ROOT, "tests", "ps_syntax.mjs")] + [os.path.join(ROOT, "scripts", f) for f in SCRIPTS],
+                           capture_output=True, text=True, timeout=60, env=dict(os.environ, EELP_TREE_SITTER_DIR=TS_DIR))
+        res = [l for l in r.stdout.splitlines() if l.startswith(("OK ", "ERR "))]
+        for l in res:
+            if l.startswith("ERR "):
+                err("PowerShell syntax error reported by tree-sitter: %s" % l[4:].replace(ROOT + os.sep, ""))
+        if len(res) != len(SCRIPTS):
+            notes.append("PowerShell syntax check returned %d of %d results." % (len(res), len(SCRIPTS)))
+        stats["PowerShell files parsed without syntax errors (tree-sitter)"] = len([l for l in res if l.startswith("OK ")])
+    except Exception as e:  # noqa
+        notes.append("PowerShell syntax check skipped: %s" % str(e)[:120])
+else:
+    notes.append("PowerShell syntax check skipped: tree-sitter grammar not available (set EELP_TREE_SITTER_DIR).")
 
-# ------------------------------------------------------------------ 6. repository hygiene
+# ================================================================== 9. documentation
+BANNED_ID = ["sakelar", "tindakan cepat", "pustaka dokumen", "tipe konten", "aliran", "papan instrumen", "dasbor", "berkas templat", "kunci idempotensi", "antrean persetujuan"]
+if exists("MANUAL.md"):
+    mn = read("MANUAL.md")
+    low = mn.lower()
+    for b in BANNED_ID:
+        if b in low:
+            err("MANUAL.md uses the literal term '%s'." % b)
+    for need in ("Glosarium", "Aturan bahasa", "Penerapan", "Sumber data", "flow yang gagal", "Koreksi saldo cuti", "Tinjauan hak akses", "Offboarding", "Pencadangan dan pemulihan",
+                 "Rollback rilis", "Kepemilikan dukungan"):
+        if need.lower() not in low:
+            err("MANUAL.md lacks the section '%s'." % need)
+    gl = re.search(r"## \d+\. Glosarium(.*?)(?=\n## )", mn, re.S)
+    if gl:
+        terms = re.findall(r"^\| \*\*([^*]+)\*\* \|", gl.group(1), re.M)
+        if len(terms) < 12:
+            err("MANUAL.md glossary must define at least 12 terms.")
+        for t in terms:
+            if mn.count(t) < 2:
+                err("MANUAL.md glossary term '%s' is never used outside the glossary." % t)
+    labels = set(re.findall(r'"([^"\n]{3,60})"', "\n".join(specs.get("ALL", "").split("```powerfx"))))
+    labels |= {c for ch in list_choices.values() for c in ch}  # status and choice values as stored
+    for lab in re.findall(r"\*\*([A-Z][A-Za-z ,]+)\*\*", mn):
+        if lab in ("Catatan", "Penting") or lab in (terms if gl else []):
+            continue
+        if re.match(r"^[A-Z][a-z]+( [a-z]+)*( [A-Z]+)?$", lab) and lab not in labels and lab not in {"Approvals", "Home", "Assets", "Visitors", "Documents", "Onboarding", "Administration"} \
+                and not any(lab == s_ for s_ in ["Operations overview", "My requests", "New leave request", "Expense claim"]):
+            err("MANUAL.md refers to the UI label '%s', which does not exist in the app specification." % lab)
+else:
+    err("MANUAL.md is missing.")
+if exists("README.md"):
+    rd = read("README.md")
+    for need in ("Architecture", "Data source", "Licensing", "Deployment", "Limits", "Evidence", "AI assistance", S.APP_NAME, "No SPFx"):
+        if need.lower() not in rd.lower():
+            err("README lacks '%s'." % need)
+    if re.search(r'canvas app "EELP Employee"', rd):
+        err("README still names the app EELP Employee.")
+for need in ("docs/flow-deployment-guide.md", "docs/visual-qa-checklist.md", "docs/qa-report.md"):
+    if not exists(*need.split("/")):
+        err("%s is missing." % need)
+if exists("docs", "flow-deployment-guide.md"):
+    g = read("docs", "flow-deployment-guide.md")
+    for need in ("Connection references", "Environment variables", "Approvals", "Retry", "Concurrency", "Idempotency", "Test cases", "Dataverse", "Escalation"):
+        if need.lower() not in g.lower():
+            err("docs/flow-deployment-guide.md lacks '%s'." % need)
+CATS = ["Architecture", "Data model", "App UX", "Fluent design", "Responsive behavior", "Flow logic", "Documentation", "Enterprise language"]
+if exists("docs", "qa-report.md"):
+    q = read("docs", "qa-report.md")
+    for c in CATS:
+        m = re.search(r"^\|\s*%s\s*\|\s*([0-9.]+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|" % re.escape(c), q, re.M)
+        if not m:
+            err("QA report lacks category '%s'." % c)
+            continue
+        score = float(m.group(1))
+        for ref in re.findall(r"`([\w./-]+\.(?:md|json|xml|py|ps1|svg))`", m.group(2)):
+            if not exists(*ref.split("/")):
+                err("QA report evidence for %s names missing file %s." % (c, ref))
+        if score < 8.5 and not m.group(4).strip():
+            err("QA category %s scores %.1f without a stated reason." % (c, score))
+        if score >= 9.0 and "live" not in m.group(2).lower():
+            err("QA category %s scores %.1f without live evidence." % (c, score))
+    for need in ("8.5", "Pending live evidence", "closing test"):
+        if need.lower() not in q.lower():
+            err("QA report lacks '%s'." % need)
+
+# ================================================================== 10. repository hygiene
 CRED = [r"(?i)(client_?secret|password|passwd|api_?key|account_?key|sharedaccesssignature)\s*[:=]\s*['\"]?[A-Za-z0-9+/_~.\-]{8,}",
         r"-----BEGIN [A-Z ]*PRIVATE KEY", r"eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}", r"AKIA[0-9A-Z]{16}",
         r"[?&]sig=[A-Za-z0-9%]{20,}", r"\b[A-Za-z0-9_-]{3}8Q~[A-Za-z0-9~._-]{20,}", r"\bgh[pousr]_[A-Za-z0-9]{30,}", r"github_pat_[A-Za-z0-9_]{20,}"]
@@ -612,66 +1009,45 @@ BANNED = [r"\blorem\b", r"\bipsum\b", r"\bTODO\b", r"\bTBD\b", r"\bFIXME\b", r"\
 for dp, dn, fns in os.walk(ROOT):
     dn[:] = [d for d in dn if d not in (".git", "node_modules", "__pycache__")]
     for f in fns:
-        path = os.path.join(dp, f)
-        rel = os.path.relpath(path, ROOT)
+        rel = os.path.relpath(os.path.join(dp, f), ROOT)
         if rel == os.path.join("tests", "validate.py"):
             continue
         try:
-            text = open(path, encoding="utf-8").read()
+            text = open(os.path.join(dp, f), encoding="utf-8").read()
         except Exception:
             continue
         for pat in CRED:
             if re.search(pat, text):
-                err("Credential-like pattern in %s (%s)." % (rel, pat[:30]))
-        if rel.endswith((".md", ".ps1", ".xml", ".json")) and not rel.startswith("tools"):
-            for pat in BANNED:
-                if re.search(pat, text, re.I):
-                    err("Unprofessional or placeholder wording '%s' in %s." % (pat, rel))
+                err("Credential-like pattern in %s." % rel)
+        for pat in BANNED:
+            if re.search(pat, text, re.I):
+                err("Unprofessional or unfinished wording '%s' in %s." % (pat, rel))
 if exists("spfx"):
     err("spfx/ must not exist: SPFx is out of scope.")
+try:
+    authors = set(subprocess.run(["git", "log", "--format=%an <%ae>|%cn <%ce>"], cwd=ROOT, capture_output=True, text=True, timeout=60).stdout.replace("|", "\n").split("\n")) - {""}
+    trailers = subprocess.run(["git", "log", "--format=%(trailers:key=Co-authored-by)"], cwd=ROOT, capture_output=True, text=True, timeout=60).stdout.strip()
+    allowed = {"Muhamad Fahrurrozi <39186543+afahru@users.noreply.github.com>"}
+    if authors - allowed:
+        err("Commits by other identities: %s" % sorted(authors - allowed))
+    if trailers:
+        err("Co-authored-by trailers found; afahru must be the only contributor.")
+except Exception as e:  # noqa
+    notes.append("git identity check skipped: %s" % e)
 
-# ------------------------------------------------------------------ 7. documentation
-for fn in ("README.md", "MANUAL.md", "docs/qa-report.md", "docs/naming-conventions.md"):
-    if not exists(*fn.split("/")):
-        err("%s is missing." % fn)
-if exists("README.md"):
-    rd = read("README.md")
-    for need in ("Architecture", "Module", "Data source", "SharePoint", "Dataverse", "Power Apps", "Power Automate", "Deploy", "Limits", "AI assistance", "Dashboard"):
-        if need.lower() not in rd.lower():
-            err("README lacks '%s'." % need)
-    if re.search(r"spfx|spfx web part", rd, re.I) and "no spfx" not in rd.lower() and "not include" not in rd.lower():
-        err("README must not present SPFx as part of the solution.")
-if exists("MANUAL.md"):
-    mn = read("MANUAL.md")
-    for need in ("Bahasa", "Penerapan", "Sumber Data", "Dasbor"):
-        if need.lower() not in mn.lower():
-            err("MANUAL.md lacks '%s'." % need)
-CATS = ["Architecture", "Data model", "App UX", "Fluent design", "Responsive behavior", "Flow logic", "Documentation"]
-if exists("docs", "qa-report.md"):
-    q = read("docs", "qa-report.md")
-    for c in CATS:
-        m = re.search(r"^\|\s*%s\s*\|\s*([0-9.]+)\s*\|(.*)$" % re.escape(c), q, re.M)
-        if not m:
-            err("QA report lacks category '%s'." % c)
-            continue
-        score = float(m.group(1))
-        cols = [x.strip() for x in m.group(2).split("|")]
-        gap = cols[1] if len(cols) > 1 else ""
-        if score < 8.5 and (not gap or gap == "None"):
-            err("QA category %s scores %.1f (< 8.5) without a stated gap." % (c, score))
-        if score < 8.5:
-            notes.append("QA category %s is below gate (%.1f); gap documented." % (c, score))
-    if "8.5" not in q:
-        err("QA report must state the 8.5 gate.")
-
+# ================================================================== result
+STATUS_AFTER = git_status()
+if STATUS_BEFORE is not None and STATUS_AFTER != STATUS_BEFORE:
+    err("The validator changed the working tree (git status differs before and after the run).")
 print("EELP validation")
-print("  template fields: %d, lists: %d, flows: %d, formula blocks: %d, controls: %d, screens: %d" %
-      (len(tpl_fields), len(list_fields), len(FLOWS), len(blocks), len(control_names), len(screens)))
+for k, v in stats.items():
+    print("  %s: %s" % (k, v))
+print("  repository unchanged by validation: %s" % ("yes" if STATUS_BEFORE == STATUS_AFTER else "no"))
 for n in notes:
     print("  note:", n)
 if errors:
     print("FAILED with %d error(s):" % len(errors))
-    for e in errors[:80]:
+    for e in errors[:120]:
         print("  - " + e)
     sys.exit(1)
 print("PASSED")

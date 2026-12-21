@@ -1,0 +1,362 @@
+{
+  "note": "GENERATED. Privilege levels per role and table. Basic = own records, Global = organisation.",
+  "roles": {
+    "EELP Administrator": {
+      "eelp_approvalrule": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_approvaltask": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_asset": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_assetassignment": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_documentapproval": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_expenseclaim": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_leavebalance": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_leavebalancetransaction": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_leaverequest": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_newhirerequest": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_onboardingdocument": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_onboardingtask": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_operationscounter": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
+      "eelp_visitor": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      }
+    },
+    "EELP Employee": {
+      "eelp_approvalrule": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_approvaltask": {
+        "Read": "Basic"
+      },
+      "eelp_asset": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_assetassignment": {
+        "Read": "Basic"
+      },
+      "eelp_documentapproval": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
+      "eelp_expenseclaim": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
+      "eelp_leavebalance": {
+        "Read": "Basic"
+      },
+      "eelp_leavebalancetransaction": {},
+      "eelp_leaverequest": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
+      "eelp_newhirerequest": {},
+      "eelp_onboardingdocument": {},
+      "eelp_onboardingtask": {},
+      "eelp_operationscounter": {},
+      "eelp_visitor": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      }
+    },
+    "EELP Finance": {
+      "eelp_approvalrule": {},
+      "eelp_approvaltask": {},
+      "eelp_asset": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_assetassignment": {},
+      "eelp_documentapproval": {},
+      "eelp_expenseclaim": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_leavebalance": {},
+      "eelp_leavebalancetransaction": {},
+      "eelp_leaverequest": {},
+      "eelp_newhirerequest": {},
+      "eelp_onboardingdocument": {},
+      "eelp_onboardingtask": {},
+      "eelp_operationscounter": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_visitor": {}
+    },
+    "EELP HR": {
+      "eelp_approvalrule": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_approvaltask": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_asset": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_assetassignment": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_documentapproval": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_expenseclaim": {},
+      "eelp_leavebalance": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_leavebalancetransaction": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_leaverequest": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_newhirerequest": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_onboardingdocument": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_onboardingtask": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      },
+      "eelp_operationscounter": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_visitor": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
+      }
+    },
+    "EELP Manager": {
+      "eelp_approvalrule": {},
+      "eelp_approvaltask": {
+        "Read": "Basic"
+      },
+      "eelp_asset": {},
+      "eelp_assetassignment": {},
+      "eelp_documentapproval": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
+      "eelp_expenseclaim": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
+      "eelp_leavebalance": {},
+      "eelp_leavebalancetransaction": {},
+      "eelp_leaverequest": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
+      "eelp_newhirerequest": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
+      "eelp_onboardingdocument": {
+        "AppendTo": "Global",
+        "Read": "Global"
+      },
+      "eelp_onboardingtask": {
+        "Read": "Basic",
+        "Write": "Basic"
+      },
+      "eelp_operationscounter": {},
+      "eelp_visitor": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      }
+    }
+  }
+}

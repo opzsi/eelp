@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<environmentvariabledefinition schemaname="eelp_FinanceMailbox">
+  <defaultvalue>finance-operations@example.com</defaultvalue>
+  <description default="Receives payment requests for approved claims."><label description="Receives payment requests for approved claims." languagecode="1033" /></description>
+  <displayname default="EELP Finance Mailbox"><label description="EELP Finance Mailbox" languagecode="1033" /></displayname>
+  <introducedversion>1.2.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

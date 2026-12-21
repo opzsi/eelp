@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<environmentvariabledefinition schemaname="eelp_ExpenseThresholds">
+  <defaultvalue>IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300</defaultvalue>
+  <description default="Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present."><label description="Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present." languagecode="1033" /></description>
+  <displayname default="EELP Expense Thresholds"><label description="EELP Expense Thresholds" languagecode="1033" /></displayname>
+  <introducedversion>1.2.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

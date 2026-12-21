@@ -1,78 +1,110 @@
-import json, csv, os
+"""Generates template/eelp.pnp.xml and template/eelp-plan.json from tools/schema.py."""
+import json, os
 from xml.sax.saxutils import escape, quoteattr
 from schema import *
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 PNP = "http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema"
+# Display names of the status columns in release 1.0; the deployed views were named "Open <display name>".
+LEGACY_STATUS_DISPLAY = {"EelpRequestStatus": "Request Status", "EelpTaskState": "Task State", "EelpLeaveStatus": "Leave Status",
+                         "EelpAssetStatus": "Asset Status", "EelpAssignmentStatus": "Assignment Status", "EelpVisitorStatus": "Visitor Status",
+                         "EelpExpenseStatus": "Expense Status", "EelpApprovalStatus": "Approval Status"}
+
+
+def ct_id(title):
+    """Item child content type: 0x01 (Item) + 00 + 32 hex digits."""
+    return "0x01" + "00" + hex32("ct-" + title)
+
+
+def lib_ct_id():
+    """Document child content type: 0x0101 (Document) + 00 + 32 hex digits."""
+    return "0x0101" + "00" + hex32("ct-library")
 
 
 def field_xml(name):
-    t, disp, choices = FIELDS[name]
-    fid = "{%s}" % gid(name)
-    common = 'ID="%s" Name="%s" StaticName="%s" DisplayName=%s Group="EELP Columns"' % (fid, name, name, quoteattr(disp))
+    f = FIELDS[name]
+    t, disp = f["t"], f["d"]
+    common = 'ID="{%s}" Name="%s" StaticName="%s" DisplayName=%s Group="EELP Columns"' % (gid(name), name, name, quoteattr(disp))
     if t == "Text":
         return '<Field Type="Text" %s MaxLength="255" />' % common
     if t == "Note":
         return '<Field Type="Note" %s NumLines="6" RichText="FALSE" />' % common
     if t == "Number":
         return '<Field Type="Number" %s Decimals="2" />' % common
-    if t == "Currency":
-        return '<Field Type="Currency" %s Decimals="2" LCID="1033" />' % common
+    if t == "Integer":
+        return '<Field Type="Number" %s Decimals="0" Min="%d" Max="%d" />' % (common, f["min"], f["max"])
     if t == "Date":
         return '<Field Type="DateTime" %s Format="DateOnly" />' % common
+    if t == "DateTime":
+        return '<Field Type="DateTime" %s Format="DateTime" />' % common
+    if t == "URL":
+        return '<Field Type="URL" %s Format="Hyperlink" />' % common
+    if t == "Boolean":
+        return '<Field Type="Boolean" %s><Default>0</Default></Field>' % common
     if t == "Choice":
-        ch = "".join("<CHOICE>%s</CHOICE>" % escape(c) for c in choices)
-        return '<Field Type="Choice" %s Format="Dropdown" FillInChoice="FALSE"><Default>%s</Default><CHOICES>%s</CHOICES></Field>' % (common, escape(choices[0]), ch)
+        ch = "".join("<CHOICE>%s</CHOICE>" % escape(c) for c in f["c"])
+        dflt = "<Default>%s</Default>" % escape(f["default"]) if f.get("default") else ""
+        return '<Field Type="Choice" %s Format="Dropdown" FillInChoice="FALSE">%s<CHOICES>%s</CHOICES></Field>' % (common, dflt, ch)
     raise ValueError(t)
 
 
-def ct_id(key):
-    return "0x0100" + "00" + gid("ct-" + key).replace("-", "").upper()
+def caml_where(w):
+    if not w:
+        return ""
+    op, field, typ, val = w
+    if op == "In":
+        vals = "".join('<Value Type="%s">%s</Value>' % (typ, escape(v)) for v in val)
+        return '<Where><In><FieldRef Name="%s" /><Values>%s</Values></In></Where>' % (field, vals)
+    return '<Where><%s><FieldRef Name="%s" /><Value Type="%s">%s</Value></%s></Where>' % (op, field, typ, escape(val), op)
 
 
-def lib_ct_id():
-    return "0x010100" + gid("ct-library").replace("-", "").upper()
-
-
-def view_xml(name, fields, where=None, order=None, default=False, url=None):
-    vf = "".join('<FieldRef Name="%s" />' % f for f in fields)
-    q = ""
-    if where:
-        q += "<Where>%s</Where>" % where
-    if order:
-        q += '<OrderBy><FieldRef Name="%s" Ascending="%s" /></OrderBy>' % order
+def view_xml(owner, v):
+    order = "".join('<FieldRef Name="%s" Ascending="%s" />' % (f, "TRUE" if asc else "FALSE") for f, asc in v["order"])
+    q = caml_where(v["where"]) + ("<OrderBy>%s</OrderBy>" % order if order else "")
+    vf = "".join('<FieldRef Name="%s" />' % f for f in v["fields"])
+    url = "AllItems.aspx" if v["default"] else v["name"].replace(" ", "") + ".aspx"
     return ('<View Name="{%s}" DefaultView="%s" MobileView="TRUE" Type="HTML" DisplayName=%s Url=%s Level="1" BaseViewID="1" ContentTypeID="0x">'
             '<Query>%s</Query><ViewFields>%s</ViewFields><RowLimit Paged="TRUE">50</RowLimit><JSLink>clienttemplates.js</JSLink></View>'
-            % (gid("view-" + name + str(fields[0])), "TRUE" if default else "FALSE", quoteattr(name), quoteattr("AllItems.aspx" if default else name.replace(" ", "") + ".aspx"), q, vf))
+            % (gid("view-%s-%s" % (owner, v["name"])), "TRUE" if v["default"] else "FALSE", quoteattr(v["name"]), quoteattr(url), q, vf))
 
 
-def eq(field, val, typ="Text"):
-    return '<Eq><FieldRef Name="%s" /><Value Type="%s">%s</Value></Eq>' % (field, typ, escape(val))
+def role_assignments(sec, indent):
+    o = [indent + '<pnp:RoleAssignment Principal="{associatedownergroup}" RoleDefinition="Full Control" />']
+    for grp, lvl in sec.items():
+        o.append(indent + '<pnp:RoleAssignment Principal=%s RoleDefinition=%s />' % (quoteattr(grp), quoteattr(lvl)))
+    return o
 
 
-def views_for(l):
-    cols = ["LinkTitle"] + [f for f, _ in l["fields"]][:7]
-    vs = [view_xml("All Items", cols, order=("Modified", "FALSE"), default=True)]
-    st = l["status"]
-    if st:
-        ch = FIELDS[st][2]
-        open_val = {"EelpRequestStatus": "Submitted", "EelpTaskState": "In Progress", "EelpLeaveStatus": "Pending", "EelpAssetStatus": "Assigned",
-                    "EelpAssignmentStatus": "Active", "EelpVisitorStatus": "Expected", "EelpExpenseStatus": "Submitted", "EelpApprovalStatus": "Pending"}[st]
-        assert open_val in ch
-        vs.append(view_xml("Open " + FIELDS[st][1], cols, where=eq(st, open_val, "Choice"), order=("Modified", "FALSE")))
-    if l["title"] == "Leave Balances":
-        vs.append(view_xml("Current Year", cols, where='<Eq><FieldRef Name="EelpBalanceYear" /><Value Type="Number">2025</Value></Eq>'))
-    return vs
-
-
-def build_template():
+def build_template(out):
     o = ['<?xml version="1.0" encoding="utf-8"?>',
-         '<!-- GENERATED by tools/build.py from tools/schema.py. Synthetic reference template, no secrets. -->',
+         '<!-- GENERATED by tools/build.py from tools/schema.py. Do not edit by hand. Synthetic reference template, no secrets. -->',
+         '<!-- Supported base templates: SITEPAGEPUBLISHING#0 (communication site, used by the reference site) and GROUP#0 (team site). -->',
          '<pnp:Provisioning xmlns:pnp="%s">' % PNP,
          '  <pnp:Preferences Generator="EELP tools/build.py" />',
          '  <pnp:Templates ID="CONTAINER-EELP">',
-         '    <pnp:ProvisioningTemplate ID="EELP-TEMPLATE" Version="1" BaseSiteTemplate="GROUP#0" Scope="RootSite" DisplayName="EELP Enterprise Employee Lifecycle Platform">',
-         '      <pnp:SiteFields>']
+         '    <pnp:ProvisioningTemplate ID="EELP-TEMPLATE" Version="%s" BaseSiteTemplate="SITEPAGEPUBLISHING#0" Scope="RootSite" DisplayName="EELP Workplace site template">' % ".".join(SOLUTION_VERSION.split(".")[:2]),
+         '      <pnp:Security>',
+         '        <pnp:SiteGroups>']
+    for name, desc in GROUPS:
+        o.append('          <pnp:SiteGroup Title=%s Description=%s Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />'
+                 % (quoteattr(name), quoteattr(desc)))
+    o.append('        </pnp:SiteGroups>')
+    o.append('        <pnp:SiteSecurityPermissions>')
+    o.append('          <pnp:RoleDefinitions>')
+    for lvl, (desc, perms) in PERMISSION_LEVELS.items():
+        o.append('            <pnp:RoleDefinition Name=%s Description=%s>' % (quoteattr(lvl), quoteattr(desc)))
+        o.append('              <pnp:Permissions>')
+        for p in perms:
+            o.append('                <pnp:Permission>%s</pnp:Permission>' % p)
+        o.append('              </pnp:Permissions>')
+        o.append('            </pnp:RoleDefinition>')
+    o.append('          </pnp:RoleDefinitions>')
+    o.append('          <pnp:RoleAssignments>')
+    for grp, lvl in SITE_ROLES.items():
+        o.append('            <pnp:RoleAssignment Principal=%s RoleDefinition=%s />' % (quoteattr(grp), quoteattr(lvl)))
+    o.append('          </pnp:RoleAssignments>')
+    o.append('        </pnp:SiteSecurityPermissions>')
+    o.append('      </pnp:Security>')
+    o.append('      <pnp:SiteFields>')
     for n in FIELDS:
         o.append("        " + field_xml(n))
     o.append("      </pnp:SiteFields>")
@@ -84,7 +116,7 @@ def build_template():
             o.append('            <pnp:FieldRef ID="%s" Name="%s"%s />' % (gid(f), f, ' Required="true"' if req else ""))
         o.append("          </pnp:FieldRefs>")
         o.append("        </pnp:ContentType>")
-    o.append('        <pnp:ContentType ID="%s" Name="EELP Onboarding Document" Description="EELP onboarding document" Group="EELP Content Types">' % lib_ct_id())
+    o.append('        <pnp:ContentType ID="%s" Name="%s" Description="EELP onboarding document" Group="EELP Content Types">' % (lib_ct_id(), LIBRARY["singular"]))
     o.append("          <pnp:FieldRefs>")
     for f, req in LIBRARY["fields"]:
         o.append('            <pnp:FieldRef ID="%s" Name="%s" />' % (gid(f), f))
@@ -93,20 +125,26 @@ def build_template():
     o.append("      </pnp:ContentTypes>")
     o.append("      <pnp:Lists>")
     for l in LISTS:
-        o.append('        <pnp:ListInstance Title=%s Description=%s TemplateType="100" Url=%s EnableVersioning="true" MinorVersionLimit="0" MaxVersionLimit="50" ContentTypesEnabled="true" EnableAttachments="false" RemoveExistingContentTypes="true">'
-                 % (quoteattr(l["title"]), quoteattr("EELP %s: %s" % (l["module"], l["title"])), quoteattr(l["url"])))
+        o.append('        <pnp:ListInstance Title=%s Description=%s TemplateType="100" Url=%s EnableVersioning="true" MinorVersionLimit="0" MaxVersionLimit="50" ContentTypesEnabled="true" EnableAttachments="%s" RemoveExistingContentTypes="true">'
+                 % (quoteattr(l["title"]), quoteattr("EELP %s: %s" % (l["module"], l["title"])), quoteattr(l["url"]), "true" if l["attachments"] else "false"))
         o.append("          <pnp:ContentTypeBindings>")
         o.append('            <pnp:ContentTypeBinding ContentTypeID="%s" Default="true" />' % ct_id(l["title"]))
         o.append("          </pnp:ContentTypeBindings>")
         o.append("          <pnp:Views>")
-        for v in views_for(l):
-            o.append("            " + v)
+        for v in l["views"]:
+            o.append("            " + view_xml(l["title"], v))
         o.append("          </pnp:Views>")
         o.append("          <pnp:FieldRefs>")
         o.append('            <pnp:FieldRef ID="%s" Name="Title" DisplayName=%s Required="true" />' % (TITLE_FIELD_ID, quoteattr(l["title_display"])))
         for f, req in l["fields"]:
-            o.append('            <pnp:FieldRef ID="%s" Name="%s" DisplayName=%s%s />' % (gid(f), f, quoteattr(FIELDS[f][1]), ' Required="true"' if req else ""))
+            hidden = ' Hidden="true"' if f == "EelpAppliedKeys" else ""
+            o.append('            <pnp:FieldRef ID="%s" Name="%s" DisplayName=%s%s%s />' % (gid(f), f, quoteattr(display(l["title"], f)), ' Required="true"' if req else "", hidden))
         o.append("          </pnp:FieldRefs>")
+        o.append("          <pnp:Security>")
+        o.append('            <pnp:BreakRoleInheritance CopyRoleAssignments="false" ClearSubscopes="false">')
+        o += role_assignments(l["security"], "              ")
+        o.append("            </pnp:BreakRoleInheritance>")
+        o.append("          </pnp:Security>")
         o.append("        </pnp:ListInstance>")
     lib = LIBRARY
     o.append('        <pnp:ListInstance Title=%s Description="EELP onboarding documents with department folders" TemplateType="101" Url=%s EnableVersioning="true" MinorVersionLimit="0" MaxVersionLimit="50" ContentTypesEnabled="true" RemoveExistingContentTypes="true" EnableFolderCreation="true">' % (quoteattr(lib["title"]), quoteattr(lib["url"])))
@@ -114,67 +152,63 @@ def build_template():
     o.append('            <pnp:ContentTypeBinding ContentTypeID="%s" Default="true" />' % lib_ct_id())
     o.append("          </pnp:ContentTypeBindings>")
     o.append("          <pnp:Views>")
-    o.append("            " + view_xml("All Documents", ["DocIcon", "LinkFilename", "EelpDepartment", "EelpDocumentCategory", "Modified"], order=("Modified", "FALSE"), default=True))
-    o.append("            " + view_xml("By Department", ["DocIcon", "LinkFilename", "EelpDepartment", "EelpDocumentCategory"], order=("EelpDepartment", "TRUE")))
+    for v in lib["views"]:
+        o.append("            " + view_xml(lib["title"], v))
     o.append("          </pnp:Views>")
     o.append("          <pnp:FieldRefs>")
     for f, req in lib["fields"]:
-        o.append('            <pnp:FieldRef ID="%s" Name="%s" DisplayName=%s />' % (gid(f), f, quoteattr(FIELDS[f][1])))
+        o.append('            <pnp:FieldRef ID="%s" Name="%s" DisplayName=%s />' % (gid(f), f, quoteattr(FIELDS[f]["d"])))
     o.append("          </pnp:FieldRefs>")
     o.append("          <pnp:Folders>")
     for fo in lib["folders"]:
-        o.append('            <pnp:Folder Name="%s" />' % fo)
+        sec = dict(lib["folder_security"]["*"])
+        sec.update(lib["folder_security"].get(fo, {}))
+        o.append('            <pnp:Folder Name="%s">' % fo)
+        o.append("              <pnp:Security>")
+        o.append('                <pnp:BreakRoleInheritance CopyRoleAssignments="false" ClearSubscopes="false">')
+        o += role_assignments(sec, "                  ")
+        o.append("                </pnp:BreakRoleInheritance>")
+        o.append("              </pnp:Security>")
+        o.append("            </pnp:Folder>")
     o.append("          </pnp:Folders>")
+    o.append("          <pnp:Security>")
+    o.append('            <pnp:BreakRoleInheritance CopyRoleAssignments="false" ClearSubscopes="false">')
+    o += role_assignments(lib["security"], "              ")
+    o.append("            </pnp:BreakRoleInheritance>")
+    o.append("          </pnp:Security>")
     o.append("        </pnp:ListInstance>")
     o.append("      </pnp:Lists>")
     o += ["    </pnp:ProvisioningTemplate>", "  </pnp:Templates>", "</pnp:Provisioning>", ""]
-    with open(os.path.join(ROOT, "template", "eelp.pnp.xml"), "w", encoding="utf-8") as fh:
+    os.makedirs(os.path.join(out, "template"), exist_ok=True)
+    with open(os.path.join(out, "template", "eelp.pnp.xml"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(o))
+    build_plan(out)
 
 
-DV_TYPE = {"Text": "SingleLineText", "Note": "MultilineText", "Choice": "Choice", "Date": "DateOnly", "Number": "Decimal", "Currency": "Currency"}
-
-
-def build_dataverse():
-    tables = []
+def build_plan(out):
+    """Machine-readable deployment and security plan read by the PowerShell scripts (DryRun prints it)."""
+    lists = []
     for l in LISTS:
-        cols = []
-        for f, req in l["fields"]:
-            t, disp, ch = FIELDS[f]
-            c = dict(sharePointColumn=f, logicalName=dv_logical(f), schemaName="eelp_" + f[4:], displayName=disp, type=DV_TYPE[t], required=req)
-            if ch:
-                c["choices"] = ch
-            if t == "Text":
-                c["maxLength"] = 255
-            cols.append(c)
-        base = l["singular"].replace("EELP ", "").replace(" ", "").lower()
-        tables.append(dict(
-            module=l["module"], sharePointList=l["title"], logicalName="eelp_" + base, displayName=l["singular"],
-            pluralDisplayName="EELP " + l["title"], ownership="UserOwned",
-            primaryColumn=dict(sharePointColumn="Title", logicalName="eelp_name", displayName=l["title_display"], type="SingleLineText", maxLength=100),
-            columns=cols, relationships=[]))
-    by = {t["sharePointList"]: t for t in tables}
-    by["Onboarding Tasks"]["relationships"].append(dict(
-        name="eelp_newhirerequest_onboardingtask", type="ManyToOne", referencingTable="eelp_onboardingtask", referencedTable="eelp_newhirerequest",
-        lookupColumn=dict(logicalName="eelp_newhirerequestid", displayName="New Hire Request"),
-        sharePointKey="EelpRequestRef", resolveBy="Match New Hire Requests Title (Request Reference) to Onboarding Tasks EelpRequestRef", cascade="RemoveLink"))
-    by["Asset Assignments"]["relationships"].append(dict(
-        name="eelp_asset_assetassignment", type="ManyToOne", referencingTable="eelp_assetassignment", referencedTable="eelp_asset",
-        lookupColumn=dict(logicalName="eelp_assetid", displayName="Asset"),
-        sharePointKey="EelpAssetTag", resolveBy="Match Assets Title (Asset Tag) to Asset Assignments EelpAssetTag", cascade="Restrict"))
-    doc = dict(schemaVersion="1.0", publisherPrefix="eelp", solutionUniqueName="EELPCore", sharePointDefault=True,
-               note="Synthetic reference definition. Generated by tools/build.py. Email columns stay text so the app logic is identical on both sources.",
-               tables=tables,
-               library=dict(sharePointLibrary=LIBRARY["title"], dataverseEquivalent="SharePoint library stays in SharePoint; store the file link in Document Approvals. Dataverse file columns are optional.", folders=LIBRARY["folders"]))
-    with open(os.path.join(ROOT, "dataverse", "tables.json"), "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=2)
+        lists.append(dict(title=l["title"], url=l["url"], module=l["module"], attachments=l["attachments"], itemSecurity=l["item"],
+                          uniqueColumns=(["Title"] if l["unique_title"] else []) + [f for f, _ in l["fields"] if FIELDS[f].get("unique")],
+                          permissions=l["security"], views=[v["name"] for v in l["views"]], originalRelease=l["title"] in ORIGINAL_LISTS))
+    plan = dict(
+        description="GENERATED by tools/build.py from tools/schema.py. Read by scripts/Deploy-EELP.ps1, scripts/Set-EELPSecurity.ps1 and scripts/Update-EELPRelease.ps1.",
+        release=SOLUTION_VERSION, applicationName=APP_NAME,
+        groups=[dict(name=n, description=d) for n, d in GROUPS],
+        permissionLevels=[dict(name=n, description=d, permissions=p) for n, (d, p) in PERMISSION_LEVELS.items()],
+        siteRoles=SITE_ROLES, lists=lists,
+        library=dict(title=LIBRARY["title"], url=LIBRARY["url"], permissions=LIBRARY["security"],
+                     folders=[dict(name=f, permissions=dict(LIBRARY["folder_security"]["*"], **LIBRARY["folder_security"].get(f, {}))) for f in LIBRARY["folders"]],
+                     restrictedCategory=LIBRARY["restricted_category"]),
+        itemGrants=[dict(list=a, principal=b, role=c, appliedBy=d) for a, b, c, d in ITEM_GRANTS],
+        legacyValues=LEGACY_VALUES,
+        typeChanges={k: dict(deployedType=v[0], newType=v[1], fieldXml=field_xml(k)) for k, v in TYPE_CHANGES.items()},
+        legacyViews={l["title"]: dict(remove=(["Open " + LEGACY_STATUS_DISPLAY[l["status"]]] if l["status"] else []) + (["Current Year"] if l["title"] == "Leave Balances" else []),
+                                      renameDefault=dict(fromName="All Items", toName=[v["name"] for v in l["views"] if v["default"]][0]))
+                     for l in LISTS if l["title"] in ORIGINAL_LISTS},
+        scaleLimits=dict(uniquePermissionScopesPerListHardLimit=50000, uniquePermissionScopesPerListRecommended=5000, listViewThreshold=5000),
+    )
+    with open(os.path.join(out, "template", "eelp-plan.json"), "w", encoding="utf-8") as fh:
+        json.dump(plan, fh, indent=2)
         fh.write("\n")
-    with open(os.path.join(ROOT, "dataverse", "mapping.csv"), "w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        w.writerow(["Module", "SharePointList", "SharePointColumn", "DataverseTable", "DataverseColumn", "DisplayName", "Type"])
-        for t in tables:
-            w.writerow([t["module"], t["sharePointList"], "Title", t["logicalName"], "eelp_name", t["primaryColumn"]["displayName"], "SingleLineText"])
-            for c in t["columns"]:
-                w.writerow([t["module"], t["sharePointList"], c["sharePointColumn"], t["logicalName"], c["logicalName"], c["displayName"], c["type"]])
-            for r in t["relationships"]:
-                w.writerow([t["module"], t["sharePointList"], r["sharePointKey"], t["logicalName"], r["lookupColumn"]["logicalName"], r["lookupColumn"]["displayName"], "Lookup"])

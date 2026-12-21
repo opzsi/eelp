@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<environmentvariabledefinition schemaname="eelp_MaxAttachmentMegabytes">
+  <defaultvalue>10</defaultvalue>
+  <description default="Largest accepted attachment."><label description="Largest accepted attachment." languagecode="1033" /></description>
+  <displayname default="EELP Maximum Attachment Size (MB)"><label description="EELP Maximum Attachment Size (MB)" languagecode="1033" /></displayname>
+  <introducedversion>1.2.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000001</type>
+</environmentvariabledefinition>

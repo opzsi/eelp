@@ -1,0 +1,771 @@
+{
+  "name": "EELP Leave Balance Posting",
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "displayName": "EELP Leave Balance Posting",
+    "state": "Stopped",
+    "description": "Single writer for leave balances. Posts each ledger entry exactly once (applied-key check), re-reads the balance, never lets the remaining balance fall below zero and rejects insufficient deductions. Dataverse variant.",
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_office365users": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Users"
+        },
+        "api": {
+          "name": "shared_office365users"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "EELP Administrator Mailbox (eelp_AdministratorEmail)": {
+          "type": "String",
+          "defaultValue": "eelp-administrators@example.com",
+          "metadata": {
+            "description": "Receives failure notifications and Error items.",
+            "schemaName": "eelp_AdministratorEmail"
+          }
+        },
+        "EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)": {
+          "type": "String",
+          "defaultValue": "human-resources@example.com",
+          "metadata": {
+            "description": "Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded.",
+            "schemaName": "eelp_HumanResourcesMailbox"
+          }
+        },
+        "EELP Finance Mailbox (eelp_FinanceMailbox)": {
+          "type": "String",
+          "defaultValue": "finance-operations@example.com",
+          "metadata": {
+            "description": "Receives payment requests for approved claims.",
+            "schemaName": "eelp_FinanceMailbox"
+          }
+        },
+        "EELP Finance Approvers (eelp_FinanceApprovers)": {
+          "type": "String",
+          "defaultValue": "finance.approver@example.com",
+          "metadata": {
+            "description": "Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides).",
+            "schemaName": "eelp_FinanceApprovers"
+          }
+        },
+        "EELP IT Service Mailbox (eelp_ItServiceMailbox)": {
+          "type": "String",
+          "defaultValue": "it-service@example.com",
+          "metadata": {
+            "description": "Assignee of IT onboarding tasks.",
+            "schemaName": "eelp_ItServiceMailbox"
+          }
+        },
+        "EELP Facilities Mailbox (eelp_FacilitiesMailbox)": {
+          "type": "String",
+          "defaultValue": "facilities@example.com",
+          "metadata": {
+            "description": "Assignee of Facilities onboarding tasks.",
+            "schemaName": "eelp_FacilitiesMailbox"
+          }
+        },
+        "EELP Workplace URL (eelp_ApplicationUrl)": {
+          "type": "String",
+          "defaultValue": "https://apps.powerapps.com/",
+          "metadata": {
+            "description": "Deep link to the published EELP Workplace app.",
+            "schemaName": "eelp_ApplicationUrl"
+          }
+        },
+        "EELP Approvals Center URL (eelp_ApprovalsCenterUrl)": {
+          "type": "String",
+          "defaultValue": "https://make.powerautomate.com/approvals/received",
+          "metadata": {
+            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "schemaName": "eelp_ApprovalsCenterUrl"
+          }
+        },
+        "EELP Expense Thresholds (eelp_ExpenseThresholds)": {
+          "type": "String",
+          "defaultValue": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
+          "metadata": {
+            "description": "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.",
+            "schemaName": "eelp_ExpenseThresholds"
+          }
+        },
+        "EELP Visitor Retention Days (eelp_VisitorRetentionDays)": {
+          "type": "Float",
+          "defaultValue": 30,
+          "metadata": {
+            "description": "Days after the visit date before visitor personal data is redacted.",
+            "schemaName": "eelp_VisitorRetentionDays"
+          }
+        },
+        "EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)": {
+          "type": "Float",
+          "defaultValue": 10,
+          "metadata": {
+            "description": "Largest accepted attachment.",
+            "schemaName": "eelp_MaxAttachmentMegabytes"
+          }
+        }
+      },
+      "triggers": {
+        "When_an_item_changes": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 4,
+              "interval": "PT10S",
+              "minimumInterval": "PT5S",
+              "maximumInterval": "PT1H"
+            },
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 1,
+              "subscriptionRequest/entityname": "eelp_leavebalancetransaction",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/runas": 3
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          },
+          "conditions": [
+            {
+              "expression": "@equals(triggerOutputs()?['body/eelp_transactionstatus'], 100000000)"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Initialize_Outcome": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varOutcome",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Initialize_DecisionBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Outcome": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionComment": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionComment",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionBy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionOn": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionOn",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionComment": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Approver": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApprover",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionOn": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_ApproverLogin": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApproverLogin",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Approver": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_AuditNote": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varAuditNote",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_ApproverLogin": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_QueueIds": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varQueueIds",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Main": {
+          "type": "Scope",
+          "actions": {
+            "Get_Entry": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "GetItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_leavebalancetransactions",
+                  "recordId": "@triggerOutputs()?['body/eelp_leavebalancetransactionid']"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Condition_Entry_Submitted": {
+              "type": "If",
+              "expression": "@equals(body('Get_Entry')?['eelp_transactionstatus'], 100000000)",
+              "actions": {
+                "Get_Balance": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_leavebalances",
+                      "$filter": "eelp_employeeemail eq '@{body('Get_Entry')?['eelp_employeeemail']}' and eelp_leavetype eq '@{body('Get_Entry')?['eelp_leavetype']}' and eelp_balanceyear eq @{body('Get_Entry')?['eelp_balanceyear']}",
+                      "$top": 1
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Condition_Balance_Found": {
+                  "type": "If",
+                  "expression": {
+                    "greater": [
+                      "@length(body('Get_Balance')?['value'])",
+                      0
+                    ]
+                  },
+                  "actions": {
+                    "Condition_Already_Applied": {
+                      "type": "If",
+                      "expression": "@contains(coalesce(first(body('Get_Balance')?['value'])?['eelp_appliedkeys'], ''), concat('|', body('Get_Entry')?['eelp_idempotencykey'], '|'))",
+                      "actions": {
+                        "Mark_Entry_Posted_Recovered": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT1H"
+                            },
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "UpdateRecord",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "eelp_leavebalancetransactions",
+                              "recordId": "@triggerOutputs()?['body/eelp_leavebalancetransactionid']",
+                              "item/eelp_transactionstatus": 100000001,
+                              "item/eelp_remainingafter": "@float(first(body('Get_Balance')?['value'])?['eelp_remainingdays'])",
+                              "item/eelp_auditnote": "The balance already contained this transaction; status completed after a retry on @{utcNow()}."
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Condition_Sufficient": {
+                            "type": "If",
+                            "expression": "@greaterOrEquals(add(float(first(body('Get_Balance')?['value'])?['eelp_remainingdays']), float(body('Get_Entry')?['eelp_daysdelta'])), 0)",
+                            "actions": {
+                              "Update_Balance": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "retryPolicy": {
+                                    "type": "exponential",
+                                    "count": 4,
+                                    "interval": "PT10S",
+                                    "minimumInterval": "PT5S",
+                                    "maximumInterval": "PT1H"
+                                  },
+                                  "host": {
+                                    "connectionName": "shared_commondataserviceforapps",
+                                    "operationId": "UpdateRecord",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                  },
+                                  "parameters": {
+                                    "entityName": "eelp_leavebalances",
+                                    "recordId": "@first(body('Get_Balance')?['value'])?['eelp_leavebalanceid']",
+                                    "item/eelp_remainingdays": "@max(0, add(float(first(body('Get_Balance')?['value'])?['eelp_remainingdays']), float(body('Get_Entry')?['eelp_daysdelta'])))",
+                                    "item/eelp_useddays": "@if(equals(body('Get_Entry')?['eelp_transactiontype'], 100000002), float(first(body('Get_Balance')?['value'])?['eelp_useddays']), max(0, sub(float(first(body('Get_Balance')?['value'])?['eelp_useddays']), float(body('Get_Entry')?['eelp_daysdelta']))))",
+                                    "item/eelp_entitleddays": "@if(equals(body('Get_Entry')?['eelp_transactiontype'], 100000002), add(float(first(body('Get_Balance')?['value'])?['eelp_entitleddays']), float(body('Get_Entry')?['eelp_daysdelta'])), float(first(body('Get_Balance')?['value'])?['eelp_entitleddays']))",
+                                    "item/eelp_appliedkeys": "@concat(coalesce(first(body('Get_Balance')?['value'])?['eelp_appliedkeys'], ''), concat('|', body('Get_Entry')?['eelp_idempotencykey'], '|'))"
+                                  },
+                                  "authentication": "@parameters('$authentication')"
+                                },
+                                "runAfter": {}
+                              },
+                              "Mark_Entry_Posted": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "retryPolicy": {
+                                    "type": "exponential",
+                                    "count": 4,
+                                    "interval": "PT10S",
+                                    "minimumInterval": "PT5S",
+                                    "maximumInterval": "PT1H"
+                                  },
+                                  "host": {
+                                    "connectionName": "shared_commondataserviceforapps",
+                                    "operationId": "UpdateRecord",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                  },
+                                  "parameters": {
+                                    "entityName": "eelp_leavebalancetransactions",
+                                    "recordId": "@triggerOutputs()?['body/eelp_leavebalancetransactionid']",
+                                    "item/eelp_transactionstatus": 100000001,
+                                    "item/eelp_remainingafter": "@max(0, add(float(first(body('Get_Balance')?['value'])?['eelp_remainingdays']), float(body('Get_Entry')?['eelp_daysdelta'])))",
+                                    "item/eelp_auditnote": "Posted on @{utcNow()} by run @{workflow()?['run']?['name']}."
+                                  },
+                                  "authentication": "@parameters('$authentication')"
+                                },
+                                "runAfter": {
+                                  "Update_Balance": [
+                                    "Succeeded"
+                                  ]
+                                }
+                              }
+                            },
+                            "else": {
+                              "actions": {
+                                "Reject_Entry_Insufficient": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "retryPolicy": {
+                                      "type": "exponential",
+                                      "count": 4,
+                                      "interval": "PT10S",
+                                      "minimumInterval": "PT5S",
+                                      "maximumInterval": "PT1H"
+                                    },
+                                    "host": {
+                                      "connectionName": "shared_commondataserviceforapps",
+                                      "operationId": "UpdateRecord",
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                    },
+                                    "parameters": {
+                                      "entityName": "eelp_leavebalancetransactions",
+                                      "recordId": "@triggerOutputs()?['body/eelp_leavebalancetransactionid']",
+                                      "item/eelp_transactionstatus": 100000002,
+                                      "item/eelp_auditnote": "Insufficient balance at posting: @{float(first(body('Get_Balance')?['value'])?['eelp_remainingdays'])} working days remaining, @{mul(-1, float(body('Get_Entry')?['eelp_daysdelta']))} requested. No change was made."
+                                    },
+                                    "authentication": "@parameters('$authentication')"
+                                  },
+                                  "runAfter": {}
+                                },
+                                "Get_Request_For_Entry": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "retryPolicy": {
+                                      "type": "exponential",
+                                      "count": 4,
+                                      "interval": "PT10S",
+                                      "minimumInterval": "PT5S",
+                                      "maximumInterval": "PT1H"
+                                    },
+                                    "host": {
+                                      "connectionName": "shared_commondataserviceforapps",
+                                      "operationId": "ListRecords",
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                    },
+                                    "parameters": {
+                                      "entityName": "eelp_leaverequests",
+                                      "$filter": "eelp_name eq '@{body('Get_Entry')?['eelp_requestref']}'",
+                                      "$top": 1
+                                    },
+                                    "authentication": "@parameters('$authentication')"
+                                  },
+                                  "runAfter": {
+                                    "Reject_Entry_Insufficient": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                },
+                                "Condition_Request_Found": {
+                                  "type": "If",
+                                  "expression": {
+                                    "greater": [
+                                      "@length(body('Get_Request_For_Entry')?['value'])",
+                                      0
+                                    ]
+                                  },
+                                  "actions": {
+                                    "Flag_Request_Insufficient": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_commondataserviceforapps",
+                                          "operationId": "UpdateRecord",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                        },
+                                        "parameters": {
+                                          "entityName": "eelp_leaverequests",
+                                          "recordId": "@first(body('Get_Request_For_Entry')?['value'])?['eelp_leaverequestid']",
+                                          "item/eelp_leavestatus": 100000005,
+                                          "item/eelp_auditnote": "Approved, but the balance was insufficient when the deduction was posted. Human Resources must review the request."
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "actions": {}
+                                  },
+                                  "runAfter": {
+                                    "Get_Request_For_Entry": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                },
+                                "Notify_HR_Insufficient": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "retryPolicy": {
+                                      "type": "exponential",
+                                      "count": 4,
+                                      "interval": "PT10S",
+                                      "minimumInterval": "PT5S",
+                                      "maximumInterval": "PT1H"
+                                    },
+                                    "host": {
+                                      "connectionName": "shared_office365",
+                                      "operationId": "SendEmailV2",
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                    },
+                                    "parameters": {
+                                      "emailMessage/To": "@parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')",
+                                      "emailMessage/Subject": "EELP: insufficient balance for @{body('Get_Entry')?['eelp_requestref']}",
+                                      "emailMessage/Body": "<p>The approved request @{body('Get_Entry')?['eelp_requestref']} needs @{mul(-1, float(body('Get_Entry')?['eelp_daysdelta']))} working days, but only @{float(first(body('Get_Balance')?['value'])?['eelp_remainingdays'])} remain. The ledger entry was rejected and the balance is unchanged.</p>",
+                                      "emailMessage/Importance": "Normal"
+                                    },
+                                    "authentication": "@parameters('$authentication')"
+                                  },
+                                  "runAfter": {
+                                    "Condition_Request_Found": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Mark_Entry_No_Balance": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "UpdateRecord",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                          },
+                          "parameters": {
+                            "entityName": "eelp_leavebalancetransactions",
+                            "recordId": "@triggerOutputs()?['body/eelp_leavebalancetransactionid']",
+                            "item/eelp_transactionstatus": 100000003,
+                            "item/eelp_auditnote": "No Leave Balances record exists for this employee, leave type and year."
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {}
+                      },
+                      "Notify_HR_Missing_Balance": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')",
+                            "emailMessage/Subject": "EELP: leave balance record missing for @{body('Get_Entry')?['eelp_employeeemail']}",
+                            "emailMessage/Body": "<p>Ledger entry @{body('Get_Entry')?['eelp_idempotencykey']} could not be posted because no balance record exists. Create the balance record, then set the entry status back to Submitted and resubmit the run.</p>",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {
+                          "Mark_Entry_No_Balance": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_Balance": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {}
+              },
+              "runAfter": {
+                "Get_Entry": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_QueueIds": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Catch": {
+          "type": "Scope",
+          "actions": {
+            "Update_Item_Error_Status": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_leavebalancetransactions",
+                  "recordId": "@triggerOutputs()?['body/eelp_leavebalancetransactionid']",
+                  "item/eelp_transactionstatus": 100000003,
+                  "item/eelp_auditnote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified."
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Send_Failure_Notification": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                  "emailMessage/Subject": "EELP flow failure: Leave Balance Transactions item @{triggerOutputs()?['body/eelp_leavebalancetransactionid']}",
+                  "emailMessage/Body": "<p>The automated processing of item @{triggerOutputs()?['body/eelp_leavebalancetransactionid']} in Leave Balance Transactions failed.</p><p>Run: @{workflow()?['run']?['name']}</p><p>Diagnostic detail: @{string(result('Scope_Main'))}</p>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Update_Item_Error_Status": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Scope_Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Terminate_Failed": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "EELP_PROCESSING_FAILED",
+              "message": "EELP Leave Balance Posting failed. See Scope_Catch for diagnostics."
+            }
+          },
+          "runAfter": {
+            "Scope_Catch": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

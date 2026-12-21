@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<environmentvariabledefinition schemaname="eelp_HumanResourcesMailbox">
+  <defaultvalue>human-resources@example.com</defaultvalue>
+  <description default="Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded."><label description="Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded." languagecode="1033" /></description>
+  <displayname default="EELP Human Resources Mailbox"><label description="EELP Human Resources Mailbox" languagecode="1033" /></displayname>
+  <introducedversion>1.2.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

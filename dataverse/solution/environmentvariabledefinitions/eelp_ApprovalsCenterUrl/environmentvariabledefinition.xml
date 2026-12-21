@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<environmentvariabledefinition schemaname="eelp_ApprovalsCenterUrl">
+  <defaultvalue>https://make.powerautomate.com/approvals/received</defaultvalue>
+  <description default="Where approvers record decisions outside Outlook and Teams."><label description="Where approvers record decisions outside Outlook and Teams." languagecode="1033" /></description>
+  <displayname default="EELP Approvals Center URL"><label description="EELP Approvals Center URL" languagecode="1033" /></displayname>
+  <introducedversion>1.2.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

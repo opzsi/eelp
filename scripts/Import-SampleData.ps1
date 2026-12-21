@@ -3,21 +3,27 @@
     Imports synthetic EELP sample data into the lists created by Deploy-EELP.ps1.
 
 .DESCRIPTION
-    All records are fictitious. Addresses use the reserved domain example.com unless -DemoUserEmail or
-    -DemoManagerEmail are supplied, which lets a tester see the data in the canvas app. Existing items
-    with the same Title are skipped, so the script can be re-run safely.
+    All records are fictitious. Addresses use the reserved domain example.com unless -DemoUserEmail,
+    -DemoManagerEmail or -DemoDirectorEmail are supplied, which lets a tester see the data in EELP Workplace.
+    The manager address must be the demo user's manager in Microsoft Entra ID, otherwise the approval flows
+    stop the sample requests with a manager mismatch, as designed.
+    Existing items with the same Title are skipped, so the script can be re-run safely.
+    Leave balances are written once at load time; afterwards only the EELP Leave Balance Posting flow changes them.
 
 .PARAMETER SiteUrl
-    Target site collection URL (example: https://2s57pg.sharepoint.com/sites/EELP).
+    Target site (example: https://2s57pg.sharepoint.com/sites/EELP).
 
 .PARAMETER ClientId
     Application (client) identifier of the Entra ID app registration used for interactive sign-in.
 
 .PARAMETER DemoUserEmail
-    Lowercase email address that owns the employee-side sample records.
+    Lowercase address that owns the employee-side sample records.
 
 .PARAMETER DemoManagerEmail
-    Lowercase email address that acts as manager for the sample approval records.
+    Lowercase address of the demo user's directory manager.
+
+.PARAMETER DemoDirectorEmail
+    Lowercase address of the demo manager's directory manager (approver of new hire requests).
 
 .PARAMETER DryRun
     Lists the records that would be created without connecting to the tenant.
@@ -38,6 +44,9 @@ param(
     [ValidatePattern('^[^@\s]+@[^@\s]+$')]
     [string]$DemoManagerEmail = 'manager.demo@example.com',
 
+    [ValidatePattern('^[^@\s]+@[^@\s]+$')]
+    [string]$DemoDirectorEmail = 'director.demo@example.com',
+
     [switch]$DryRun
 )
 
@@ -46,52 +55,58 @@ $ErrorActionPreference = 'Stop'
 
 $user = $DemoUserEmail.ToLowerInvariant()
 $mgr = $DemoManagerEmail.ToLowerInvariant()
+$dir = $DemoDirectorEmail.ToLowerInvariant()
 $today = (Get-Date).Date
 $year = $today.Year
+$stamp = $today.ToString('yyyyMMdd')
 
 # Each entry: list title -> array of hashtables. Keys are SharePoint internal names (Title included).
 $data = [ordered]@{
     'New Hire Requests' = @(
-        @{ Title = 'NH-2025-001'; EelpEmployeeName = 'Alya Prameswari'; EelpNewHireEmail = 'alya.prameswari@example.com'; EelpJobTitle = 'Financial Analyst'; EelpDepartment = 'Finance'; EelpHireStartDate = $today.AddDays(21); EelpManagerEmail = $mgr; EelpRequestStatus = 'Submitted' },
-        @{ Title = 'NH-2025-002'; EelpEmployeeName = 'Bima Santoso'; EelpNewHireEmail = 'bima.santoso@example.com'; EelpJobTitle = 'Systems Engineer'; EelpDepartment = 'IT'; EelpHireStartDate = $today.AddDays(35); EelpManagerEmail = $mgr; EelpRequestStatus = 'Draft' },
-        @{ Title = 'NH-2025-003'; EelpEmployeeName = 'Citra Wulandari'; EelpNewHireEmail = 'citra.wulandari@example.com'; EelpJobTitle = 'Human Resources Partner'; EelpDepartment = 'HR'; EelpHireStartDate = $today.AddDays(-14); EelpManagerEmail = $mgr; EelpRequestStatus = 'Completed' }
+        @{ Title = "NH-$stamp-000000-1001"; EelpEmployeeName = 'Alya Prameswari'; EelpNewHireEmail = 'alya.prameswari@example.com'; EelpJobTitle = 'Financial Analyst'; EelpDepartment = 'Finance'; EelpHireStartDate = $today.AddDays(21); EelpManagerEmail = $mgr; EelpApproverEmail = $dir; EelpRequestStatus = 'Draft'; EelpFlowStage = 'Not Started' },
+        @{ Title = "NH-$stamp-000000-1002"; EelpEmployeeName = 'Citra Wulandari'; EelpNewHireEmail = 'citra.wulandari@example.com'; EelpJobTitle = 'Human Resources Partner'; EelpDepartment = 'HR'; EelpHireStartDate = $today.AddDays(-14); EelpManagerEmail = $mgr; EelpApproverEmail = $dir; EelpRequestStatus = 'Completed'; EelpFlowStage = 'Finalized'; EelpDecisionBy = $dir; EelpAuditNote = 'Sample record: onboarding completed.' }
     )
     'Onboarding Tasks' = @(
-        @{ Title = 'Identity and access provisioning'; EelpRequestRef = 'NH-2025-003'; EelpTaskCategory = 'IT'; EelpAssignedToEmail = $user; EelpTaskState = 'Done'; EelpDueDate = $today.AddDays(-14) },
-        @{ Title = 'Workstation and equipment preparation'; EelpRequestRef = 'NH-2025-003'; EelpTaskCategory = 'IT'; EelpAssignedToEmail = $user; EelpTaskState = 'In Progress'; EelpDueDate = $today.AddDays(3) },
-        @{ Title = 'Role orientation plan'; EelpRequestRef = 'NH-2025-003'; EelpTaskCategory = 'Manager'; EelpAssignedToEmail = $mgr; EelpTaskState = 'Not Started'; EelpDueDate = $today.AddDays(7) }
+        @{ Title = 'Identity and access provisioning'; EelpRequestRef = "NH-$stamp-000000-1002"; EelpTaskCategory = 'IT'; EelpAssignedToEmail = 'it-service@example.com'; EelpTaskState = 'Completed'; EelpDueDate = $today.AddDays(-14) },
+        @{ Title = 'Workstation and equipment preparation'; EelpRequestRef = "NH-$stamp-000000-1002"; EelpTaskCategory = 'IT'; EelpAssignedToEmail = 'it-service@example.com'; EelpTaskState = 'Completed'; EelpDueDate = $today.AddDays(-14) },
+        @{ Title = 'Role orientation plan'; EelpRequestRef = "NH-$stamp-000000-1002"; EelpTaskCategory = 'Manager'; EelpAssignedToEmail = $mgr; EelpTaskState = 'In Progress'; EelpDueDate = $today.AddDays(3) }
     )
     'Leave Requests' = @(
-        @{ Title = 'LV-SEED-001'; EelpEmployeeEmail = $user; EelpLeaveType = 'Annual'; EelpLeaveStart = $today.AddDays(30); EelpLeaveEnd = $today.AddDays(34); EelpDays = 5; EelpReason = 'Planned annual leave.'; EelpLeaveStatus = 'Pending'; EelpManagerEmail = $mgr; EelpFlowStage = 'None' },
-        @{ Title = 'LV-SEED-002'; EelpEmployeeEmail = $user; EelpLeaveType = 'Sick'; EelpLeaveStart = $today.AddDays(-20); EelpLeaveEnd = $today.AddDays(-19); EelpDays = 2; EelpReason = 'Medical appointment and recovery.'; EelpLeaveStatus = 'Approved'; EelpManagerEmail = $mgr; EelpManagerComment = 'Approved. Recover well.'; EelpFlowStage = 'Finalized' },
-        @{ Title = 'LV-SEED-003'; EelpEmployeeEmail = 'dewi.lestari@example.com'; EelpLeaveType = 'Annual'; EelpLeaveStart = $today.AddDays(14); EelpLeaveEnd = $today.AddDays(16); EelpDays = 3; EelpReason = 'Family event.'; EelpLeaveStatus = 'Pending'; EelpManagerEmail = $user; EelpFlowStage = 'None' }
+        @{ Title = "LV-$stamp-000000-2001"; EelpEmployeeEmail = $user; EelpLeaveType = 'Annual'; EelpLeaveStart = $today.AddDays(30); EelpLeaveEnd = $today.AddDays(34); EelpDays = 5; EelpReason = 'Planned annual leave.'; EelpLeaveStatus = 'Draft'; EelpManagerEmail = $mgr; EelpFlowStage = 'Not Started' },
+        @{ Title = "LV-$stamp-000000-2002"; EelpEmployeeEmail = $user; EelpLeaveType = 'Sick'; EelpLeaveStart = $today.AddDays(-20); EelpLeaveEnd = $today.AddDays(-19); EelpDays = 2; EelpReason = 'Medical appointment and recovery.'; EelpLeaveStatus = 'Approved'; EelpManagerEmail = $mgr; EelpManagerComment = 'Approved. Recover well.'; EelpFlowStage = 'Finalized'; EelpDecisionBy = $mgr; EelpAuditNote = 'Sample record.' }
     )
     'Leave Balances' = @(
-        @{ Title = "LB-$year-annual"; EelpEmployeeEmail = $user; EelpLeaveType = 'Annual'; EelpBalanceYear = $year; EelpEntitledDays = 18; EelpUsedDays = 4; EelpRemainingDays = 14 },
-        @{ Title = "LB-$year-sick"; EelpEmployeeEmail = $user; EelpLeaveType = 'Sick'; EelpBalanceYear = $year; EelpEntitledDays = 12; EelpUsedDays = 2; EelpRemainingDays = 10 },
-        @{ Title = "LB-$year-annual-dewi"; EelpEmployeeEmail = 'dewi.lestari@example.com'; EelpLeaveType = 'Annual'; EelpBalanceYear = $year; EelpEntitledDays = 18; EelpUsedDays = 6; EelpRemainingDays = 12 }
+        @{ Title = "LB-$year-ANNUAL-$user"; EelpEmployeeEmail = $user; EelpLeaveType = 'Annual'; EelpBalanceYear = $year; EelpEntitledDays = 18; EelpUsedDays = 4; EelpRemainingDays = 14; EelpAppliedKeys = '' },
+        @{ Title = "LB-$year-SICK-$user"; EelpEmployeeEmail = $user; EelpLeaveType = 'Sick'; EelpBalanceYear = $year; EelpEntitledDays = 12; EelpUsedDays = 2; EelpRemainingDays = 10; EelpAppliedKeys = "|LV-$stamp-000000-2002|Deduction|" }
+    )
+    'Leave Balance Transactions' = @(
+        @{ Title = "LV-$stamp-000000-2002|Deduction"; EelpIdempotencyKey = "LV-$stamp-000000-2002|Deduction"; EelpRequestRef = "LV-$stamp-000000-2002"; EelpEmployeeEmail = $user; EelpLeaveType = 'Sick'; EelpBalanceYear = $year; EelpTransactionType = 'Deduction'; EelpDaysDelta = -2; EelpTransactionStatus = 'Posted'; EelpRemainingAfter = 10; EelpAuditNote = 'Sample record.' }
     )
     'Assets' = @(
-        @{ Title = 'AST-0001'; EelpAssetName = 'Business laptop 14 inch'; EelpAssetCategory = 'Laptop'; EelpSerialNumber = 'SN-SYN-000101'; EelpAssetStatus = 'Assigned'; EelpPurchaseDate = $today.AddDays(-400); EelpPurchaseCost = 1450 },
-        @{ Title = 'AST-0002'; EelpAssetName = 'Monitor 27 inch'; EelpAssetCategory = 'Monitor'; EelpSerialNumber = 'SN-SYN-000202'; EelpAssetStatus = 'Assigned'; EelpPurchaseDate = $today.AddDays(-300); EelpPurchaseCost = 320 },
-        @{ Title = 'AST-0003'; EelpAssetName = 'Mobile phone'; EelpAssetCategory = 'Phone'; EelpSerialNumber = 'SN-SYN-000303'; EelpAssetStatus = 'Available'; EelpPurchaseDate = $today.AddDays(-90); EelpPurchaseCost = 780 }
+        @{ Title = 'AST-0001'; EelpAssetName = 'Business laptop 14 inch'; EelpAssetCategory = 'Laptop'; EelpSerialNumber = 'SN-SYN-000101'; EelpAssetStatus = 'Assigned'; EelpPurchaseDate = $today.AddDays(-400); EelpPurchaseCost = 21750000; EelpCurrencyCode = 'IDR' },
+        @{ Title = 'AST-0002'; EelpAssetName = 'Monitor 27 inch'; EelpAssetCategory = 'Monitor'; EelpSerialNumber = 'SN-SYN-000202'; EelpAssetStatus = 'Assigned'; EelpPurchaseDate = $today.AddDays(-300); EelpPurchaseCost = 320; EelpCurrencyCode = 'USD' },
+        @{ Title = 'AST-0003'; EelpAssetName = 'Mobile phone'; EelpAssetCategory = 'Phone'; EelpSerialNumber = 'SN-SYN-000303'; EelpAssetStatus = 'Available'; EelpPurchaseDate = $today.AddDays(-90); EelpPurchaseCost = 780; EelpCurrencyCode = 'USD' }
     )
     'Asset Assignments' = @(
-        @{ Title = 'ASG-0001'; EelpAssetTag = 'AST-0001'; EelpAssigneeEmail = $user; EelpAssignedDate = $today.AddDays(-380); EelpAssignmentStatus = 'Active' },
-        @{ Title = 'ASG-0002'; EelpAssetTag = 'AST-0002'; EelpAssigneeEmail = $user; EelpAssignedDate = $today.AddDays(-280); EelpAssignmentStatus = 'Active' }
+        @{ Title = "AS-$stamp-000000-3001"; EelpAssetTag = 'AST-0001'; EelpAssigneeEmail = $user; EelpAssignedDate = $today.AddDays(-380); EelpAssignmentStatus = 'Active'; EelpCorrelationId = 'sample-load' },
+        @{ Title = "AS-$stamp-000000-3002"; EelpAssetTag = 'AST-0002'; EelpAssigneeEmail = $user; EelpAssignedDate = $today.AddDays(-280); EelpAssignmentStatus = 'Active'; EelpCorrelationId = 'sample-load' }
     )
     'Visitors' = @(
-        @{ Title = 'Eka Kurniawan'; EelpVisitorCompany = 'Northwind Supplies'; EelpHostEmail = $user; EelpVisitDate = $today.AddDays(2); EelpVisitPurpose = 'Quarterly supplier review'; EelpVisitorStatus = 'Expected'; EelpBadgeNumber = 'V-101' },
-        @{ Title = 'Farah Nugraha'; EelpVisitorCompany = 'Contoso Advisory'; EelpHostEmail = $user; EelpVisitDate = $today.AddDays(5); EelpVisitPurpose = 'Audit preparation workshop'; EelpVisitorStatus = 'Expected'; EelpBadgeNumber = 'V-102' }
+        @{ Title = 'Eka Kurniawan'; EelpVisitorCompany = 'Northwind Supplies'; EelpHostEmail = $user; EelpVisitDate = $today.AddDays(2); EelpVisitPurpose = 'Quarterly supplier review'; EelpVisitorStatus = 'Expected'; EelpPrivacyConsent = $true; EelpRetentionDate = $today.AddDays(32); EelpFlowStage = 'Finalized' },
+        @{ Title = 'Farah Nugraha'; EelpVisitorCompany = 'Contoso Advisory'; EelpHostEmail = $user; EelpVisitDate = $today.AddDays(5); EelpVisitPurpose = 'Audit preparation workshop'; EelpVisitorStatus = 'Expected'; EelpPrivacyConsent = $true; EelpRetentionDate = $today.AddDays(35); EelpFlowStage = 'Finalized' }
     )
     'Expense Claims' = @(
-        @{ Title = 'EX-SEED-001'; EelpEmployeeEmail = $user; EelpExpenseCategory = 'Travel'; EelpAmount = 245.50; EelpCurrencyCode = 'USD'; EelpExpenseDate = $today.AddDays(-10); EelpExpenseNotes = 'Client site visit, return rail travel.'; EelpExpenseStatus = 'Submitted'; EelpManagerEmail = $mgr; EelpFlowStage = 'None' },
-        @{ Title = 'EX-SEED-002'; EelpEmployeeEmail = $user; EelpExpenseCategory = 'Training'; EelpAmount = 1200; EelpCurrencyCode = 'USD'; EelpExpenseDate = $today.AddDays(-30); EelpExpenseNotes = 'Certification examination fee.'; EelpExpenseStatus = 'Approved'; EelpManagerEmail = $mgr; EelpManagerComment = 'Approved under the training budget.'; EelpFlowStage = 'Finalized' },
-        @{ Title = 'EX-SEED-003'; EelpEmployeeEmail = 'gunawan.hadi@example.com'; EelpExpenseCategory = 'Meals'; EelpAmount = 86; EelpCurrencyCode = 'USD'; EelpExpenseDate = $today.AddDays(-5); EelpExpenseNotes = 'Working lunch with external auditors.'; EelpExpenseStatus = 'Submitted'; EelpManagerEmail = $user; EelpFlowStage = 'None' }
+        @{ Title = "EX-$stamp-000000-4001"; EelpEmployeeEmail = $user; EelpExpenseCategory = 'Travel'; EelpAmount = 1250000; EelpCurrencyCode = 'IDR'; EelpExpenseDate = $today.AddDays(-10); EelpExpenseNotes = 'Client site visit, return rail travel.'; EelpExpenseStatus = 'Draft'; EelpManagerEmail = $mgr; EelpFlowStage = 'Not Started' },
+        @{ Title = "EX-$stamp-000000-4002"; EelpEmployeeEmail = $user; EelpExpenseCategory = 'Training'; EelpAmount = 245.5; EelpCurrencyCode = 'USD'; EelpExpenseDate = $today.AddDays(-30); EelpExpenseNotes = 'Certification examination fee.'; EelpExpenseStatus = 'Approved'; EelpManagerEmail = $mgr; EelpManagerComment = 'Approved under the training budget.'; EelpFlowStage = 'Finalized'; EelpDecisionBy = $mgr; EelpAuditNote = 'Sample record.' }
     )
     'Document Approvals' = @(
-        @{ Title = 'Remote Work Policy v2'; EelpDocumentType = 'Policy'; EelpDocumentUrl = 'https://example.com/documents/remote-work-policy-v2'; EelpSubmitterEmail = $mgr; EelpApproverEmail = $user; EelpApprovalStatus = 'Pending'; EelpSubmittedDate = $today.AddDays(-2) },
-        @{ Title = 'Facilities Services Agreement'; EelpDocumentType = 'Contract'; EelpDocumentUrl = 'https://example.com/documents/facilities-services-agreement'; EelpSubmitterEmail = $user; EelpApproverEmail = $mgr; EelpApprovalStatus = 'Approved'; EelpApprovalComment = 'Approved by legal review.'; EelpSubmittedDate = $today.AddDays(-12) }
+        @{ Title = 'Remote Work Policy'; EelpDocumentType = 'Policy'; EelpDepartment = 'HR'; EelpDocumentVersion = '2.0'; EelpExpiryDate = $today.AddDays(365); EelpSubmitterEmail = $user; EelpApproverEmail = $mgr; EelpApprovalStatus = 'Draft'; EelpRequestRef = "DA-$stamp-000000-5001"; EelpFlowStage = 'Not Started' },
+        @{ Title = 'Facilities Services Agreement'; EelpDocumentType = 'Contract'; EelpDepartment = 'Operations'; EelpDocumentVersion = '1.0'; EelpExpiryDate = $today.AddDays(700); EelpSubmitterEmail = $user; EelpApproverEmail = $mgr; EelpApprovalStatus = 'Approved'; EelpApprovalComment = 'Approved after legal review.'; EelpSubmittedDate = $today.AddDays(-12); EelpRequestRef = "DA-$stamp-000000-5002"; EelpFlowStage = 'Finalized'; EelpDecisionBy = $mgr }
+    )
+    'Approval Matrix' = @(
+        @{ Title = 'Policy HR'; EelpDocumentType = 'Policy'; EelpDepartment = 'HR'; EelpApproverEmail = $mgr; EelpMatrixActive = $true },
+        @{ Title = 'Contract Operations'; EelpDocumentType = 'Contract'; EelpDepartment = 'Operations'; EelpApproverEmail = $mgr; EelpMatrixActive = $true },
+        @{ Title = 'Invoice Finance'; EelpDocumentType = 'Invoice'; EelpDepartment = 'Finance'; EelpApproverEmail = $dir; EelpMatrixActive = $true }
     )
 }
 
@@ -111,7 +126,7 @@ foreach ($listTitle in $data.Keys) {
     }
 }
 
-Write-Host "Target site : $SiteUrl"
+Write-Host "Sample data plan for $SiteUrl"
 foreach ($listTitle in $data.Keys) {
     Write-Host ("  {0}: {1} record(s)" -f $listTitle, @($data[$listTitle]).Count)
 }
@@ -135,7 +150,7 @@ try {
             Write-Host "Created: $listTitle / $($row.Title)" -ForegroundColor Green
         }
     }
-    Write-Host 'Sample data import completed.' -ForegroundColor Green
+    Write-Host 'Sample data import completed. Draft requests can be submitted from EELP Workplace to exercise the approval flows.' -ForegroundColor Green
 }
 finally {
     Disconnect-PnPOnline -ErrorAction SilentlyContinue

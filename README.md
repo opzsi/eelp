@@ -1,115 +1,122 @@
 # EELP: Enterprise Employee Lifecycle Platform
 
-EELP is a production-inspired Microsoft 365 reference solution for the employee lifecycle. It covers seven modules on a four-service stack: **Power Apps**, **Power Automate**, **SharePoint Online** and **Dataverse**. SharePoint is the default data source; Dataverse is a supported alternative selected by one variable.
+EELP is a Microsoft 365 reference solution for the employee lifecycle, built on four services only: **Power Apps**, **Power Automate**, **SharePoint Online** and **Dataverse**. No SPFx: the solution contains no SharePoint Framework code. The canvas app is **EELP Workplace**.
 
-All data in this repository is synthetic. No secrets or credentials are stored. SPFx is not included in this solution.
+SharePoint is the default data source. Dataverse is a supported alternative with its own app build, flow variants and solution source. All data in this repository is synthetic; no secret or credential is stored.
 
-Example target site used in the documentation: `https://2s57pg.sharepoint.com/sites/EELP` (reference value only; nothing in this repository deploys to it automatically).
+Reference site (example value): `https://2s57pg.sharepoint.com/sites/EELP`. Release 1.0 of the template is deployed there with sample data; release 1.2 (this repository) is applied with `scripts/Update-EELPRelease.ps1` followed by `scripts/Deploy-EELP.ps1` and `scripts/Set-EELPSecurity.ps1`.
 
 ## Architecture
 
 ```
-                         +--------------------------------------------+
-   Employees, managers   |  Power Apps canvas app "EELP Employee"     |
-   (phone, tablet,  ---->|  Dashboard | Home | New Leave Request     |
-    desktop)             |  My Requests | Expense Claim | Approvals   |
-                         |  Fluent design, responsive containers      |
-                         +----------------------+---------------------+
-                                                |  collections only (col*)
-                                                |  App.OnStart: varDataSource
-                         +----------------------v---------------------+
-                         |  Data access layer (inside the app)        |
-                         |  If(varDataSource = "SharePoint", ...,     |
-                         |     "Dataverse", ...)                      |
-                         +-----------+------------------+-------------+
-                                     |                  |
-                  default            |                  |  optional
-                  +------------------v---+      +-------v--------------+
-                  |  SharePoint Online   |      |  Dataverse           |
-                  |  9 lists + library   |      |  9 tables (eelp_*)   |
-                  |  PnP template        |      |  relationships, roles|
-                  +----------+-----------+      +----------------------+
-                             |  item created / modified
-                  +----------v-----------+      +----------------------+
-                  |  Power Automate      |----->|  Office 365 Outlook  |
-                  |  Onboarding approval |      |  Approvals           |
-                  |  Leave approval      |      +----------------------+
-                  |  Expense approval    |
-                  |  Scope_Main/Catch    |
-                  +----------------------+
+  Employees, managers, HR, Finance, administrators (phone, tablet, desktop)
+                                  |
+          +-----------------------v------------------------+
+          |  EELP Workplace (Power Apps canvas app)        |
+          |  Home (My workload) | Leave | Expense | Approvals (read-only list)
+          |  Onboarding | Assets | Visitors | Documents    |
+          |  Operations overview (HR, Finance, admins)     |
+          |  Administration diagnostics (admins)           |
+          |  Screens bind collections only                 |
+          +-----+---------------------------+--------------+
+                | loader and creates        | EELPGetUserContext, EELPAttachFile, EELPRequestAction, EELPSubmitDocument
+   +------------v-----------+   +-----------v--------------------------------------+
+   | SharePoint (default)   |   | Power Automate (13 flows per data source)        |
+   | 13 lists, 1 library    |<--| Approvals: StartAndWaitForAnApproval, 7 day       |
+   | groups, own-item rules |   |   timeout, escalation, Finance stage              |
+   | unique item grants     |   | Ledger posting: exactly-once balance changes      |
+   +------------------------+   | Server-side manager, matrix, receipt checks       |
+   | Dataverse (alternative)|<--| Maintenance: reminders, integrity, counters       |
+   | 14 tables, 5 roles     |   +---------------------------------------------------+
+   +------------------------+         Office 365 Users (Get manager V2), Outlook, Approvals
 ```
+
+One source, `tools/schema.py`, generates the PnP template, the deployment and security plan, the Dataverse model and solution source, both flow variants, three app specifications, the icon files, the security model, the naming and lifecycle document and the flow test scenarios (`python3 tools/build.py`). Generated files are never edited by hand.
 
 ## Modules
 
-| Module | Data (SharePoint list / Dataverse table) | Power Apps | Power Automate |
+| Module | Data | App | Flows |
 |---|---|---|---|
-| Employee Onboarding | New Hire Requests, Onboarding Tasks, Onboarding Documents library (department folders) | Dashboard cards and recent activity | `onboarding-approval.json`: manager approval, task creation, notifications |
-| Leave Management | Leave Requests, Leave Balances | New Leave Request, My Requests, Manager Approvals | `leave-approval.json`: manager notification, balance deduction, decision email |
-| Asset Management | Assets, Asset Assignments | Home (assigned assets), Dashboard card | None (read model) |
-| Visitor Management | Visitors | Home (upcoming visitors), Dashboard card | None (read model) |
-| Expense Claim | Expense Claims | Expense Claim, My Requests, Manager Approvals | `expense-approval.json`: manager notification, finance review, decision emails |
-| Document Approval | Document Approvals | Dashboard card | None (read model) |
-| Dashboard | All of the above through collections | Dashboard screen: summary cards, pending approvals, status charts, recent activity | None |
+| Employee Onboarding | New Hire Requests, Onboarding Tasks, Onboarding Documents (department folders) | Onboarding: new hire request, task status | EELP Onboarding Approval, EELP Operations Maintenance (completion) |
+| Leave Management | Leave Requests (attachments), Leave Balances, Leave Balance Transactions (ledger) | New leave request, My requests (cancel) | EELP Leave Approval, EELP Leave Balance Posting |
+| Expense Claim | Expense Claims (attachments) | Expense claim (receipt), My requests | EELP Expense Approval, EELP Attach File |
+| Asset Management | Assets, Asset Assignments | Assets: my assets; assignment, return, loss (administrators) | EELP Asset Status Sync |
+| Visitor Management | Visitors (privacy, badge, arrival, departure, retention) | Visitors: registration, reception | EELP Visitor Host Approval, maintenance (redaction) |
+| Document Approval | Document Approvals, Approval Matrix, Onboarding Documents | Documents: submission with file | EELP Submit Document, EELP Document Approval |
+| Approvals | Approval Queue | Approvals: tasks awaiting the user | All approval flows |
+| Operations | Operations Counters | Operations overview | EELP Operations Maintenance |
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
-| `template/eelp.pnp.xml` | PnP provisioning template: site columns, content types, nine lists, library with folders, views |
-| `scripts/Deploy-EELP.ps1` | Applies the template (`-SiteUrl`, `-ClientId`, `-DryRun`) |
-| `scripts/Import-SampleData.ps1` | Imports synthetic sample data (`-DryRun` supported) |
-| `flow/` | Three Power Automate workflow definitions, `environment-variables.json`, `test-cases.json` (19 synthetic cases) |
-| `app/app-spec.md` | Build-ready canvas app specification with exact controls and Power Fx |
-| `dataverse/` | Table definitions, column mapping, migration guide |
-| `tools/` | Generators (`schema.py` is the single source of truth) |
-| `tests/validate.py` | Consistency validator |
-| `docs/` | `qa-report.md`, `naming-conventions.md`, `flow-deployment-guide.md` |
+| `tools/` | `schema.py` (single source), generators, `flow_tests.py` (scenario definitions) |
+| `template/` | `eelp.pnp.xml` (PnP template, SITEPAGEPUBLISHING#0), `eelp-plan.json` (plan read by the scripts) |
+| `scripts/` | `Update-EELPRelease.ps1`, `Deploy-EELP.ps1`, `Set-EELPSecurity.ps1`, `Import-SampleData.ps1` (all `-SiteUrl -ClientId -DryRun`) |
+| `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (83 scenarios) |
+| `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `media/` (18 icons, `NOTICE.md`) |
+| `dataverse/` | `tables.json`, `mapping.csv`, `security-roles.json`, `solution/` (pack-ready source), `migration-guide.md` |
+| `docs/` | `security-model.md`, `naming-conventions.md`, `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
+| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `ps_syntax.mjs` (PowerShell syntax check) |
 | `MANUAL.md` | User and administrator manual in Bahasa Indonesia |
 
-## Data source
+## Data source and licensing
 
-**Default: SharePoint.** The app starts with `Set(varDataSource, "SharePoint");` in `App.OnStart`. Screens bind only to collections (`colLeaveRequests`, `colLeaveBalances`, `colExpenseClaims`, `colAssets`, `colVisitors`, `colApprovals`, plus `colNewHires`, `colOnboardingTasks`, `colDocumentApprovals` for the Dashboard). The collections are loaded from the selected source, and every write uses `If(varDataSource = "SharePoint", Patch(SharePoint list), Patch(Dataverse table))`.
+| Build | Specification | Licensing |
+|---|---|---|
+| SharePoint (default) | `app/app-spec-sharepoint.md` | Standard connectors; included with Microsoft 365 for app users |
+| Dataverse | `app/app-spec-dataverse.md` | Premium: every app user needs Power Apps Premium or a per-app licence |
+| Switchable | `app/app-spec.md`, `varDataSource` in `App.OnStart` | Premium as soon as Dataverse tables are in the app, even while SharePoint is selected |
 
-**Why SharePoint is the default:** it is included in Microsoft 365 licensing, deploys from one PnP template, and needs no premium licence for end users.
+Screens, controls, collections and validation are identical in all three builds; only the loader and the write formulas differ. Flow display names are identical on both data sources, so the app's flow calls do not change. Migration: `dataverse/migration-guide.md`.
 
-**How to switch:** follow section 7 of `app/app-spec.md` and `dataverse/migration-guide.md`: create the tables, migrate data, add the Dataverse data sources, change `varDataSource` to `"Dataverse"`, re-point the flows.
+## Security
 
-| Changes when switching | Does not change |
-|---|---|
-| The value of `varDataSource` | Screens, controls, navigation |
-| The connector that serves the collections | Validation, balance and overlap checks |
-| Flow triggers and actions (SharePoint to Dataverse) | Collection names and columns |
-| Security model (item permissions to security roles) | Naming of columns (display names are identical) |
+Five SharePoint groups (EELP Employees, Managers, HR, Finance, Administrators), two custom permission levels (requesters may create and read their own items but not edit them), broken inheritance on every list with a per-list matrix, own-item settings on personal lists, unique item grants for approvers and assignees, and unique permissions on department folders. Dataverse uses five security roles with a privilege matrix. Approvers are never typed by users: the directory manager comes from Office 365 Users and is re-checked by each flow; document approvers come from the Approval Matrix. Details and scale limits: `docs/security-model.md`.
 
-## Deployment steps
+## Deployment
 
-Prerequisites: PowerShell 7, the `PnP.PowerShell` module, a SharePoint site you administer, and an Entra ID app registration (public client, delegated SharePoint permissions) whose application (client) identifier you pass as `-ClientId`.
+Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app registration (public client, delegated SharePoint permissions) passed as `-ClientId`, and a Power Platform environment with Dataverse for Approvals.
 
-1. Validate the repository: `python3 tests/validate.py`.
-2. Dry run the deployment: `./scripts/Deploy-EELP.ps1 -SiteUrl https://2s57pg.sharepoint.com/sites/EELP -ClientId <application-client-id> -DryRun`.
-3. Apply the template: the same command without `-DryRun`. Sign-in is interactive; no secret is stored.
-4. Import synthetic data: `./scripts/Import-SampleData.ps1 -SiteUrl ... -ClientId ... -DemoUserEmail <your lowercase email> -DemoManagerEmail <manager lowercase email> [-DryRun]`.
-5. Import the three flows from `flow/` following `docs/flow-deployment-guide.md`: create the connection references, set the environment variables, confirm connector operations, turn the flows on and run the test cases.
-6. Build the canvas app in Power Apps Studio from `app/app-spec.md`, connect the SharePoint lists, publish and share.
+1. `python3 tests/validate.py` must print `PASSED`.
+2. Existing release 1.0 site: `./scripts/Update-EELPRelease.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, then without `-DryRun` (backs up to CSV, converts column types, replaces retired values, renames views).
+3. `./scripts/Deploy-EELP.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, then without `-DryRun`.
+4. `./scripts/Set-EELPSecurity.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, then without `-DryRun` (idempotent, ends with a verification).
+5. Optional: `./scripts/Import-SampleData.ps1 ... -DemoUserEmail <you> -DemoManagerEmail <your manager> -DemoDirectorEmail <their manager>`.
+6. Import the flows following `docs/flow-deployment-guide.md`.
+7. Build EELP Workplace from `app/app-spec-sharepoint.md`, import `app/media/`, run `docs/visual-qa-checklist.md`, publish.
 
-## Quality assurance
+## Evidence
 
-`python3 tests/validate.py` checks the template (FieldRef rules, prefixed internal names, views, folders), flows (trigger conditions, scopes, terminate, list and column names), Dataverse parity, the app spec (list and column references, collections, `varDataSource` switch, responsive containers, breakpoints, Fluent icons per screen), scripts and credential patterns. The scored assessment is in `docs/qa-report.md`.
+`python3 tests/validate.py` regenerates everything into a temporary folder and compares it with the repository (it never writes into the repository and confirms that `git status` is unchanged). It then checks:
 
-Regenerate generated artefacts after editing `tools/schema.py`: `python3 tools/build.py`.
+| Area | What is checked | Where |
+|---|---|---|
+| Template | Content type ID structure (`0x01`+`00`+32 hex, `0x0101`+`00`+32 hex, parents resolve, no duplicates, self-test with a reverted ID), FieldRef rules, attachments on exactly Leave Requests and Expense Claims, no literal year and no technical names in views, groups and list security, folder security, unchanged list URLs | `template/eelp.pnp.xml` |
+| Security | Matrix in `docs/security-model.md` equals the template for all 13 lists and the library | `docs/security-model.md` |
+| Dataverse | Parity with the lists, option values, alternate keys including the ledger key, file columns, well-formed solution XML, root components, role XML against the privilege matrix | `dataverse/` |
+| Flows | Approval action with P7D timeout, no retry and no reassignment, 3 day reminder, escalation, queue and approver grant, audit fields, server-side manager and matrix checks, receipt checks, ledger guards, concurrency 1, retry policy, environment variables, SharePoint and Dataverse parity | `flow/` |
+| Flow behaviour | 83 scenarios executed by `tests/flowsim.py` against the generated definitions, plus three mutation self-tests | `flow/test-cases.json` |
+| App | Zero Dataverse references in the SharePoint build and zero SharePoint references in the Dataverse build, screens bind collections, no editable manager or approver input, no-manager block with the HR mailbox, attachment rules, create and decision path per module, Operations overview gate, labels, currency rule, contrast ratios, accessibility tables | `app/` |
+| Icons | 18 valid 24 x 24 SVG files matching the registry, not-official statement, MIT notice | `app/media/` |
+| Wording | No retired status values, retired display names, technical view names or retired labels in any deliverable (list in `docs/naming-conventions.md` section 1); no banned literal terms in the manual; glossary use; manual UI labels exist in the app | `MANUAL.md`, `docs/` |
+| Scripts | Parameters, DryRun exit before connecting, no secrets, known columns, choice values in sample data, PowerShell syntax (tree-sitter grammar) | `scripts/` |
+
+Scores and the evidence per category: `docs/qa-report.md`.
 
 ## Limits
 
-Stated plainly:
-
-- The solution was authored and statically validated. It has **not** been imported into Power Apps Studio or Power Automate, and the PnP template has not been applied to a tenant from this environment (no PowerShell was available). Formulas, flow operation identifiers, connector parameter names and Creator Kit property names must be confirmed during the first build.
-- The canvas app cannot be shipped as an importable `.msapp` from this repository; it is delivered as a specification.
-- Flow definitions are hand-authored workflow definitions. Connection references must be re-bound after import, and the `GetOnChangedItems` trigger operation should be confirmed in the target environment.
-- The Fluent look uses native controls with Fluent tokens and imported Fluent System Icons (SVG, not bundled). Creator Kit or modern controls are optional substitutes.
-- Collections are limited by the data row limit (2000). Working days exclude weekends but not public holidays. Currencies are not converted.
-- Dataverse flows are described, not shipped. Security roles are described, not shipped as a solution.
-- Document Approvals, Assets, Visitors and Onboarding Documents are read models in the app; no creation screen is provided for them in this release.
+- **Not executed live in this release.** The authoring environment had no PowerShell, no Power Platform CLI and no network access to the tenant. The template changes, the four scripts (including their `-DryRun` runs), the solution pack and import, the flow import and the app build are therefore pending live evidence; each has an exact closing test in `docs/qa-report.md`. Release 1.0 of the template was deployed to the reference site.
+- The flow simulator executes the generated definitions against mocks. It does not prove connector operation identifiers or parameter names, OData beyond the forms used, polling latency or platform retry behaviour.
+- The canvas app is delivered as a build specification, not as an `.msapp` file. Formulas are checked for names, structure and brackets, not executed in Power Apps Studio.
+- The 18 icons are EELP equivalents drawn in the Fluent style, not official Microsoft Fluent UI System Icons (`app/media/NOTICE.md` explains the replacement). Creator Kit components are optional and listed without property mappings, because their property names could not be confirmed against Microsoft documentation.
+- Approvals are assigned to user accounts; a decision made in Outlook or Teams appears in the app after the flow updates the request. After a 7 day timeout the original approval stays visible in the approver's Approvals list; the approver is told that a response to it is no longer applied.
+- Requesters can create list items with any field values (SharePoint has no field-level create permission). They cannot edit them afterwards; status changes go through flows, and the maintenance flow flags any Approved item without a recorded decision as Error.
+- The app recognises operations roles only for direct members of the EELP groups (no nested Microsoft Entra ID groups). Permission level names are English; deploy to an English-language site. Operations counters count up to 5,000 items per status.
+- SharePoint unique permission scopes grow with approvals and balances; `docs/security-model.md` section 7 gives the thresholds at which archiving or Dataverse is required.
+- Dataverse business rules are defined in `dataverse/tables.json` and created in the table designer; they are not part of the generated solution source. The same rules are enforced in the app and the flows.
+- Working days exclude weekends, not public holidays. Currencies are not converted; thresholds compare amounts as entered.
 
 ## AI assistance disclosure
 
-This repository was produced with AI assistance (Kiro, an AI coding assistant) under the direction of the repository owner, who is responsible for review and acceptance. Generated content includes the schema, template, flows, specification, scripts, validator and documentation. All data is synthetic. Validate every artefact in a non-production environment before use.
+This repository was produced with AI assistance (Kiro) under the direction of the repository owner, who is responsible for review and acceptance. All data is synthetic. Validate every artefact in a non-production environment before use.

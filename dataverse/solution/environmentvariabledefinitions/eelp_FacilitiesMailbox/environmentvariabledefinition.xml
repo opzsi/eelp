@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<environmentvariabledefinition schemaname="eelp_FacilitiesMailbox">
+  <defaultvalue>facilities@example.com</defaultvalue>
+  <description default="Assignee of Facilities onboarding tasks."><label description="Assignee of Facilities onboarding tasks." languagecode="1033" /></description>
+  <displayname default="EELP Facilities Mailbox"><label description="EELP Facilities Mailbox" languagecode="1033" /></displayname>
+  <introducedversion>1.2.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

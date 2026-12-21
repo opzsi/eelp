@@ -1,0 +1,735 @@
+{
+  "name": "EELP Get User Context",
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "displayName": "EELP Get User Context",
+    "state": "Stopped",
+    "description": "Called by EELP Workplace at start. Returns configuration from environment variables and the caller's EELP group membership. The app uses the result only to show or hide screens; data access is enforced by list permissions and security roles.",
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_SharePointOnline"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_office365users": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Users"
+        },
+        "api": {
+          "name": "shared_office365users"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "EELP Site URL (eelp_SiteUrl)": {
+          "type": "String",
+          "defaultValue": "https://2s57pg.sharepoint.com/sites/EELP",
+          "metadata": {
+            "description": "Target EELP site. Example value; set per environment.",
+            "schemaName": "eelp_SiteUrl"
+          }
+        },
+        "EELP Administrator Mailbox (eelp_AdministratorEmail)": {
+          "type": "String",
+          "defaultValue": "eelp-administrators@example.com",
+          "metadata": {
+            "description": "Receives failure notifications and Error items.",
+            "schemaName": "eelp_AdministratorEmail"
+          }
+        },
+        "EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)": {
+          "type": "String",
+          "defaultValue": "human-resources@example.com",
+          "metadata": {
+            "description": "Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded.",
+            "schemaName": "eelp_HumanResourcesMailbox"
+          }
+        },
+        "EELP Finance Mailbox (eelp_FinanceMailbox)": {
+          "type": "String",
+          "defaultValue": "finance-operations@example.com",
+          "metadata": {
+            "description": "Receives payment requests for approved claims.",
+            "schemaName": "eelp_FinanceMailbox"
+          }
+        },
+        "EELP Finance Approvers (eelp_FinanceApprovers)": {
+          "type": "String",
+          "defaultValue": "finance.approver@example.com",
+          "metadata": {
+            "description": "Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides).",
+            "schemaName": "eelp_FinanceApprovers"
+          }
+        },
+        "EELP IT Service Mailbox (eelp_ItServiceMailbox)": {
+          "type": "String",
+          "defaultValue": "it-service@example.com",
+          "metadata": {
+            "description": "Assignee of IT onboarding tasks.",
+            "schemaName": "eelp_ItServiceMailbox"
+          }
+        },
+        "EELP Facilities Mailbox (eelp_FacilitiesMailbox)": {
+          "type": "String",
+          "defaultValue": "facilities@example.com",
+          "metadata": {
+            "description": "Assignee of Facilities onboarding tasks.",
+            "schemaName": "eelp_FacilitiesMailbox"
+          }
+        },
+        "EELP Workplace URL (eelp_ApplicationUrl)": {
+          "type": "String",
+          "defaultValue": "https://apps.powerapps.com/",
+          "metadata": {
+            "description": "Deep link to the published EELP Workplace app.",
+            "schemaName": "eelp_ApplicationUrl"
+          }
+        },
+        "EELP Approvals Center URL (eelp_ApprovalsCenterUrl)": {
+          "type": "String",
+          "defaultValue": "https://make.powerautomate.com/approvals/received",
+          "metadata": {
+            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "schemaName": "eelp_ApprovalsCenterUrl"
+          }
+        },
+        "EELP Expense Thresholds (eelp_ExpenseThresholds)": {
+          "type": "String",
+          "defaultValue": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
+          "metadata": {
+            "description": "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.",
+            "schemaName": "eelp_ExpenseThresholds"
+          }
+        },
+        "EELP Visitor Retention Days (eelp_VisitorRetentionDays)": {
+          "type": "Float",
+          "defaultValue": 30,
+          "metadata": {
+            "description": "Days after the visit date before visitor personal data is redacted.",
+            "schemaName": "eelp_VisitorRetentionDays"
+          }
+        },
+        "EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)": {
+          "type": "Float",
+          "defaultValue": 10,
+          "metadata": {
+            "description": "Largest accepted attachment.",
+            "schemaName": "eelp_MaxAttachmentMegabytes"
+          }
+        },
+        "EELP List New Hire Requests (eelp_ListNewHireRequests)": {
+          "type": "String",
+          "defaultValue": "New Hire Requests",
+          "metadata": {
+            "description": "Title of the SharePoint list New Hire Requests.",
+            "schemaName": "eelp_ListNewHireRequests"
+          }
+        },
+        "EELP List Onboarding Tasks (eelp_ListOnboardingTasks)": {
+          "type": "String",
+          "defaultValue": "Onboarding Tasks",
+          "metadata": {
+            "description": "Title of the SharePoint list Onboarding Tasks.",
+            "schemaName": "eelp_ListOnboardingTasks"
+          }
+        },
+        "EELP List Leave Requests (eelp_ListLeaveRequests)": {
+          "type": "String",
+          "defaultValue": "Leave Requests",
+          "metadata": {
+            "description": "Title of the SharePoint list Leave Requests.",
+            "schemaName": "eelp_ListLeaveRequests"
+          }
+        },
+        "EELP List Leave Balances (eelp_ListLeaveBalances)": {
+          "type": "String",
+          "defaultValue": "Leave Balances",
+          "metadata": {
+            "description": "Title of the SharePoint list Leave Balances.",
+            "schemaName": "eelp_ListLeaveBalances"
+          }
+        },
+        "EELP List Assets (eelp_ListAssets)": {
+          "type": "String",
+          "defaultValue": "Assets",
+          "metadata": {
+            "description": "Title of the SharePoint list Assets.",
+            "schemaName": "eelp_ListAssets"
+          }
+        },
+        "EELP List Asset Assignments (eelp_ListAssetAssignments)": {
+          "type": "String",
+          "defaultValue": "Asset Assignments",
+          "metadata": {
+            "description": "Title of the SharePoint list Asset Assignments.",
+            "schemaName": "eelp_ListAssetAssignments"
+          }
+        },
+        "EELP List Visitors (eelp_ListVisitors)": {
+          "type": "String",
+          "defaultValue": "Visitors",
+          "metadata": {
+            "description": "Title of the SharePoint list Visitors.",
+            "schemaName": "eelp_ListVisitors"
+          }
+        },
+        "EELP List Expense Claims (eelp_ListExpenseClaims)": {
+          "type": "String",
+          "defaultValue": "Expense Claims",
+          "metadata": {
+            "description": "Title of the SharePoint list Expense Claims.",
+            "schemaName": "eelp_ListExpenseClaims"
+          }
+        },
+        "EELP List Document Approvals (eelp_ListDocumentApprovals)": {
+          "type": "String",
+          "defaultValue": "Document Approvals",
+          "metadata": {
+            "description": "Title of the SharePoint list Document Approvals.",
+            "schemaName": "eelp_ListDocumentApprovals"
+          }
+        },
+        "EELP List Leave Balance Transactions (eelp_ListLeaveBalanceTransactions)": {
+          "type": "String",
+          "defaultValue": "Leave Balance Transactions",
+          "metadata": {
+            "description": "Title of the SharePoint list Leave Balance Transactions.",
+            "schemaName": "eelp_ListLeaveBalanceTransactions"
+          }
+        },
+        "EELP List Approval Matrix (eelp_ListApprovalMatrix)": {
+          "type": "String",
+          "defaultValue": "Approval Matrix",
+          "metadata": {
+            "description": "Title of the SharePoint list Approval Matrix.",
+            "schemaName": "eelp_ListApprovalMatrix"
+          }
+        },
+        "EELP List Approval Queue (eelp_ListApprovalQueue)": {
+          "type": "String",
+          "defaultValue": "Approval Queue",
+          "metadata": {
+            "description": "Title of the SharePoint list Approval Queue.",
+            "schemaName": "eelp_ListApprovalQueue"
+          }
+        },
+        "EELP List Operations Counters (eelp_ListOperationsCounters)": {
+          "type": "String",
+          "defaultValue": "Operations Counters",
+          "metadata": {
+            "description": "Title of the SharePoint list Operations Counters.",
+            "schemaName": "eelp_ListOperationsCounters"
+          }
+        },
+        "EELP Library Onboarding Documents (eelp_LibraryOnboardingDocuments)": {
+          "type": "String",
+          "defaultValue": "Onboarding Documents",
+          "metadata": {
+            "description": "Title of the onboarding document library.",
+            "schemaName": "eelp_LibraryOnboardingDocuments"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {},
+              "required": []
+            }
+          }
+        }
+      },
+      "actions": {
+        "Initialize_Outcome": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varOutcome",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Initialize_DecisionBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Outcome": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionComment": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionComment",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionBy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionOn": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionOn",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionComment": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Approver": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApprover",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionOn": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_ApproverLogin": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApproverLogin",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Approver": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_AuditNote": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varAuditNote",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_ApproverLogin": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_QueueIds": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varQueueIds",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Main": {
+          "type": "Scope",
+          "actions": {
+            "Check_Is_HR": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/sitegroups/getbyname('EELP HR')/users?$filter=Email eq '@{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])}' or LoginName eq 'i:0#.f|membership|@{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])}'&$select=Email",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Check_Is_Finance": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/sitegroups/getbyname('EELP Finance')/users?$filter=Email eq '@{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])}' or LoginName eq 'i:0#.f|membership|@{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])}'&$select=Email",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Check_Is_HR": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Check_Is_Administrator": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/sitegroups/getbyname('EELP Administrators')/users?$filter=Email eq '@{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])}' or LoginName eq 'i:0#.f|membership|@{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])}'&$select=Email",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Check_Is_Finance": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Check_Is_Manager": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                  "parameters/method": "GET",
+                  "parameters/uri": "_api/web/sitegroups/getbyname('EELP Managers')/users?$filter=Email eq '@{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])}' or LoginName eq 'i:0#.f|membership|@{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])}'&$select=Email",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  }
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Check_Is_Administrator": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Respond_Context": {
+              "type": "Response",
+              "kind": "PowerApp",
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "hrmailbox": "@parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')",
+                  "approvalscenterurl": "@parameters('EELP Approvals Center URL (eelp_ApprovalsCenterUrl)')",
+                  "expensethresholds": "@parameters('EELP Expense Thresholds (eelp_ExpenseThresholds)')",
+                  "maxattachmentmegabytes": "@string(parameters('EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)'))",
+                  "ishr": "@if(greater(length(body('Check_Is_HR')?['value']), 0), 'true', 'false')",
+                  "isfinance": "@if(greater(length(body('Check_Is_Finance')?['value']), 0), 'true', 'false')",
+                  "isadministrator": "@if(greater(length(body('Check_Is_Administrator')?['value']), 0), 'true', 'false')",
+                  "ismanager": "@if(greater(length(body('Check_Is_Manager')?['value']), 0), 'true', 'false')"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hrmailbox": {
+                      "title": "hrmailbox",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "approvalscenterurl": {
+                      "title": "approvalscenterurl",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "expensethresholds": {
+                      "title": "expensethresholds",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "maxattachmentmegabytes": {
+                      "title": "maxattachmentmegabytes",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "ishr": {
+                      "title": "ishr",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "isfinance": {
+                      "title": "isfinance",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "isadministrator": {
+                      "title": "isadministrator",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "ismanager": {
+                      "title": "ismanager",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Check_Is_Manager": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_QueueIds": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Catch": {
+          "type": "Scope",
+          "runAfter": {
+            "Scope_Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "actions": {
+            "Send_Failure_Notification": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                  "emailMessage/Subject": "EELP flow failure: EELP Get User Context",
+                  "emailMessage/Body": "<p>Run @{workflow()?['run']?['name']} of EELP Get User Context failed.</p><p>Diagnostic detail: @{string(result('Scope_Main'))}</p>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Respond_Failure": {
+              "type": "Response",
+              "kind": "PowerApp",
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "hrmailbox": "@parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')",
+                  "approvalscenterurl": "@parameters('EELP Approvals Center URL (eelp_ApprovalsCenterUrl)')",
+                  "expensethresholds": "@parameters('EELP Expense Thresholds (eelp_ExpenseThresholds)')",
+                  "maxattachmentmegabytes": "@string(parameters('EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)'))",
+                  "ishr": "false",
+                  "isfinance": "false",
+                  "isadministrator": "false",
+                  "ismanager": "false"
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hrmailbox": {
+                      "title": "hrmailbox",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "approvalscenterurl": {
+                      "title": "approvalscenterurl",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "expensethresholds": {
+                      "title": "expensethresholds",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "maxattachmentmegabytes": {
+                      "title": "maxattachmentmegabytes",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "ishr": {
+                      "title": "ishr",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "isfinance": {
+                      "title": "isfinance",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "isadministrator": {
+                      "title": "isadministrator",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "ismanager": {
+                      "title": "ismanager",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Send_Failure_Notification": [
+                  "Succeeded"
+                ]
+              }
+            }
+          }
+        },
+        "Terminate_Failed": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "EELP_PROCESSING_FAILED",
+              "message": "EELP Get User Context failed. See Scope_Catch for diagnostics."
+            }
+          },
+          "runAfter": {
+            "Scope_Catch": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

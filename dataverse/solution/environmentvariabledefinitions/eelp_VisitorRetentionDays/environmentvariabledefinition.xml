@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<environmentvariabledefinition schemaname="eelp_VisitorRetentionDays">
+  <defaultvalue>30</defaultvalue>
+  <description default="Days after the visit date before visitor personal data is redacted."><label description="Days after the visit date before visitor personal data is redacted." languagecode="1033" /></description>
+  <displayname default="EELP Visitor Retention Days"><label description="EELP Visitor Retention Days" languagecode="1033" /></displayname>
+  <introducedversion>1.2.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000001</type>
+</environmentvariabledefinition>

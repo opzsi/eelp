@@ -1,0 +1,678 @@
+{
+  "name": "EELP Submit Document",
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "displayName": "EELP Submit Document",
+    "state": "Stopped",
+    "description": "Called by EELP Workplace. Stores the document in the department folder, restricts contract files to Human Resources, links the file to the Document Approvals item and submits it for approval. Dataverse variant.",
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_office365users": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Users"
+        },
+        "api": {
+          "name": "shared_office365users"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "EELP Administrator Mailbox (eelp_AdministratorEmail)": {
+          "type": "String",
+          "defaultValue": "eelp-administrators@example.com",
+          "metadata": {
+            "description": "Receives failure notifications and Error items.",
+            "schemaName": "eelp_AdministratorEmail"
+          }
+        },
+        "EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)": {
+          "type": "String",
+          "defaultValue": "human-resources@example.com",
+          "metadata": {
+            "description": "Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded.",
+            "schemaName": "eelp_HumanResourcesMailbox"
+          }
+        },
+        "EELP Finance Mailbox (eelp_FinanceMailbox)": {
+          "type": "String",
+          "defaultValue": "finance-operations@example.com",
+          "metadata": {
+            "description": "Receives payment requests for approved claims.",
+            "schemaName": "eelp_FinanceMailbox"
+          }
+        },
+        "EELP Finance Approvers (eelp_FinanceApprovers)": {
+          "type": "String",
+          "defaultValue": "finance.approver@example.com",
+          "metadata": {
+            "description": "Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides).",
+            "schemaName": "eelp_FinanceApprovers"
+          }
+        },
+        "EELP IT Service Mailbox (eelp_ItServiceMailbox)": {
+          "type": "String",
+          "defaultValue": "it-service@example.com",
+          "metadata": {
+            "description": "Assignee of IT onboarding tasks.",
+            "schemaName": "eelp_ItServiceMailbox"
+          }
+        },
+        "EELP Facilities Mailbox (eelp_FacilitiesMailbox)": {
+          "type": "String",
+          "defaultValue": "facilities@example.com",
+          "metadata": {
+            "description": "Assignee of Facilities onboarding tasks.",
+            "schemaName": "eelp_FacilitiesMailbox"
+          }
+        },
+        "EELP Workplace URL (eelp_ApplicationUrl)": {
+          "type": "String",
+          "defaultValue": "https://apps.powerapps.com/",
+          "metadata": {
+            "description": "Deep link to the published EELP Workplace app.",
+            "schemaName": "eelp_ApplicationUrl"
+          }
+        },
+        "EELP Approvals Center URL (eelp_ApprovalsCenterUrl)": {
+          "type": "String",
+          "defaultValue": "https://make.powerautomate.com/approvals/received",
+          "metadata": {
+            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "schemaName": "eelp_ApprovalsCenterUrl"
+          }
+        },
+        "EELP Expense Thresholds (eelp_ExpenseThresholds)": {
+          "type": "String",
+          "defaultValue": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
+          "metadata": {
+            "description": "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.",
+            "schemaName": "eelp_ExpenseThresholds"
+          }
+        },
+        "EELP Visitor Retention Days (eelp_VisitorRetentionDays)": {
+          "type": "Float",
+          "defaultValue": 30,
+          "metadata": {
+            "description": "Days after the visit date before visitor personal data is redacted.",
+            "schemaName": "eelp_VisitorRetentionDays"
+          }
+        },
+        "EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)": {
+          "type": "Float",
+          "defaultValue": 10,
+          "metadata": {
+            "description": "Largest accepted attachment.",
+            "schemaName": "eelp_MaxAttachmentMegabytes"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "text",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Document Approvals item identifier",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "file": {
+                  "title": "file",
+                  "type": "object",
+                  "x-ms-dynamically-added": true,
+                  "description": "Document file",
+                  "x-ms-content-hint": "FILE",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "contentBytes": {
+                      "type": "string",
+                      "format": "byte"
+                    }
+                  }
+                }
+              },
+              "required": [
+                "text",
+                "file"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Initialize_Outcome": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varOutcome",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Initialize_DecisionBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Outcome": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionComment": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionComment",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionBy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionOn": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionOn",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionComment": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Approver": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApprover",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionOn": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_ApproverLogin": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApproverLogin",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Approver": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_AuditNote": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varAuditNote",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_ApproverLogin": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_QueueIds": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varQueueIds",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Main": {
+          "type": "Scope",
+          "actions": {
+            "Condition_File_Valid": {
+              "type": "If",
+              "runAfter": {},
+              "expression": "@or(equals(toLower(last(split(triggerBody()?['file']?['name'], '.'))), 'pdf'), equals(toLower(last(split(triggerBody()?['file']?['name'], '.'))), 'docx'), equals(toLower(last(split(triggerBody()?['file']?['name'], '.'))), 'xlsx'), equals(toLower(last(split(triggerBody()?['file']?['name'], '.'))), 'pptx'))",
+              "actions": {
+                "Get_Request": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "GetItem",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_documentapprovals",
+                      "recordId": "@triggerBody()?['text']"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Condition_Caller_Owns_Draft": {
+                  "type": "If",
+                  "expression": "@and(equals(toLower(coalesce(body('Get_Request')?['eelp_submitteremail'], '')), toLower(triggerOutputs()?['headers']?['x-ms-user-email'])), equals(body('Get_Request')?['eelp_approvalstatus'], 100000000))",
+                  "actions": {
+                    "Create_Department_File": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "CreateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_onboardingdocuments",
+                          "item/eelp_name": "@{concat(body('Get_Request')?['eelp_requestref'], '-', triggerBody()?['file']?['name'])}",
+                          "item/eelp_requestref": "@{body('Get_Request')?['eelp_requestref']}",
+                          "item/eelp_department": "@body('Get_Request')?['eelp_department']",
+                          "item/eelp_approvalstatus": 100000001
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Update_File_Properties": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateEntityFileImageFieldContent",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_onboardingdocuments",
+                          "recordId": "@body('Create_Department_File')?['eelp_onboardingdocumentid']",
+                          "fileImageFieldName": "eelp_documentfile",
+                          "item": "@base64ToBinary(triggerBody()?['file']?['contentBytes'])",
+                          "x-ms-file-name": "@{concat(body('Get_Request')?['eelp_requestref'], '-', triggerBody()?['file']?['name'])}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Create_Department_File": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Condition_Contract_File": {
+                      "type": "If",
+                      "expression": "@equals(body('Get_Request')?['eelp_documenttype'], 100000001)",
+                      "actions": {
+                        "Restrict_Contract_File": {
+                          "type": "Compose",
+                          "inputs": "Contract rows are owned by the EELP HR team; EELP Manager has no read privilege on the onboarding document table rows it does not own."
+                        }
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "runAfter": {
+                        "Update_File_Properties": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Link_Document": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_documentapprovals",
+                          "recordId": "@triggerBody()?['text']",
+                          "item/eelp_documenturl": "@{concat('eelp_onboardingdocuments(', body('Create_Department_File')?['eelp_onboardingdocumentid'], ')')}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Condition_Contract_File": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Submit_Request": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_documentapprovals",
+                          "recordId": "@triggerBody()?['text']",
+                          "item/eelp_approvalstatus": 100000001,
+                          "item/eelp_flowstage": 100000000
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Link_Document": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Respond_Submitted": {
+                      "type": "Response",
+                      "kind": "PowerApp",
+                      "inputs": {
+                        "statusCode": 200,
+                        "body": {
+                          "status": "Submitted",
+                          "message": "The document was stored and sent for approval."
+                        },
+                        "schema": {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "title": "status",
+                              "x-ms-dynamically-added": true,
+                              "type": "string"
+                            },
+                            "message": {
+                              "title": "message",
+                              "x-ms-dynamically-added": true,
+                              "type": "string"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Submit_Request": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Respond_Not_Owner": {
+                        "type": "Response",
+                        "kind": "PowerApp",
+                        "inputs": {
+                          "statusCode": 200,
+                          "body": {
+                            "status": "Denied",
+                            "message": "Only the submitter can send a draft document for approval."
+                          },
+                          "schema": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "title": "status",
+                                "x-ms-dynamically-added": true,
+                                "type": "string"
+                              },
+                              "message": {
+                                "title": "message",
+                                "x-ms-dynamically-added": true,
+                                "type": "string"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_Request": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Respond_Invalid_File": {
+                    "type": "Response",
+                    "kind": "PowerApp",
+                    "inputs": {
+                      "statusCode": 200,
+                      "body": {
+                        "status": "Rejected",
+                        "message": "Only PDF, DOCX, XLSX and PPTX documents are accepted."
+                      },
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "title": "status",
+                            "x-ms-dynamically-added": true,
+                            "type": "string"
+                          },
+                          "message": {
+                            "title": "message",
+                            "x-ms-dynamically-added": true,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_QueueIds": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Catch": {
+          "type": "Scope",
+          "runAfter": {
+            "Scope_Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "actions": {
+            "Send_Failure_Notification": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                  "emailMessage/Subject": "EELP flow failure: EELP Submit Document",
+                  "emailMessage/Body": "<p>Run @{workflow()?['run']?['name']} of EELP Submit Document failed.</p><p>Diagnostic detail: @{string(result('Scope_Main'))}</p>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Respond_Failure": {
+              "type": "Response",
+              "kind": "PowerApp",
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "status": "Error",
+                  "message": "The document could not be stored. Try again or contact the EELP Administrators group."
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "title": "status",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "message": {
+                      "title": "message",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Send_Failure_Notification": [
+                  "Succeeded"
+                ]
+              }
+            }
+          }
+        },
+        "Terminate_Failed": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "EELP_PROCESSING_FAILED",
+              "message": "EELP Submit Document failed. See Scope_Catch for diagnostics."
+            }
+          },
+          "runAfter": {
+            "Scope_Catch": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

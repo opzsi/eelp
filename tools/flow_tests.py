@@ -1,0 +1,352 @@
+"""Synthetic flow test scenarios. tools/build.py writes them to flow/test-cases.json; tests/validate.py executes
+every scenario against the generated SharePoint flow definitions with tests/flowsim.py.
+
+All people, mailboxes and records are fictitious (example.com)."""
+import copy
+
+EMP, MGR, DIR, OTHER = "employee.one@example.com", "manager.one@example.com", "director.one@example.com", "other.manager@example.com"
+NOMGR, RECEP, FIN = "employee.nomanager@example.com", "reception.desk@example.com", "finance.approver@example.com"
+HR, FINBOX, ADMIN = "human-resources@example.com", "finance-operations@example.com", "eelp-administrators@example.com"
+DIRECTORY = {EMP: MGR, MGR: DIR, RECEP: MGR, "submitter.one@example.com": MGR, "approver.one@example.com": DIR}
+UNIQUE = {"Leave Balance Transactions": ["EelpIdempotencyKey"], "Leave Requests": ["Title"], "Expense Claims": ["Title"], "New Hire Requests": ["Title"],
+          "Leave Balances": ["Title"], "Operations Counters": ["Title"], "Assets": ["Title"]}
+
+
+def leave(**kw):
+    d = dict(ID=1, Title="LV-T-001", EelpEmployeeEmail=EMP, EelpLeaveType="Annual", EelpLeaveStart="2030-04-01", EelpLeaveEnd="2030-04-03", EelpDays=3,
+             EelpReason="Family commitment.", EelpLeaveStatus="Submitted", EelpManagerEmail=MGR, EelpFlowStage="Not Started", Author=EMP)
+    d.update(kw)
+    return d
+
+
+def balance(**kw):
+    d = dict(ID=1, Title="LB-2030-ANNUAL-EMPLOYEE.ONE", EelpEmployeeEmail=EMP, EelpLeaveType="Annual", EelpBalanceYear=2030, EelpEntitledDays=18,
+             EelpUsedDays=4, EelpRemainingDays=14, EelpAppliedKeys="")
+    d.update(kw)
+    return d
+
+
+def claim(**kw):
+    d = dict(ID=1, Title="EX-T-001", EelpEmployeeEmail=EMP, EelpExpenseCategory="Travel", EelpAmount=245.5, EelpCurrencyCode="USD", EelpExpenseDate="2030-02-20",
+             EelpExpenseNotes="Client site visit, return rail travel.", EelpExpenseStatus="Submitted", EelpManagerEmail=MGR, EelpFlowStage="Not Started", Author=EMP)
+    d.update(kw)
+    return d
+
+
+def ok(by=MGR, hours=4, comments="Approved."):
+    return dict(outcome="Approve", by=by, hours=hours, comments=comments, expectAssignedTo=by)
+
+
+def no(by=MGR, hours=4, comments="Please choose other dates; the team is at capacity."):
+    return dict(outcome="Reject", by=by, hours=hours, comments=comments, expectAssignedTo=by)
+
+
+def silent(to):
+    return dict(outcome="None", hours=400, expectAssignedTo=to)
+
+
+LV, LP, EX = "leave-approval.json", "leave-balance-posting.json", "expense-approval.json"
+LR, LB, LT, Q = "Leave Requests", "Leave Balances", "Leave Balance Transactions", "Approval Queue"
+
+
+def item(lst, iid, **fields):
+    return {"item": [lst, iid], "fields": fields}
+
+
+def count(lst, where, n):
+    return {"count": [lst, where], "equals": n}
+
+
+def mails(to, contains, n=1):
+    return {"mail": {"to": to, "subjectContains": contains}, "equals": n}
+
+
+def note(lst, iid, text):
+    return {"noteContains": [lst, iid, text]}
+
+
+S = []
+
+
+def sc(id_, title, flow, store, steps, expect, approvals=(), failures=None, groups=None):
+    S.append(dict(id=id_, title=title, flow=flow, store=store, directory=DIRECTORY, unique=UNIQUE, groups=groups or {}, approvals=list(approvals),
+                  failures=failures or {}, steps=steps, expect=expect))
+
+
+RUN = lambda f, lst=None, iid=1, resubmit=False: dict(run=f, item=[lst, iid], resubmit=resubmit)
+POLL = lambda f, lst: dict(poll=f, list=lst)
+SET = lambda lst, iid, **v: dict(set=[lst, iid, v])
+
+# ---------------------------------------------------------------- leave and ledger
+sc("LV-01", "Approved leave: one deduction posted from the ledger", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), POLL(LP, LT)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpFlowStage="Finalized", EelpDecisionBy=MGR), count(LT, {"EelpTransactionType": "Deduction"}, 1),
+    count(LT, {"EelpTransactionStatus": "Posted"}, 1), item(LB, 1, EelpRemainingDays=11, EelpUsedDays=7), {"approvals": [MGR]},
+    count(Q, {"EelpQueueStatus": "Approved"}, 1), {"grant": [Q, "addroleassignment"], "min": 1}, mails(EMP, "Leave request approved"), {"runs": ["Succeeded", "Succeeded"]}],
+   approvals=[ok()])
+sc("LV-02", "Rejected leave: no ledger entry, balance unchanged", LV, {LR: [leave()], LB: [balance()]}, [RUN(LV, LR), POLL(LP, LT)],
+   [item(LR, 1, EelpLeaveStatus="Rejected", EelpFlowStage="Finalized"), count(LT, {}, 0), item(LB, 1, EelpRemainingDays=14), mails(EMP, "not approved")],
+   approvals=[no()])
+sc("LV-03", "Double run: resubmitting the approval and the posting deducts exactly once", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), RUN(LV, LR, resubmit=True), POLL(LP, LT), RUN(LP, LT, 1, resubmit=True), RUN(LP, LT, 1, resubmit=True)],
+   [count(LT, {"EelpTransactionType": "Deduction"}, 1), item(LB, 1, EelpRemainingDays=11, EelpUsedDays=7), item(LT, 1, EelpTransactionStatus="Posted"),
+    {"runs": ["Succeeded"] * 5}],
+   approvals=[ok(), ok()])
+sc("LV-04", "Failure after the ledger write: resubmission keeps one deduction", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), SET(LR, 1, EelpLeaveStatus="Submitted", EelpFlowStage="Not Started"), RUN(LV, LR), POLL(LP, LT)],
+   [count(LT, {"EelpTransactionType": "Deduction"}, 1), item(LB, 1, EelpRemainingDays=11), item(LR, 1, EelpLeaveStatus="Approved"),
+    mails(ADMIN, "EELP flow failure"), {"runs": ["Failed", "Succeeded", "Succeeded"]}],
+   approvals=[ok(), ok()], failures={"Update_Request_Approved": 1})
+sc("LV-05", "Failure after the balance update: retry completes the entry without a second deduction", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), POLL(LP, LT), SET(LT, 1, EelpTransactionStatus="Submitted"), RUN(LP, LT, 1, resubmit=True)],
+   [item(LB, 1, EelpRemainingDays=11, EelpUsedDays=7), item(LT, 1, EelpTransactionStatus="Posted"), note(LT, 1, "already contained this transaction"),
+    {"runs": ["Succeeded", "Failed", "Succeeded"]}],
+   approvals=[ok()], failures={"Mark_Entry_Posted": 1})
+sc("LV-06", "Insufficient balance at posting: entry rejected, floor kept, Human Resources notified", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), SET(LB, 1, EelpRemainingDays=2), POLL(LP, LT)],
+   [item(LT, 1, EelpTransactionStatus="Rejected"), item(LB, 1, EelpRemainingDays=2, EelpUsedDays=4), item(LR, 1, EelpLeaveStatus="Error"),
+    mails(HR, "insufficient balance")], approvals=[ok()])
+sc("LV-07", "Insufficient balance at submission: rejected before any approval", LV, {LR: [leave(EelpDays=20, EelpLeaveEnd="2030-04-26")], LB: [balance()]},
+   [RUN(LV, LR)], [item(LR, 1, EelpLeaveStatus="Rejected"), {"approvals": []}, count(LT, {}, 0), note(LR, 1, "Rejected automatically")])
+sc("LV-08", "Cancellation after approval: one reversal restores the balance", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), POLL(LP, LT), SET(LR, 1, EelpLeaveStatus="Cancelled"), RUN(LV, LR), RUN(LV, LR, resubmit=False), POLL(LP, LT)],
+   [count(LT, {"EelpTransactionType": "Reversal"}, 1), count(LT, {"EelpTransactionStatus": "Posted"}, 2), item(LB, 1, EelpRemainingDays=14, EelpUsedDays=4),
+    item(LR, 1, EelpFlowStage="Closed"), {"fired": [True, True, True, False, True]}, mails(EMP, "Leave cancelled")], approvals=[ok()])
+sc("LV-09", "Reversal resubmitted: still exactly one reversal", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), POLL(LP, LT), SET(LR, 1, EelpLeaveStatus="Cancelled"), RUN(LV, LR), SET(LR, 1, EelpFlowStage="Finalized"), RUN(LV, LR), POLL(LP, LT)],
+   [count(LT, {"EelpTransactionType": "Reversal"}, 1), item(LB, 1, EelpRemainingDays=14)], approvals=[ok()])
+sc("LV-10", "Unpaid leave: no balance check and no ledger entry", LV, {LR: [leave(EelpLeaveType="Unpaid")], LB: []}, [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Approved"), count(LT, {}, 0)], approvals=[ok()])
+sc("LV-11", "Manager mismatch: stopped with Error and audit note, Human Resources notified", LV, {LR: [leave(EelpManagerEmail=OTHER)], LB: [balance()]},
+   [RUN(LV, LR)], [item(LR, 1, EelpLeaveStatus="Error"), note(LR, 1, "Manager mismatch"), mails(HR, "manager mismatch"), {"approvals": []}])
+sc("LV-12", "No manager in the directory: stopped with Error, Human Resources notified", LV,
+   {LR: [leave(EelpEmployeeEmail=NOMGR, Author=NOMGR)], LB: [balance(EelpEmployeeEmail=NOMGR)]},
+   [RUN(LV, LR)], [item(LR, 1, EelpLeaveStatus="Error"), note(LR, 1, "No manager is recorded"), mails(HR, "manager not recorded"), {"approvals": []}])
+sc("LV-13", "Decision on day 4 is applied immediately (no waiting branch in the run)", LV, {LR: [leave()], LB: [balance()]}, [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=MGR), {"runEndsBefore": 81}], approvals=[ok(hours=80)])
+sc("LV-14", "The approval flow itself sends no reminder", LV, {LR: [leave()], LB: [balance()]}, [RUN(LV, LR)],
+   [mails(MGR, "Reminder", 0), item(LR, 1, EelpLeaveStatus="Approved")], approvals=[ok(hours=20)])
+sc("LV-15", "Timeout after 7 days: escalated to the manager's manager, who approves", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), POLL(LP, LT)],
+   [{"approvals": [MGR, DIR]}, item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=DIR), count(Q, {"EelpQueueStatus": "Expired"}, 1),
+    item(LB, 1, EelpRemainingDays=11), note(LR, 1, "no decision from"), {"approvalAt": [[0, 0, 1], [1, 168, 169]]}], approvals=[silent(MGR), ok(by=DIR)])
+sc("LV-16", "No decision after escalation: Error, Human Resources notified", LV, {LR: [leave()], LB: [balance()]}, [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Error"), mails(HR, "has no decision"), count(LT, {}, 0)], approvals=[silent(MGR), silent(DIR)])
+sc("LV-17", "Employee cancels while the approval is open: decision not applied", LV, {LR: [leave()], LB: [balance()]}, [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Cancelled", EelpFlowStage="Closed"), count(LT, {}, 0)],
+   approvals=[dict(ok(), sideEffects=[{"set": [LR, 1, {"EelpLeaveStatus": "Cancelled"}]}])])
+sc("LV-18", "Loop guard: the flow's own updates do not start another run", LV, {LR: [leave()], LB: [balance()]}, [RUN(LV, LR), RUN(LV, LR)],
+   [{"fired": [True, False]}], approvals=[ok()])
+sc("LV-19", "Draft request: no run", LV, {LR: [leave(EelpLeaveStatus="Draft")]}, [RUN(LV, LR)], [{"fired": [False]}])
+sc("LV-20", "SharePoint unavailable: status Error, administrators notified, run Failed", LV, {LR: [leave()], LB: [balance()]}, [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Error"), mails(ADMIN, "EELP flow failure"), {"runs": ["Failed"]}], failures={"Mark_In_Review": 1})
+sc("LP-01", "Balance correction through an Adjustment entry", LP, {LB: [balance()], LT: [dict(ID=1, Title="ADJ-2030-001|Adjustment", EelpIdempotencyKey="ADJ-2030-001|Adjustment",
+   EelpRequestRef="ADJ-2030-001", EelpEmployeeEmail=EMP, EelpLeaveType="Annual", EelpBalanceYear=2030, EelpTransactionType="Adjustment", EelpDaysDelta=2,
+   EelpTransactionStatus="Submitted")]}, [RUN(LP, LT)],
+   [item(LB, 1, EelpEntitledDays=20, EelpRemainingDays=16, EelpUsedDays=4), item(LT, 1, EelpTransactionStatus="Posted", EelpRemainingAfter=16)])
+sc("LP-02", "Missing balance record: entry Error, Human Resources notified", LP, {LB: [], LT: [dict(ID=1, Title="LV-X|Deduction", EelpIdempotencyKey="LV-X|Deduction",
+   EelpRequestRef="LV-X", EelpEmployeeEmail=EMP, EelpLeaveType="Sick", EelpBalanceYear=2030, EelpTransactionType="Deduction", EelpDaysDelta=-1, EelpTransactionStatus="Submitted")]},
+   [RUN(LP, LT)], [item(LT, 1, EelpTransactionStatus="Error"), mails(HR, "balance record missing")])
+sc("LP-03", "Duplicate ledger key is refused by the unique column", LP, {LB: [balance()], LT: [dict(ID=1, Title="LV-T-001|Deduction", EelpIdempotencyKey="LV-T-001|Deduction",
+   EelpRequestRef="LV-T-001", EelpEmployeeEmail=EMP, EelpLeaveType="Annual", EelpBalanceYear=2030, EelpTransactionType="Deduction", EelpDaysDelta=-3, EelpTransactionStatus="Posted")],
+   LR: [leave()]}, [RUN(LV, LR)], [count(LT, {}, 1), item(LR, 1, EelpLeaveStatus="Approved")], approvals=[ok()])
+
+# ---------------------------------------------------------------- expense
+EC = "Expense Claims"
+RECEIPT = {"attachments": [[EC, 1, "receipt.pdf"]]}
+sc("EX-01", "Below the receipt threshold: manager approval only, Finance asked to pay", EX, {EC: [claim(EelpAmount=40)]}, [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Approved", EelpDecisionBy=MGR), {"approvals": [MGR]}, mails(FINBOX, "Approved expense claim for payment")], approvals=[ok()])
+sc("EX-02", "Above the receipt threshold without a receipt: returned to draft", EX, {EC: [claim()]}, [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Draft", EelpFlowStage="Not Started"), note(EC, 1, "require a receipt"), mails(EMP, "Receipt required"), {"approvals": []}])
+sc("EX-03", "Receipt attached, below the Finance threshold: approved by the manager", EX, dict({EC: [claim()]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Approved"), {"approvals": [MGR]}], approvals=[ok()])
+sc("EX-04", "Above the Finance threshold: manager then Finance approve", EX, dict({EC: [claim(EelpAmount=1200)]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Approved", EelpDecisionBy=FIN), {"approvals": [MGR, FIN]}, note(EC, 1, "Finance decision: Approve")], approvals=[ok(), ok(by=FIN)])
+sc("EX-05", "Finance rejects after manager approval", EX, dict({EC: [claim(EelpAmount=1200)]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Rejected", EelpDecisionBy=FIN), mails(FINBOX, "for payment", 0)], approvals=[ok(), no(by=FIN, comments="Exceeds the travel policy rate.")])
+sc("EX-06", "Manager rejects: no Finance stage", EX, dict({EC: [claim(EelpAmount=1200)]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Rejected", EelpDecisionBy=MGR), {"approvals": [MGR]}], approvals=[no()])
+sc("EX-07", "Receipt removed before the Finance stage: Error", EX, dict({EC: [claim(EelpAmount=1200)]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Error"), note(EC, 1, "receipt was removed"), {"approvals": [MGR]}],
+   approvals=[dict(ok(), sideEffects=[{"removeAttachments": [EC, 1]}])])
+sc("EX-08", "Manager timeout: escalation approves, then Finance approves", EX, dict({EC: [claim(EelpAmount=1500)]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Approved"), {"approvals": [MGR, DIR, FIN]}], approvals=[silent(MGR), ok(by=DIR), ok(by=FIN)])
+sc("EX-09", "Manager mismatch on a claim", EX, dict({EC: [claim(EelpManagerEmail=OTHER)]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Error"), note(EC, 1, "Manager mismatch"), {"approvals": []}])
+sc("EX-10", "Loop guard and draft filter", EX, {EC: [claim(EelpExpenseStatus="Draft")]}, [RUN(EX, EC)], [{"fired": [False]}])
+sc("EX-11", "SharePoint failure: Error and administrator mail", EX, dict({EC: [claim()]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Error"), {"runs": ["Failed"]}], failures={"Get_Receipts": 1})
+
+# ---------------------------------------------------------------- document approval
+DA, AM, OD = "Document Approvals", "Approval Matrix", "Onboarding Documents"
+SUB, APR = "submitter.one@example.com", "approver.one@example.com"
+
+
+def doc(**kw):
+    d = dict(ID=1, Title="Remote Work Policy", EelpDocumentType="Policy", EelpDepartment="HR", EelpDocumentVersion="2.0", EelpExpiryDate="2031-03-01",
+             EelpSubmitterEmail=SUB, EelpApproverEmail=APR, EelpApprovalStatus="Submitted", EelpRequestRef="DA-T-001", EelpFlowStage="Not Started", Author=SUB)
+    d.update(kw)
+    return d
+
+
+RULE = dict(ID=1, Title="Policy HR", EelpDocumentType="Policy", EelpDepartment="HR", EelpApproverEmail=APR, EelpMatrixActive=True)
+FILE = dict(ID=1, FileLeafRef="DA-T-001-remote-work-policy.pdf", EelpRequestRef="DA-T-001", EelpApprovalStatus="Submitted")
+DF = "document-approval.json"
+sc("DA-01", "Approver from the matrix approves: request and library file Approved", DF, {DA: [doc()], AM: [RULE], OD: [FILE]}, [RUN(DF, DA)],
+   [item(DA, 1, EelpApprovalStatus="Approved", EelpDecisionBy=APR), item(OD, 1, EelpApprovalStatus="Approved"), {"approvals": [APR]}], approvals=[ok(by=APR)])
+sc("DA-02", "Recorded approver differs from the matrix: Error", DF, {DA: [doc(EelpApproverEmail=OTHER)], AM: [RULE]}, [RUN(DF, DA)],
+   [item(DA, 1, EelpApprovalStatus="Error"), note(DA, 1, "Approver check failed"), {"approvals": []}])
+sc("DA-03", "Self-approval blocked", DF, {DA: [doc(EelpApproverEmail=SUB)], AM: [dict(RULE, EelpApproverEmail=SUB)]}, [RUN(DF, DA)],
+   [item(DA, 1, EelpApprovalStatus="Error"), {"approvals": []}])
+sc("DA-04", "No active rule: Error", DF, {DA: [doc()], AM: [dict(RULE, EelpMatrixActive=False)]}, [RUN(DF, DA)],
+   [item(DA, 1, EelpApprovalStatus="Error"), note(DA, 1, "no active rule")])
+sc("DA-05", "Approver rejects", DF, {DA: [doc()], AM: [RULE]}, [RUN(DF, DA)], [item(DA, 1, EelpApprovalStatus="Rejected")], approvals=[no(by=APR)])
+sc("DA-06", "No decision after escalation: Error", DF, {DA: [doc()], AM: [RULE]}, [RUN(DF, DA)],
+   [item(DA, 1, EelpApprovalStatus="Error"), {"approvals": [APR, DIR]}], approvals=[silent(APR), silent(DIR)])
+
+# ---------------------------------------------------------------- onboarding
+NH, OT, OF = "New Hire Requests", "Onboarding Tasks", "onboarding-approval.json"
+
+
+def nh(**kw):
+    d = dict(ID=1, Title="NH-T-001", EelpEmployeeName="Test Employee One", EelpJobTitle="Financial Analyst", EelpDepartment="Finance", EelpHireStartDate="2030-05-06",
+             EelpManagerEmail=MGR, EelpApproverEmail=DIR, EelpRequestStatus="Submitted", EelpFlowStage="Not Started", Author=MGR)
+    d.update(kw)
+    return d
+
+
+sc("OB-01", "Approved by the hiring manager's manager: five tasks to the category mailboxes", OF, {NH: [nh()]}, [RUN(OF, NH)],
+   [item(NH, 1, EelpRequestStatus="Approved", EelpDecisionBy=DIR), count(OT, {}, 5), count(OT, {"EelpAssignedToEmail": "it-service@example.com"}, 2),
+    count(OT, {"EelpAssignedToEmail": "facilities@example.com"}, 1), count(OT, {"EelpAssignedToEmail": MGR, "EelpTaskCategory": "Manager"}, 1),
+    {"grant": [OT, "addroleassignment"], "min": 1}, {"approvals": [DIR]}], approvals=[ok(by=DIR)])
+sc("OB-02", "Rejected: no tasks", OF, {NH: [nh()]}, [RUN(OF, NH)], [item(NH, 1, EelpRequestStatus="Rejected"), count(OT, {}, 0)], approvals=[no(by=DIR)])
+sc("OB-03", "Draft: no run", OF, {NH: [nh(EelpRequestStatus="Draft")]}, [RUN(OF, NH)], [{"fired": [False]}])
+sc("OB-04", "Resubmitted after approval: no duplicate tasks", OF, {NH: [nh()]}, [RUN(OF, NH), RUN(OF, NH, resubmit=True)], [count(OT, {}, 5)], approvals=[ok(by=DIR), ok(by=DIR)])
+sc("OB-05", "Hiring manager differs from the author: Error", OF, {NH: [nh(Author=RECEP)]}, [RUN(OF, NH)],
+   [item(NH, 1, EelpRequestStatus="Error"), note(NH, 1, "Manager mismatch"), {"approvals": []}])
+sc("OB-06", "Recorded approver is not the directory manager: Error", OF, {NH: [nh(EelpApproverEmail=OTHER)]}, [RUN(OF, NH)],
+   [item(NH, 1, EelpRequestStatus="Error")])
+sc("OB-07", "SharePoint failure: Error", OF, {NH: [nh()]}, [RUN(OF, NH)], [item(NH, 1, EelpRequestStatus="Error"), {"runs": ["Failed"]}], failures={"Mark_In_Review": 1})
+
+# ---------------------------------------------------------------- visitors
+VI, VF = "Visitors", "visitor-host-approval.json"
+
+
+def visit(**kw):
+    d = dict(ID=1, Title="Eka Kurniawan", EelpVisitorCompany="Northwind Supplies", EelpHostEmail=EMP, EelpVisitDate="2030-03-10", EelpVisitPurpose="Quarterly supplier review",
+             EelpVisitorStatus="Submitted", EelpPrivacyConsent=True, EelpFlowStage="Not Started", Author=EMP)
+    d.update(kw)
+    return d
+
+
+sc("VS-01", "Registered by the host: Expected without a separate approval, retention date set", VF, {VI: [visit()]}, [RUN(VF, VI)],
+   [item(VI, 1, EelpVisitorStatus="Expected", EelpRetentionDate="2030-04-09", EelpRequestRef="VS-1"), {"approvals": []}])
+sc("VS-02", "Registered by reception: host confirms", VF, {VI: [visit(Author=RECEP)]}, [RUN(VF, VI)],
+   [item(VI, 1, EelpVisitorStatus="Expected", EelpDecisionBy=EMP), {"approvals": [EMP]}, mails(RECEP, "Visitor registration")], approvals=[ok(by=EMP)])
+sc("VS-03", "Host declines", VF, {VI: [visit(Author=RECEP)]}, [RUN(VF, VI)], [item(VI, 1, EelpVisitorStatus="Rejected")], approvals=[no(by=EMP)])
+sc("VS-04", "Host does not respond in 7 days: Cancelled", VF, {VI: [visit(Author=RECEP)]}, [RUN(VF, VI)],
+   [item(VI, 1, EelpVisitorStatus="Cancelled"), note(VI, 1, "did not confirm")], approvals=[silent(EMP)])
+sc("VS-05", "Privacy notice not acknowledged: Error", VF, {VI: [visit(EelpPrivacyConsent=False)]}, [RUN(VF, VI)], [item(VI, 1, EelpVisitorStatus="Error")])
+
+# ---------------------------------------------------------------- assets
+AA, AT, AF = "Asset Assignments", "Assets", "asset-status-sync.json"
+ASSET = dict(ID=1, Title="AST-0001", EelpAssetName="Business laptop 14 inch", EelpAssetCategory="Laptop", EelpAssetStatus="Available")
+
+
+def asg(**kw):
+    d = dict(ID=1, Title="AS-T-001", EelpAssetTag="AST-0001", EelpAssigneeEmail=EMP, EelpAssignedDate="2030-03-01", EelpAssignmentStatus="Active")
+    d.update(kw)
+    return d
+
+
+sc("AS-01", "New assignment: asset Assigned, assignee granted read access, re-trigger suppressed", AF, {AT: [ASSET], AA: [asg()]}, [RUN(AF, AA), RUN(AF, AA)],
+   [item(AT, 1, EelpAssetStatus="Assigned"), {"grant": [AA, "addroleassignment"], "min": 1}, mails(EMP, "Asset assigned"), {"fired": [True, False]}])
+sc("AS-02", "Return: asset Available", AF, {AT: [dict(ASSET, EelpAssetStatus="Assigned")], AA: [asg(EelpAssignmentStatus="Returned", EelpCorrelationId="run-0")]}, [RUN(AF, AA)],
+   [item(AT, 1, EelpAssetStatus="Available")])
+sc("AS-03", "Second active assignment of the same asset: Error", AF, {AT: [dict(ASSET, EelpAssetStatus="Assigned")], AA: [asg(EelpCorrelationId="run-0"), asg(ID=2, Title="AS-T-002")]},
+   [RUN(AF, AA, 2)], [item(AA, 2, EelpAssignmentStatus="Error"), note(AA, 2, "already has an active assignment")])
+sc("AS-04", "Unknown asset tag: Error", AF, {AT: [], AA: [asg()]}, [RUN(AF, AA)], [item(AA, 1, EelpAssignmentStatus="Error")])
+sc("AS-05", "Lost: asset Retired", AF, {AT: [dict(ASSET, EelpAssetStatus="Assigned")], AA: [asg(EelpAssignmentStatus="Lost", EelpCorrelationId="run-0")]}, [RUN(AF, AA)],
+   [item(AT, 1, EelpAssetStatus="Retired")])
+
+# ---------------------------------------------------------------- Power Apps flows
+CF, ATF, SDF = "get-user-context.json", "attach-file.json", "submit-document.json"
+PA = lambda f, caller, **inp: dict(run=f, caller=caller, inputs=inp)
+sc("UC-01", "Human Resources member: Operations Overview allowed", CF, {}, [PA(CF, "hr.partner@example.com")],
+   [{"response": {"ishr": "true", "isfinance": "false", "isadministrator": "false", "hrmailbox": HR, "expensethresholds": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"}}],
+   groups={"EELP HR": ["hr.partner@example.com"]})
+sc("UC-02", "Employee without an operations group", CF, {}, [PA(CF, EMP)], [{"response": {"ishr": "false", "isfinance": "false", "isadministrator": "false"}}])
+sc("AT-01", "PDF on own draft claim: stored", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
+   [PA(ATF, EMP, text="Expense Claims", text_1="1", file={"name": "receipt.pdf", "contentBytes": "JVBERi0xLjQ="})],
+   [{"response": {"status": "Stored"}}, {"attachments": [EC, 1], "equals": 1}])
+sc("AT-02", "Executable file: rejected", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
+   [PA(ATF, EMP, text="Expense Claims", text_1="1", file={"name": "setup.exe", "contentBytes": "TVqQAAMAAAAEAAAA"})], [{"response": {"status": "Rejected"}}, {"attachments": [EC, 1], "equals": 0}])
+sc("AT-03", "Another employee's draft: denied", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
+   [PA(ATF, OTHER, text="Expense Claims", text_1="1", file={"name": "receipt.pdf", "contentBytes": "JVBERi0xLjQ="})], [{"response": {"status": "Denied"}}])
+sc("AT-04", "Submitted claim: denied (attachments only on drafts)", ATF, {EC: [claim()]},
+   [PA(ATF, EMP, text="Expense Claims", text_1="1", file={"name": "receipt.pdf", "contentBytes": "JVBERi0xLjQ="})], [{"response": {"status": "Denied"}}])
+sc("AT-05", "File above the size limit: rejected", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
+   [PA(ATF, EMP, text="Expense Claims", text_1="1", file={"name": "scan.png", "contentBytes": "A" * 14500000})], [{"response": {"status": "Rejected"}}])
+sc("SD-01", "Document stored in the department folder and submitted", SDF, {DA: [doc(EelpApprovalStatus="Draft")]},
+   [PA(SDF, SUB, text="1", file={"name": "remote-work-policy.pdf", "contentBytes": "JVBERi0xLjQ="})],
+   [{"response": {"status": "Submitted"}}, item(DA, 1, EelpApprovalStatus="Submitted", EelpFlowStage="Not Started"), {"file": "/OnboardingDocuments/HR"},
+    {"grant": [DA, "validateUpdateListItem"], "min": 1}])
+sc("SD-02", "Contract file: unique permissions for Human Resources only", SDF, {DA: [doc(EelpApprovalStatus="Draft", EelpDocumentType="Contract")]},
+   [PA(SDF, SUB, text="1", file={"name": "employment-contract.pdf", "contentBytes": "JVBERi0xLjQ="})],
+   [{"response": {"status": "Submitted"}}, {"grant": ["Onboarding Documents", "breakroleinheritance"], "min": 1}])
+sc("SD-03", "Not the submitter: denied", SDF, {DA: [doc(EelpApprovalStatus="Draft")]},
+   [PA(SDF, OTHER, text="1", file={"name": "remote-work-policy.pdf", "contentBytes": "JVBERi0xLjQ="})], [{"response": {"status": "Denied"}}, item(DA, 1, EelpApprovalStatus="Draft")])
+
+# ---------------------------------------------------------------- maintenance
+MF = "operations-maintenance.json"
+sc("MT-01", "Counters refreshed and updated in place", MF, {LR: [leave(), leave(ID=2, Title="LV-T-002")], "Operations Counters": []},
+   [dict(run=MF, schedule=True), dict(run=MF, schedule=True)],
+   [item("Operations Counters", 1, Title="Leave requests awaiting decision", EelpCounterValue=2), count("Operations Counters", {}, 12)])
+sc("MT-02", "Onboarding completed when all tasks are closed", MF, {NH: [nh(EelpRequestStatus="Approved", EelpDecisionBy=DIR), nh(ID=2, Title="NH-T-002", EelpRequestStatus="Approved", EelpDecisionBy=DIR)],
+   OT: [dict(ID=1, Title="Role orientation plan", EelpRequestRef="NH-T-001", EelpTaskState="Completed"), dict(ID=2, Title="Workspace", EelpRequestRef="NH-T-001", EelpTaskState="Cancelled"),
+        dict(ID=3, Title="Role orientation plan", EelpRequestRef="NH-T-002", EelpTaskState="In Progress")]},
+   [dict(run=MF, schedule=True)], [item(NH, 1, EelpRequestStatus="Completed"), item(NH, 2, EelpRequestStatus="Approved")])
+sc("MT-03", "Visitor personal data redacted after the retention date", MF, {VI: [visit(EelpVisitorStatus="Checked Out", EelpRetentionDate="2030-02-01"),
+                                                                              visit(ID=2, Title="Farah Nugraha", EelpRetentionDate="2030-06-01")]},
+   [dict(run=MF, schedule=True)], [item(VI, 1, Title="Redacted visitor", EelpVisitorCompany=""), item(VI, 2, Title="Farah Nugraha")])
+
+sc("MT-04", "Closed approval tasks older than 180 days are deleted; open tasks stay", MF, {Q: [
+   dict(ID=1, Title="LV-OLD-MANAGER", EelpSourceModule="Leave", EelpRequestRef="LV-OLD", EelpSubmitterEmail=EMP, EelpApproverEmail=MGR, EelpApprovalStage="Manager", EelpQueueStatus="Approved", Modified="2029-06-01"),
+   dict(ID=2, Title="LV-NEW-MANAGER", EelpSourceModule="Leave", EelpRequestRef="LV-NEW", EelpSubmitterEmail=EMP, EelpApproverEmail=MGR, EelpApprovalStage="Manager", EelpQueueStatus="Submitted", Modified="2029-06-01")]},
+   [dict(run=MF, schedule=True)], [count(Q, {}, 1), item(Q, 2, EelpQueueStatus="Submitted")])
+
+sc("EX-12", "IDR claim uses the IDR thresholds: receipt required, no Finance stage below 15,000,000", EX,
+   dict({EC: [claim(EelpAmount=1250000, EelpCurrencyCode="IDR")]}, **RECEIPT), [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Approved"), {"approvals": [MGR]}], approvals=[ok()])
+sc("EX-13", "IDR claim without a receipt above 500,000 IDR: returned to draft", EX, {EC: [claim(EelpAmount=750000, EelpCurrencyCode="IDR")]}, [RUN(EX, EC)],
+   [item(EC, 1, EelpExpenseStatus="Draft"), note(EC, 1, "500000 IDR")])
+
+# ---------------------------------------------------------------- request action (requesters cannot edit their items)
+RA = "request-action.json"
+sc("RA-01", "Requester submits own draft; the approval flow then starts", RA, {LR: [leave(EelpLeaveStatus="Draft")], LB: [balance()]},
+   [PA(RA, EMP, text="Leave Requests", text_1="1", text_2="Submit"), RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Approved"), {"fired": [True, True]}], approvals=[ok()])
+sc("RA-02", "Another user cannot submit the draft", RA, {LR: [leave(EelpLeaveStatus="Draft")]}, [PA(RA, OTHER, text="Leave Requests", text_1="1", text_2="Submit")],
+   [{"response": {"status": "Denied"}}, item(LR, 1, EelpLeaveStatus="Draft")])
+sc("RA-03", "Approved leave that has not started can be cancelled", RA, {LR: [leave(EelpLeaveStatus="Approved", EelpFlowStage="Finalized")]},
+   [PA(RA, EMP, text="Leave Requests", text_1="1", text_2="Cancel")], [{"response": {"status": "Completed"}}, item(LR, 1, EelpLeaveStatus="Cancelled")])
+sc("RA-04", "Approved leave in the past cannot be cancelled", RA, {LR: [leave(EelpLeaveStatus="Approved", EelpLeaveStart="2030-01-06", EelpLeaveEnd="2030-01-08")]},
+   [PA(RA, EMP, text="Leave Requests", text_1="1", text_2="Cancel")], [{"response": {"status": "Denied"}}, item(LR, 1, EelpLeaveStatus="Approved")])
+sc("RA-05", "An approved claim cannot be cancelled by the requester", RA, {EC: [claim(EelpExpenseStatus="Approved")]},
+   [PA(RA, EMP, text="Expense Claims", text_1="1", text_2="Cancel")], [{"response": {"status": "Denied"}}, item(EC, 1, EelpExpenseStatus="Approved")])
+sc("RA-06", "The registrant cancels an expected visit", RA, {VI: [visit(EelpVisitorStatus="Expected", Author=RECEP)]},
+   [PA(RA, RECEP, text="Visitors", text_1="1", text_2="Cancel")], [{"response": {"status": "Completed"}}, item(VI, 1, EelpVisitorStatus="Cancelled")])
+sc("RA-07", "A Submit action cannot skip the approval (Approved to Submitted is refused)", RA, {EC: [claim(EelpExpenseStatus="Rejected")]},
+   [PA(RA, EMP, text="Expense Claims", text_1="1", text_2="Submit")], [{"response": {"status": "Denied"}}])
+BAF = "leave-balance-access.json"
+sc("BA-01", "A new balance row is readable by its employee only", BAF, {LB: [balance()]}, [POLL(BAF, LB)], [{"grant": [LB, "addroleassignment"], "min": 1}])
+sc("MT-05", "Reminder after 3 days, sent once", MF, {Q: [dict(ID=1, Title="LV-T-001-MANAGER", EelpSourceModule="Leave", EelpRequestRef="LV-T-001", EelpSubmitterEmail=EMP,
+   EelpApproverEmail=MGR, EelpApprovalStage="Manager", EelpQueueStatus="Submitted", EelpQueueSummary="Annual leave", EelpDueDate="2030-03-11", Created="2030-03-04T08:00:00Z", Modified="2030-03-04")]},
+   [dict(run=MF, schedule=True), {"advance": 73}, dict(run=MF, schedule=True), {"advance": 1}, dict(run=MF, schedule=True)],
+   [mails(MGR, "Reminder: decision outstanding", 1), count(Q, {"EelpQueueStatus": "Submitted"}, 1)])
+sc("MT-06", "An approval set outside the approval process is flagged", MF, {LR: [leave(EelpLeaveStatus="Approved", EelpFlowStage="Not Started")]},
+   [dict(run=MF, schedule=True)], [item(LR, 1, EelpLeaveStatus="Error"), note(LR, 1, "outside the approval process"), mails(ADMIN, "unverified approval")])
+
+
+def scenarios():
+    return copy.deepcopy(S)

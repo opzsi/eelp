@@ -1,0 +1,2151 @@
+{
+  "name": "EELP Leave Approval",
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "displayName": "EELP Leave Approval",
+    "state": "Stopped",
+    "description": "Routes a submitted leave request to the directory manager through Approvals (7 day timeout, 3 day reminder, escalation), writes the balance deduction to the ledger once, and writes a reversal when approved leave is cancelled. Dataverse variant.",
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_office365users": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Users"
+        },
+        "api": {
+          "name": "shared_office365users"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "EELP Administrator Mailbox (eelp_AdministratorEmail)": {
+          "type": "String",
+          "defaultValue": "eelp-administrators@example.com",
+          "metadata": {
+            "description": "Receives failure notifications and Error items.",
+            "schemaName": "eelp_AdministratorEmail"
+          }
+        },
+        "EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)": {
+          "type": "String",
+          "defaultValue": "human-resources@example.com",
+          "metadata": {
+            "description": "Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded.",
+            "schemaName": "eelp_HumanResourcesMailbox"
+          }
+        },
+        "EELP Finance Mailbox (eelp_FinanceMailbox)": {
+          "type": "String",
+          "defaultValue": "finance-operations@example.com",
+          "metadata": {
+            "description": "Receives payment requests for approved claims.",
+            "schemaName": "eelp_FinanceMailbox"
+          }
+        },
+        "EELP Finance Approvers (eelp_FinanceApprovers)": {
+          "type": "String",
+          "defaultValue": "finance.approver@example.com",
+          "metadata": {
+            "description": "Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides).",
+            "schemaName": "eelp_FinanceApprovers"
+          }
+        },
+        "EELP IT Service Mailbox (eelp_ItServiceMailbox)": {
+          "type": "String",
+          "defaultValue": "it-service@example.com",
+          "metadata": {
+            "description": "Assignee of IT onboarding tasks.",
+            "schemaName": "eelp_ItServiceMailbox"
+          }
+        },
+        "EELP Facilities Mailbox (eelp_FacilitiesMailbox)": {
+          "type": "String",
+          "defaultValue": "facilities@example.com",
+          "metadata": {
+            "description": "Assignee of Facilities onboarding tasks.",
+            "schemaName": "eelp_FacilitiesMailbox"
+          }
+        },
+        "EELP Workplace URL (eelp_ApplicationUrl)": {
+          "type": "String",
+          "defaultValue": "https://apps.powerapps.com/",
+          "metadata": {
+            "description": "Deep link to the published EELP Workplace app.",
+            "schemaName": "eelp_ApplicationUrl"
+          }
+        },
+        "EELP Approvals Center URL (eelp_ApprovalsCenterUrl)": {
+          "type": "String",
+          "defaultValue": "https://make.powerautomate.com/approvals/received",
+          "metadata": {
+            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "schemaName": "eelp_ApprovalsCenterUrl"
+          }
+        },
+        "EELP Expense Thresholds (eelp_ExpenseThresholds)": {
+          "type": "String",
+          "defaultValue": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
+          "metadata": {
+            "description": "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.",
+            "schemaName": "eelp_ExpenseThresholds"
+          }
+        },
+        "EELP Visitor Retention Days (eelp_VisitorRetentionDays)": {
+          "type": "Float",
+          "defaultValue": 30,
+          "metadata": {
+            "description": "Days after the visit date before visitor personal data is redacted.",
+            "schemaName": "eelp_VisitorRetentionDays"
+          }
+        },
+        "EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)": {
+          "type": "Float",
+          "defaultValue": 10,
+          "metadata": {
+            "description": "Largest accepted attachment.",
+            "schemaName": "eelp_MaxAttachmentMegabytes"
+          }
+        }
+      },
+      "triggers": {
+        "When_an_item_changes": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 4,
+              "interval": "PT10S",
+              "minimumInterval": "PT5S",
+              "maximumInterval": "PT1H"
+            },
+            "host": {
+              "connectionName": "shared_commondataserviceforapps",
+              "operationId": "SubscribeWebhookTrigger",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+            },
+            "parameters": {
+              "subscriptionRequest/message": 4,
+              "subscriptionRequest/entityname": "eelp_leaverequest",
+              "subscriptionRequest/scope": 4,
+              "subscriptionRequest/runas": 3
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 25
+            }
+          },
+          "conditions": [
+            {
+              "expression": "@or(and(equals(coalesce(triggerOutputs()?['body/eelp_leavestatus'], 0), 100000001), equals(coalesce(triggerOutputs()?['body/eelp_flowstage'], 100000000), 100000000)), and(equals(coalesce(triggerOutputs()?['body/eelp_leavestatus'], 0), 100000004), equals(coalesce(triggerOutputs()?['body/eelp_flowstage'], 100000000), 100000004)))"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "Initialize_Outcome": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varOutcome",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Initialize_DecisionBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Outcome": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionComment": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionComment",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionBy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionOn": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionOn",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionComment": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Approver": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApprover",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionOn": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_ApproverLogin": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApproverLogin",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Approver": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_AuditNote": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varAuditNote",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_ApproverLogin": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_QueueIds": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varQueueIds",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Main": {
+          "type": "Scope",
+          "actions": {
+            "Condition_Is_Submission": {
+              "type": "If",
+              "expression": "@equals(triggerOutputs()?['body/eelp_leavestatus'], 100000001)",
+              "actions": {
+                "Mark_In_Review": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_leaverequests",
+                      "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                      "item/eelp_flowstage": 100000001,
+                      "item/eelp_correlationid": "@{workflow()?['run']?['name']}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Get_Directory_Manager": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_office365users",
+                      "operationId": "Manager_V2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365users"
+                    },
+                    "parameters": {
+                      "id": "@{triggerOutputs()?['body/eelp_employeeemail']}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Mark_In_Review": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Handle_No_Manager": {
+                  "type": "Scope",
+                  "actions": {
+                    "Flag_No_Manager": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_leaverequests",
+                          "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                          "item/eelp_leavestatus": 100000005,
+                          "item/eelp_flowstage": 100000004,
+                          "item/eelp_auditnote": "No manager is recorded in the directory for @{triggerOutputs()?['body/eelp_employeeemail']}. Human Resources has been notified. Correlation ID @{workflow()?['run']?['name']}."
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Notify_HR_No_Manager": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@{parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')}",
+                          "emailMessage/Subject": "EELP: manager not recorded for @{triggerOutputs()?['body/eelp_employeeemail']}",
+                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/eelp_name']} could not be routed because the directory has no manager for @{triggerOutputs()?['body/eelp_employeeemail']}.</p><p>Record the manager in Microsoft Entra ID and ask the employee to submit the request again.</p>",
+                          "emailMessage/Importance": "High"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Flag_No_Manager": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Stop_No_Manager": {
+                      "type": "Terminate",
+                      "inputs": {
+                        "runStatus": "Succeeded"
+                      },
+                      "runAfter": {
+                        "Notify_HR_No_Manager": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_Directory_Manager": [
+                      "Failed"
+                    ]
+                  }
+                },
+                "Condition_Manager_Matches": {
+                  "type": "If",
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_manageremail'], '')))",
+                          true
+                        ]
+                      },
+                      {
+                        "equals": [
+                          "@not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_employeeemail'], ''))))",
+                          true
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Set_Manager_Approver": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varApprover",
+                        "value": "@toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], ''))"
+                      },
+                      "runAfter": {}
+                    },
+                    "Set_Manager_Login": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varApproverLogin",
+                        "value": "@toLower(coalesce(body('Get_Directory_Manager')?['userPrincipalName'], body('Get_Directory_Manager')?['mail']))"
+                      },
+                      "runAfter": {
+                        "Set_Manager_Approver": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {
+                      "Flag_Manager_Mismatch": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "UpdateRecord",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                          },
+                          "parameters": {
+                            "entityName": "eelp_leaverequests",
+                            "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                            "item/eelp_leavestatus": 100000005,
+                            "item/eelp_flowstage": 100000004,
+                            "item/eelp_auditnote": "Manager mismatch: the request records @{triggerOutputs()?['body/eelp_manageremail']} but the directory records @{toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], ''))} for @{triggerOutputs()?['body/eelp_employeeemail']}. Correlation ID @{workflow()?['run']?['name']}."
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {}
+                      },
+                      "Notify_HR_Manager_Mismatch": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@{parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')}",
+                            "emailMessage/Subject": "EELP: manager mismatch on @{triggerOutputs()?['body/eelp_name']}",
+                            "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/eelp_name']} names @{triggerOutputs()?['body/eelp_manageremail']} as approver, but the directory records @{toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], ''))} as the manager of @{triggerOutputs()?['body/eelp_employeeemail']}. The request was stopped with status Error.</p>",
+                            "emailMessage/Importance": "High"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {
+                          "Flag_Manager_Mismatch": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Stop_Manager_Mismatch": {
+                        "type": "Terminate",
+                        "inputs": {
+                          "runStatus": "Succeeded"
+                        },
+                        "runAfter": {
+                          "Notify_HR_Manager_Mismatch": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_Directory_Manager": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Get_Balance_Precheck": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_leavebalances",
+                      "$filter": "eelp_employeeemail eq '@{toLower(triggerOutputs()?['body/eelp_employeeemail'])}' and eelp_leavetype eq @{triggerOutputs()?['body/eelp_leavetype']} and eelp_balanceyear eq @{int(formatDateTime(triggerOutputs()?['body/eelp_leavestart'], 'yyyy'))}",
+                      "$top": 1
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Condition_Manager_Matches": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Condition_Balance_Sufficient": {
+                  "type": "If",
+                  "expression": "@or(equals(triggerOutputs()?['body/eelp_leavetype'], 100000002), and(greater(length(body('Get_Balance_Precheck')?['value']), 0), greaterOrEquals(float(coalesce(first(body('Get_Balance_Precheck')?['value'])?['eelp_remainingdays'], 0)), float(triggerOutputs()?['body/eelp_days']))))",
+                  "actions": {},
+                  "else": {
+                    "actions": {
+                      "Reject_Insufficient_Balance": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "UpdateRecord",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                          },
+                          "parameters": {
+                            "entityName": "eelp_leaverequests",
+                            "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                            "item/eelp_leavestatus": 100000003,
+                            "item/eelp_flowstage": 100000004,
+                            "item/eelp_auditnote": "Rejected automatically: @{triggerOutputs()?['body/eelp_days']} working days requested, @{coalesce(first(body('Get_Balance_Precheck')?['value'])?['eelp_remainingdays'], 0)} available. Correlation ID @{workflow()?['run']?['name']}."
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {}
+                      },
+                      "Send_Insufficient_Email": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@{triggerOutputs()?['body/eelp_employeeemail']}",
+                            "emailMessage/Subject": "Leave request not submitted: @{triggerOutputs()?['body/eelp_name']}",
+                            "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/eelp_name']} asks for @{triggerOutputs()?['body/eelp_days']} working days, but your available balance is @{coalesce(first(body('Get_Balance_Precheck')?['value'])?['eelp_remainingdays'], 0)} working days. Adjust the dates or contact Human Resources.</p>",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {
+                          "Reject_Insufficient_Balance": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Stop_Insufficient_Balance": {
+                        "type": "Terminate",
+                        "inputs": {
+                          "runStatus": "Succeeded"
+                        },
+                        "runAfter": {
+                          "Send_Insufficient_Email": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Get_Balance_Precheck": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Stage_Manager": {
+                  "type": "Scope",
+                  "actions": {
+                    "Reset_Manager_Outcome": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varOutcome",
+                        "value": ""
+                      },
+                      "runAfter": {}
+                    },
+                    "Reset_Manager_Queue_Ids": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varQueueIds",
+                        "value": "@createArray()"
+                      },
+                      "runAfter": {
+                        "Reset_Manager_Outcome": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "For_each_Manager_Approver": {
+                      "type": "Foreach",
+                      "foreach": "@split(variables('varApproverLogin'), ';')",
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 1
+                        }
+                      },
+                      "actions": {
+                        "Create_Manager_Queue_Item": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT1H"
+                            },
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "CreateRecord",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "eelp_approvaltasks",
+                              "item/eelp_name": "@{triggerOutputs()?['body/eelp_name']}-MANAGER",
+                              "item/eelp_sourcemodule": 100000001,
+                              "item/eelp_requestref": "@{triggerOutputs()?['body/eelp_name']}",
+                              "item/eelp_submitteremail": "@{toLower(triggerOutputs()?['body/eelp_employeeemail'])}",
+                              "item/eelp_approveremail": "@{toLower(trim(items('For_each_Manager_Approver')))}",
+                              "item/eelp_approvalstage": 100000000,
+                              "item/eelp_queuestatus": 100000000,
+                              "item/eelp_queuesummary": "@{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days",
+                              "item/eelp_duedate": "@{addDays(utcNow(), 7, 'yyyy-MM-dd')}",
+                              "item/eelp_correlationid": "@{workflow()?['run']?['name']}"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {}
+                        },
+                        "Remember_Manager_Queue_Item": {
+                          "type": "AppendToArrayVariable",
+                          "inputs": {
+                            "name": "varQueueIds",
+                            "value": "@body('Create_Manager_Queue_Item')?['eelp_approvaltaskid']"
+                          },
+                          "runAfter": {
+                            "Create_Manager_Queue_Item": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Ensure_Manager_Approver_User": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT1H"
+                            },
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "ListRecords",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "systemusers",
+                              "$filter": "internalemailaddress eq '@{toLower(trim(items('For_each_Manager_Approver')))}'",
+                              "$top": 1
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {
+                            "Remember_Manager_Queue_Item": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Break_Manager_Approver_Inheritance": {
+                          "type": "Compose",
+                          "inputs": "Dataverse rows have no inherited permissions; ownership is assigned instead.",
+                          "runAfter": {
+                            "Ensure_Manager_Approver_User": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Grant_Manager_Approver_Access": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT1H"
+                            },
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "UpdateRecord",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "eelp_approvaltasks",
+                              "recordId": "@body('Create_Manager_Queue_Item')?['eelp_approvaltaskid']",
+                              "item/ownerid": "systemusers(@{first(body('Ensure_Manager_Approver_User')?['value'])?['systemuserid']})"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {
+                            "Break_Manager_Approver_Inheritance": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Reset_Manager_Queue_Ids": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Start_Manager_Approval": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "none"
+                        },
+                        "host": {
+                          "connectionName": "shared_approvals",
+                          "operationId": "StartAndWaitForAnApproval",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+                        },
+                        "parameters": {
+                          "approvalType": "Basic",
+                          "ApprovalCreationInput/title": "Leave request @{triggerOutputs()?['body/eelp_name']} from @{triggerOutputs()?['body/eelp_employeeemail']}",
+                          "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                          "ApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/eelp_name']}  \n**Employee:** @{triggerOutputs()?['body/eelp_employeeemail']}  \n**Period:** @{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/eelp_reason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/eelp_leavetype'], 100000002), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['eelp_remainingdays']))} working days",
+                          "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
+                          "ApprovalCreationInput/itemLinkDescription": "Open the request",
+                          "ApprovalCreationInput/enableNotifications": true,
+                          "ApprovalCreationInput/enableReassignment": false
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "limit": {
+                        "timeout": "P7D"
+                      },
+                      "runAfter": {
+                        "For_each_Manager_Approver": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Set_Manager_Outcome": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varOutcome",
+                        "value": "@body('Start_Manager_Approval')?['outcome']"
+                      },
+                      "runAfter": {
+                        "Start_Manager_Approval": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Set_Manager_Decision_By": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varDecisionBy",
+                        "value": "@toLower(coalesce(first(body('Start_Manager_Approval')?['responses'])?['responder']?['email'], ''))"
+                      },
+                      "runAfter": {
+                        "Set_Manager_Outcome": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Set_Manager_Decision_Comment": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varDecisionComment",
+                        "value": "@coalesce(first(body('Start_Manager_Approval')?['responses'])?['comments'], '')"
+                      },
+                      "runAfter": {
+                        "Set_Manager_Decision_By": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Set_Manager_Decision_On": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varDecisionOn",
+                        "value": "@coalesce(first(body('Start_Manager_Approval')?['responses'])?['responseDate'], utcNow())"
+                      },
+                      "runAfter": {
+                        "Set_Manager_Decision_Comment": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Close_Manager_Queue_Items": {
+                      "type": "Foreach",
+                      "foreach": "@variables('varQueueIds')",
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 1
+                        }
+                      },
+                      "actions": {
+                        "Close_Manager_Queue_Item": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT1H"
+                            },
+                            "host": {
+                              "connectionName": "shared_commondataserviceforapps",
+                              "operationId": "UpdateRecord",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                            },
+                            "parameters": {
+                              "entityName": "eelp_approvaltasks",
+                              "recordId": "@items('Close_Manager_Queue_Items')",
+                              "item/eelp_queuestatus": "@if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Submitted'), 100000000, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Approved'), 100000001, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Rejected'), 100000002, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Expired'), 100000003, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Cancelled'), 100000004, 0)))))"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {}
+                        }
+                      },
+                      "runAfter": {
+                        "Set_Manager_Decision_On": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Log_Manager_Decision": {
+                      "type": "AppendToStringVariable",
+                      "inputs": {
+                        "name": "varAuditNote",
+                        "value": "Manager decision: @{variables('varOutcome')} by @{variables('varDecisionBy')} on @{variables('varDecisionOn')}. "
+                      },
+                      "runAfter": {
+                        "Close_Manager_Queue_Items": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Handle_Manager_Timeout": {
+                      "type": "Scope",
+                      "actions": {
+                        "Expire_Manager_Queue_Items": {
+                          "type": "Foreach",
+                          "foreach": "@variables('varQueueIds')",
+                          "runtimeConfiguration": {
+                            "concurrency": {
+                              "repetitions": 1
+                            }
+                          },
+                          "actions": {
+                            "Expire_Manager_Queue_Item": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_approvaltasks",
+                                  "recordId": "@items('Expire_Manager_Queue_Items')",
+                                  "item/eelp_queuestatus": 100000003
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {}
+                            }
+                          },
+                          "runAfter": {}
+                        },
+                        "Set_Manager_Timed_Out": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "varOutcome",
+                            "value": "TimedOut"
+                          },
+                          "runAfter": {
+                            "Expire_Manager_Queue_Items": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Log_Manager_Timeout": {
+                          "type": "AppendToStringVariable",
+                          "inputs": {
+                            "name": "varAuditNote",
+                            "value": "Manager stage: no decision from @{variables('varApprover')} within 7 days. "
+                          },
+                          "runAfter": {
+                            "Set_Manager_Timed_Out": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Start_Manager_Approval": [
+                          "TimedOut"
+                        ]
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Condition_Balance_Sufficient": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Condition_Escalate": {
+                  "type": "If",
+                  "expression": {
+                    "equals": [
+                      "@variables('varOutcome')",
+                      "TimedOut"
+                    ]
+                  },
+                  "actions": {
+                    "Get_Escalation_Manager": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_office365users",
+                          "operationId": "Manager_V2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365users"
+                        },
+                        "parameters": {
+                          "id": "@{variables('varApprover')}"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Notify_Expired_Approver": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@{variables('varApprover')}",
+                          "emailMessage/Subject": "Escalated: @{triggerOutputs()?['body/eelp_name']}",
+                          "emailMessage/Body": "<p>No decision on @{triggerOutputs()?['body/eelp_name']} was recorded within 7 days, so the request has been escalated to your manager.</p><p>The original approval request is closed for EELP: a response to it is no longer applied. No action is needed from you.</p>",
+                          "emailMessage/Importance": "Normal"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Get_Escalation_Manager": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Set_Escalation_Approver": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varApprover",
+                        "value": "@toLower(coalesce(body('Get_Escalation_Manager')?['mail'], body('Get_Escalation_Manager')?['userPrincipalName']))"
+                      },
+                      "runAfter": {
+                        "Notify_Expired_Approver": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Set_Escalation_Login": {
+                      "type": "SetVariable",
+                      "inputs": {
+                        "name": "varApproverLogin",
+                        "value": "@toLower(coalesce(body('Get_Escalation_Manager')?['userPrincipalName'], body('Get_Escalation_Manager')?['mail']))"
+                      },
+                      "runAfter": {
+                        "Set_Escalation_Approver": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Mark_Escalated": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_leaverequests",
+                          "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                          "item/eelp_flowstage": 100000002
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Set_Escalation_Login": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Stage_Escalation": {
+                      "type": "Scope",
+                      "actions": {
+                        "Reset_Escalation_Outcome": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "varOutcome",
+                            "value": ""
+                          },
+                          "runAfter": {}
+                        },
+                        "Reset_Escalation_Queue_Ids": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "varQueueIds",
+                            "value": "@createArray()"
+                          },
+                          "runAfter": {
+                            "Reset_Escalation_Outcome": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "For_each_Escalation_Approver": {
+                          "type": "Foreach",
+                          "foreach": "@split(variables('varApproverLogin'), ';')",
+                          "runtimeConfiguration": {
+                            "concurrency": {
+                              "repetitions": 1
+                            }
+                          },
+                          "actions": {
+                            "Create_Escalation_Queue_Item": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "CreateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_approvaltasks",
+                                  "item/eelp_name": "@{triggerOutputs()?['body/eelp_name']}-ESCALATION",
+                                  "item/eelp_sourcemodule": 100000001,
+                                  "item/eelp_requestref": "@{triggerOutputs()?['body/eelp_name']}",
+                                  "item/eelp_submitteremail": "@{toLower(triggerOutputs()?['body/eelp_employeeemail'])}",
+                                  "item/eelp_approveremail": "@{toLower(trim(items('For_each_Escalation_Approver')))}",
+                                  "item/eelp_approvalstage": 100000001,
+                                  "item/eelp_queuestatus": 100000000,
+                                  "item/eelp_queuesummary": "@{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days",
+                                  "item/eelp_duedate": "@{addDays(utcNow(), 7, 'yyyy-MM-dd')}",
+                                  "item/eelp_correlationid": "@{workflow()?['run']?['name']}"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {}
+                            },
+                            "Remember_Escalation_Queue_Item": {
+                              "type": "AppendToArrayVariable",
+                              "inputs": {
+                                "name": "varQueueIds",
+                                "value": "@body('Create_Escalation_Queue_Item')?['eelp_approvaltaskid']"
+                              },
+                              "runAfter": {
+                                "Create_Escalation_Queue_Item": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Ensure_Escalation_Approver_User": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "ListRecords",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "systemusers",
+                                  "$filter": "internalemailaddress eq '@{toLower(trim(items('For_each_Escalation_Approver')))}'",
+                                  "$top": 1
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {
+                                "Remember_Escalation_Queue_Item": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Break_Escalation_Approver_Inheritance": {
+                              "type": "Compose",
+                              "inputs": "Dataverse rows have no inherited permissions; ownership is assigned instead.",
+                              "runAfter": {
+                                "Ensure_Escalation_Approver_User": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Grant_Escalation_Approver_Access": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_approvaltasks",
+                                  "recordId": "@body('Create_Escalation_Queue_Item')?['eelp_approvaltaskid']",
+                                  "item/ownerid": "systemusers(@{first(body('Ensure_Escalation_Approver_User')?['value'])?['systemuserid']})"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {
+                                "Break_Escalation_Approver_Inheritance": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Reset_Escalation_Queue_Ids": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Start_Escalation_Approval": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "none"
+                            },
+                            "host": {
+                              "connectionName": "shared_approvals",
+                              "operationId": "StartAndWaitForAnApproval",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
+                            },
+                            "parameters": {
+                              "approvalType": "Basic",
+                              "ApprovalCreationInput/title": "Escalated: Leave request @{triggerOutputs()?['body/eelp_name']} from @{triggerOutputs()?['body/eelp_employeeemail']}",
+                              "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                              "ApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/eelp_name']}  \n**Employee:** @{triggerOutputs()?['body/eelp_employeeemail']}  \n**Period:** @{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/eelp_reason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/eelp_leavetype'], 100000002), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['eelp_remainingdays']))} working days",
+                              "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
+                              "ApprovalCreationInput/itemLinkDescription": "Open the request",
+                              "ApprovalCreationInput/enableNotifications": true,
+                              "ApprovalCreationInput/enableReassignment": false
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "limit": {
+                            "timeout": "P7D"
+                          },
+                          "runAfter": {
+                            "For_each_Escalation_Approver": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Set_Escalation_Outcome": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "varOutcome",
+                            "value": "@body('Start_Escalation_Approval')?['outcome']"
+                          },
+                          "runAfter": {
+                            "Start_Escalation_Approval": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Set_Escalation_Decision_By": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "varDecisionBy",
+                            "value": "@toLower(coalesce(first(body('Start_Escalation_Approval')?['responses'])?['responder']?['email'], ''))"
+                          },
+                          "runAfter": {
+                            "Set_Escalation_Outcome": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Set_Escalation_Decision_Comment": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "varDecisionComment",
+                            "value": "@coalesce(first(body('Start_Escalation_Approval')?['responses'])?['comments'], '')"
+                          },
+                          "runAfter": {
+                            "Set_Escalation_Decision_By": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Set_Escalation_Decision_On": {
+                          "type": "SetVariable",
+                          "inputs": {
+                            "name": "varDecisionOn",
+                            "value": "@coalesce(first(body('Start_Escalation_Approval')?['responses'])?['responseDate'], utcNow())"
+                          },
+                          "runAfter": {
+                            "Set_Escalation_Decision_Comment": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Close_Escalation_Queue_Items": {
+                          "type": "Foreach",
+                          "foreach": "@variables('varQueueIds')",
+                          "runtimeConfiguration": {
+                            "concurrency": {
+                              "repetitions": 1
+                            }
+                          },
+                          "actions": {
+                            "Close_Escalation_Queue_Item": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_approvaltasks",
+                                  "recordId": "@items('Close_Escalation_Queue_Items')",
+                                  "item/eelp_queuestatus": "@if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Submitted'), 100000000, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Approved'), 100000001, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Rejected'), 100000002, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Expired'), 100000003, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Cancelled'), 100000004, 0)))))"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {}
+                            }
+                          },
+                          "runAfter": {
+                            "Set_Escalation_Decision_On": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Log_Escalation_Decision": {
+                          "type": "AppendToStringVariable",
+                          "inputs": {
+                            "name": "varAuditNote",
+                            "value": "Escalation decision: @{variables('varOutcome')} by @{variables('varDecisionBy')} on @{variables('varDecisionOn')}. "
+                          },
+                          "runAfter": {
+                            "Close_Escalation_Queue_Items": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "Handle_Escalation_Timeout": {
+                          "type": "Scope",
+                          "actions": {
+                            "Expire_Escalation_Queue_Items": {
+                              "type": "Foreach",
+                              "foreach": "@variables('varQueueIds')",
+                              "runtimeConfiguration": {
+                                "concurrency": {
+                                  "repetitions": 1
+                                }
+                              },
+                              "actions": {
+                                "Expire_Escalation_Queue_Item": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "retryPolicy": {
+                                      "type": "exponential",
+                                      "count": 4,
+                                      "interval": "PT10S",
+                                      "minimumInterval": "PT5S",
+                                      "maximumInterval": "PT1H"
+                                    },
+                                    "host": {
+                                      "connectionName": "shared_commondataserviceforapps",
+                                      "operationId": "UpdateRecord",
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                    },
+                                    "parameters": {
+                                      "entityName": "eelp_approvaltasks",
+                                      "recordId": "@items('Expire_Escalation_Queue_Items')",
+                                      "item/eelp_queuestatus": 100000003
+                                    },
+                                    "authentication": "@parameters('$authentication')"
+                                  },
+                                  "runAfter": {}
+                                }
+                              },
+                              "runAfter": {}
+                            },
+                            "Set_Escalation_Timed_Out": {
+                              "type": "SetVariable",
+                              "inputs": {
+                                "name": "varOutcome",
+                                "value": "TimedOut"
+                              },
+                              "runAfter": {
+                                "Expire_Escalation_Queue_Items": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Log_Escalation_Timeout": {
+                              "type": "AppendToStringVariable",
+                              "inputs": {
+                                "name": "varAuditNote",
+                                "value": "Escalation stage: no decision from @{variables('varApprover')} within 7 days. "
+                              },
+                              "runAfter": {
+                                "Set_Escalation_Timed_Out": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "runAfter": {
+                            "Start_Escalation_Approval": [
+                              "TimedOut"
+                            ]
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Mark_Escalated": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Stage_Manager": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Apply_Outcome": {
+                  "type": "Scope",
+                  "actions": {
+                    "Get_Current_Request": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_leaverequests",
+                          "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Condition_Still_Submitted": {
+                      "type": "If",
+                      "expression": "@equals(body('Get_Current_Request')?['eelp_leavestatus'], 100000001)",
+                      "actions": {
+                        "Condition_Outcome_Approved": {
+                          "type": "If",
+                          "expression": {
+                            "equals": [
+                              "@variables('varOutcome')",
+                              "Approve"
+                            ]
+                          },
+                          "actions": {
+                            "Condition_Deduction_Required": {
+                              "type": "If",
+                              "expression": {
+                                "equals": [
+                                  "@equals(triggerOutputs()?['body/eelp_leavetype'], 100000002)",
+                                  false
+                                ]
+                              },
+                              "actions": {
+                                "Get_Existing_Deduction": {
+                                  "type": "OpenApiConnection",
+                                  "inputs": {
+                                    "retryPolicy": {
+                                      "type": "exponential",
+                                      "count": 4,
+                                      "interval": "PT10S",
+                                      "minimumInterval": "PT5S",
+                                      "maximumInterval": "PT1H"
+                                    },
+                                    "host": {
+                                      "connectionName": "shared_commondataserviceforapps",
+                                      "operationId": "ListRecords",
+                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                    },
+                                    "parameters": {
+                                      "entityName": "eelp_leavebalancetransactions",
+                                      "$filter": "eelp_idempotencykey eq '@{concat(triggerOutputs()?['body/eelp_name'], '|Deduction')}'",
+                                      "$top": 1
+                                    },
+                                    "authentication": "@parameters('$authentication')"
+                                  },
+                                  "runAfter": {}
+                                },
+                                "Condition_Deduction_Missing": {
+                                  "type": "If",
+                                  "expression": {
+                                    "equals": [
+                                      "@length(body('Get_Existing_Deduction')?['value'])",
+                                      0
+                                    ]
+                                  },
+                                  "actions": {
+                                    "Create_Deduction_Entry": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_commondataserviceforapps",
+                                          "operationId": "CreateRecord",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                        },
+                                        "parameters": {
+                                          "entityName": "eelp_leavebalancetransactions",
+                                          "item/eelp_name": "@{concat(triggerOutputs()?['body/eelp_name'], '|Deduction')}",
+                                          "item/eelp_idempotencykey": "@{concat(triggerOutputs()?['body/eelp_name'], '|Deduction')}",
+                                          "item/eelp_requestref": "@{triggerOutputs()?['body/eelp_name']}",
+                                          "item/eelp_employeeemail": "@{toLower(triggerOutputs()?['body/eelp_employeeemail'])}",
+                                          "item/eelp_leavetype": "@triggerOutputs()?['body/eelp_leavetype']",
+                                          "item/eelp_balanceyear": "@int(formatDateTime(triggerOutputs()?['body/eelp_leavestart'], 'yyyy'))",
+                                          "item/eelp_transactiontype": 100000000,
+                                          "item/eelp_daysdelta": "@mul(-1, float(triggerOutputs()?['body/eelp_days']))",
+                                          "item/eelp_transactionstatus": 100000000,
+                                          "item/eelp_correlationid": "@{workflow()?['run']?['name']}"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "actions": {}
+                                  },
+                                  "runAfter": {
+                                    "Get_Existing_Deduction": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                }
+                              },
+                              "else": {
+                                "actions": {}
+                              },
+                              "runAfter": {}
+                            },
+                            "Update_Request_Approved": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_leaverequests",
+                                  "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                                  "item/eelp_leavestatus": 100000002,
+                                  "item/eelp_flowstage": 100000004,
+                                  "item/eelp_decisionby": "@{variables('varDecisionBy')}",
+                                  "item/eelp_decisionon": "@{variables('varDecisionOn')}",
+                                  "item/eelp_managercomment": "@{variables('varDecisionComment')}",
+                                  "item/eelp_auditnote": "@{variables('varAuditNote')}"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {
+                                "Condition_Deduction_Required": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Send_Approved_Email": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_office365",
+                                  "operationId": "SendEmailV2",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                },
+                                "parameters": {
+                                  "emailMessage/To": "@{triggerOutputs()?['body/eelp_employeeemail']}",
+                                  "emailMessage/Subject": "Leave request approved: @{triggerOutputs()?['body/eelp_name']}",
+                                  "emailMessage/Body": "<p>Your request @{triggerOutputs()?['body/eelp_name']} (@{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days) has been approved by @{variables('varDecisionBy')}.</p><p>Decision comment: @{variables('varDecisionComment')}</p><p>Your leave balance is updated automatically; the new balance appears in EELP Workplace within a few minutes.</p>",
+                                  "emailMessage/Importance": "Normal"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {
+                                "Update_Request_Approved": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Condition_Outcome_Rejected": {
+                                "type": "If",
+                                "expression": {
+                                  "equals": [
+                                    "@variables('varOutcome')",
+                                    "Reject"
+                                  ]
+                                },
+                                "actions": {
+                                  "Update_Request_Rejected": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_commondataserviceforapps",
+                                        "operationId": "UpdateRecord",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                      },
+                                      "parameters": {
+                                        "entityName": "eelp_leaverequests",
+                                        "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                                        "item/eelp_leavestatus": 100000003,
+                                        "item/eelp_flowstage": 100000004,
+                                        "item/eelp_decisionby": "@{variables('varDecisionBy')}",
+                                        "item/eelp_decisionon": "@{variables('varDecisionOn')}",
+                                        "item/eelp_managercomment": "@{variables('varDecisionComment')}",
+                                        "item/eelp_auditnote": "@{variables('varAuditNote')}"
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Send_Rejected_Email": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_office365",
+                                        "operationId": "SendEmailV2",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                      },
+                                      "parameters": {
+                                        "emailMessage/To": "@{triggerOutputs()?['body/eelp_employeeemail']}",
+                                        "emailMessage/Subject": "Leave request not approved: @{triggerOutputs()?['body/eelp_name']}",
+                                        "emailMessage/Body": "<p>Your request @{triggerOutputs()?['body/eelp_name']} (@{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days) was not approved by @{variables('varDecisionBy')}.</p><p>Decision comment: @{variables('varDecisionComment')}</p>",
+                                        "emailMessage/Importance": "Normal"
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {
+                                      "Update_Request_Rejected": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "actions": {
+                                    "Update_Request_Expired": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_commondataserviceforapps",
+                                          "operationId": "UpdateRecord",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                        },
+                                        "parameters": {
+                                          "entityName": "eelp_leaverequests",
+                                          "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                                          "item/eelp_leavestatus": 100000005,
+                                          "item/eelp_flowstage": 100000004,
+                                          "item/eelp_auditnote": "@{variables('varAuditNote')}No decision was recorded within 14 days. Human Resources will contact the employee."
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      },
+                                      "runAfter": {}
+                                    },
+                                    "Notify_HR_Expired": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_office365",
+                                          "operationId": "SendEmailV2",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                        },
+                                        "parameters": {
+                                          "emailMessage/To": "@parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')",
+                                          "emailMessage/Subject": "EELP: leave request @{triggerOutputs()?['body/eelp_name']} has no decision",
+                                          "emailMessage/Body": "<p>Neither the manager nor the escalation manager decided on @{triggerOutputs()?['body/eelp_name']} within 14 days. The request has status Error.</p>",
+                                          "emailMessage/Importance": "Normal"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      },
+                                      "runAfter": {
+                                        "Update_Request_Expired": [
+                                          "Succeeded"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Close_Withdrawn_Request": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_commondataserviceforapps",
+                                "operationId": "UpdateRecord",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                              },
+                              "parameters": {
+                                "entityName": "eelp_leaverequests",
+                                "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                                "item/eelp_flowstage": 100000005,
+                                "item/eelp_auditnote": "@{variables('varAuditNote')}The employee cancelled the request before the decision was applied; the decision was not applied."
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {}
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_Current_Request": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "Condition_Escalate": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Get_Posted_Deduction": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "ListRecords",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_leavebalancetransactions",
+                        "$filter": "eelp_idempotencykey eq '@{concat(triggerOutputs()?['body/eelp_name'], '|Deduction')}'",
+                        "$top": 1
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {}
+                  },
+                  "Get_Existing_Reversal": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "ListRecords",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_leavebalancetransactions",
+                        "$filter": "eelp_idempotencykey eq '@{concat(triggerOutputs()?['body/eelp_name'], '|Reversal')}'",
+                        "$top": 1
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {
+                      "Get_Posted_Deduction": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Condition_Reversal_Required": {
+                    "type": "If",
+                    "expression": {
+                      "and": [
+                        {
+                          "greater": [
+                            "@length(body('Get_Posted_Deduction')?['value'])",
+                            0
+                          ]
+                        },
+                        {
+                          "equals": [
+                            "@length(body('Get_Existing_Reversal')?['value'])",
+                            0
+                          ]
+                        },
+                        {
+                          "equals": [
+                            "@equals(first(body('Get_Posted_Deduction')?['value'])?['eelp_transactionstatus'], 100000002)",
+                            false
+                          ]
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "Create_Reversal_Entry": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "CreateRecord",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                          },
+                          "parameters": {
+                            "entityName": "eelp_leavebalancetransactions",
+                            "item/eelp_name": "@{concat(triggerOutputs()?['body/eelp_name'], '|Reversal')}",
+                            "item/eelp_idempotencykey": "@{concat(triggerOutputs()?['body/eelp_name'], '|Reversal')}",
+                            "item/eelp_requestref": "@{triggerOutputs()?['body/eelp_name']}",
+                            "item/eelp_employeeemail": "@{toLower(triggerOutputs()?['body/eelp_employeeemail'])}",
+                            "item/eelp_leavetype": "@triggerOutputs()?['body/eelp_leavetype']",
+                            "item/eelp_balanceyear": "@int(formatDateTime(triggerOutputs()?['body/eelp_leavestart'], 'yyyy'))",
+                            "item/eelp_transactiontype": 100000001,
+                            "item/eelp_daysdelta": "@mul(-1, float(first(body('Get_Posted_Deduction')?['value'])?['eelp_daysdelta']))",
+                            "item/eelp_transactionstatus": 100000000,
+                            "item/eelp_correlationid": "@{workflow()?['run']?['name']}"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {}
+                      },
+                      "Send_Cancellation_Email": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@{triggerOutputs()?['body/eelp_employeeemail']}",
+                            "emailMessage/Subject": "Leave cancelled: @{triggerOutputs()?['body/eelp_name']}",
+                            "emailMessage/Body": "<p>Your approved request @{triggerOutputs()?['body/eelp_name']} has been cancelled. @{mul(-1, float(first(body('Get_Posted_Deduction')?['value'])?['eelp_daysdelta']))} working days will be returned to your balance within a few minutes.</p>",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {
+                          "Create_Reversal_Entry": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    },
+                    "else": {
+                      "actions": {}
+                    },
+                    "runAfter": {
+                      "Get_Existing_Reversal": [
+                        "Succeeded"
+                      ]
+                    }
+                  },
+                  "Mark_Closed": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "UpdateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_leaverequests",
+                        "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                        "item/eelp_flowstage": 100000005,
+                        "item/eelp_auditnote": "Cancelled after approval on @{utcNow()}. Balance reversal checked under key @{concat(triggerOutputs()?['body/eelp_name'], '|Reversal')}."
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    },
+                    "runAfter": {
+                      "Condition_Reversal_Required": [
+                        "Succeeded"
+                      ]
+                    }
+                  }
+                }
+              },
+              "runAfter": {}
+            }
+          },
+          "runAfter": {
+            "Initialize_QueueIds": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Catch": {
+          "type": "Scope",
+          "actions": {
+            "Update_Item_Error_Status": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "UpdateRecord",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_leaverequests",
+                  "recordId": "@triggerOutputs()?['body/eelp_leaverequestid']",
+                  "item/eelp_leavestatus": 100000005,
+                  "item/eelp_auditnote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified."
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Send_Failure_Notification": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                  "emailMessage/Subject": "EELP flow failure: Leave Requests item @{triggerOutputs()?['body/eelp_leaverequestid']}",
+                  "emailMessage/Body": "<p>The automated processing of item @{triggerOutputs()?['body/eelp_leaverequestid']} in Leave Requests failed.</p><p>Run: @{workflow()?['run']?['name']}</p><p>Diagnostic detail: @{string(result('Scope_Main'))}</p>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Update_Item_Error_Status": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Scope_Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Terminate_Failed": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "EELP_PROCESSING_FAILED",
+              "message": "EELP Leave Approval failed. See Scope_Catch for diagnostics."
+            }
+          },
+          "runAfter": {
+            "Scope_Catch": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<environmentvariabledefinition schemaname="eelp_AdministratorEmail">
+  <defaultvalue>eelp-administrators@example.com</defaultvalue>
+  <description default="Receives failure notifications and Error items."><label description="Receives failure notifications and Error items." languagecode="1033" /></description>
+  <displayname default="EELP Administrator Mailbox"><label description="EELP Administrator Mailbox" languagecode="1033" /></displayname>
+  <introducedversion>1.2.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

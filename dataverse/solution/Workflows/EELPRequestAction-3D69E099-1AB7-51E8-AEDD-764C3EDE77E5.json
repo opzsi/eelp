@@ -1,0 +1,1587 @@
+{
+  "name": "EELP Request Action",
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "displayName": "EELP Request Action",
+    "state": "Stopped",
+    "description": "Called by EELP Workplace. Submits or cancels the caller's own request after checking ownership and the allowed status transition. Requesters have no edit permission on their items, so a status can only change through this flow or the approval flows. Dataverse variant.",
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_office365users": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Users"
+        },
+        "api": {
+          "name": "shared_office365users"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "EELP Administrator Mailbox (eelp_AdministratorEmail)": {
+          "type": "String",
+          "defaultValue": "eelp-administrators@example.com",
+          "metadata": {
+            "description": "Receives failure notifications and Error items.",
+            "schemaName": "eelp_AdministratorEmail"
+          }
+        },
+        "EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)": {
+          "type": "String",
+          "defaultValue": "human-resources@example.com",
+          "metadata": {
+            "description": "Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded.",
+            "schemaName": "eelp_HumanResourcesMailbox"
+          }
+        },
+        "EELP Finance Mailbox (eelp_FinanceMailbox)": {
+          "type": "String",
+          "defaultValue": "finance-operations@example.com",
+          "metadata": {
+            "description": "Receives payment requests for approved claims.",
+            "schemaName": "eelp_FinanceMailbox"
+          }
+        },
+        "EELP Finance Approvers (eelp_FinanceApprovers)": {
+          "type": "String",
+          "defaultValue": "finance.approver@example.com",
+          "metadata": {
+            "description": "Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides).",
+            "schemaName": "eelp_FinanceApprovers"
+          }
+        },
+        "EELP IT Service Mailbox (eelp_ItServiceMailbox)": {
+          "type": "String",
+          "defaultValue": "it-service@example.com",
+          "metadata": {
+            "description": "Assignee of IT onboarding tasks.",
+            "schemaName": "eelp_ItServiceMailbox"
+          }
+        },
+        "EELP Facilities Mailbox (eelp_FacilitiesMailbox)": {
+          "type": "String",
+          "defaultValue": "facilities@example.com",
+          "metadata": {
+            "description": "Assignee of Facilities onboarding tasks.",
+            "schemaName": "eelp_FacilitiesMailbox"
+          }
+        },
+        "EELP Workplace URL (eelp_ApplicationUrl)": {
+          "type": "String",
+          "defaultValue": "https://apps.powerapps.com/",
+          "metadata": {
+            "description": "Deep link to the published EELP Workplace app.",
+            "schemaName": "eelp_ApplicationUrl"
+          }
+        },
+        "EELP Approvals Center URL (eelp_ApprovalsCenterUrl)": {
+          "type": "String",
+          "defaultValue": "https://make.powerautomate.com/approvals/received",
+          "metadata": {
+            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "schemaName": "eelp_ApprovalsCenterUrl"
+          }
+        },
+        "EELP Expense Thresholds (eelp_ExpenseThresholds)": {
+          "type": "String",
+          "defaultValue": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
+          "metadata": {
+            "description": "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.",
+            "schemaName": "eelp_ExpenseThresholds"
+          }
+        },
+        "EELP Visitor Retention Days (eelp_VisitorRetentionDays)": {
+          "type": "Float",
+          "defaultValue": 30,
+          "metadata": {
+            "description": "Days after the visit date before visitor personal data is redacted.",
+            "schemaName": "eelp_VisitorRetentionDays"
+          }
+        },
+        "EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)": {
+          "type": "Float",
+          "defaultValue": 10,
+          "metadata": {
+            "description": "Largest accepted attachment.",
+            "schemaName": "eelp_MaxAttachmentMegabytes"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "PowerAppV2",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "title": "text",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Request list",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_1": {
+                  "title": "text_1",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Item identifier",
+                  "x-ms-content-hint": "TEXT"
+                },
+                "text_2": {
+                  "title": "text_2",
+                  "type": "string",
+                  "x-ms-dynamically-added": true,
+                  "description": "Action: Submit or Cancel",
+                  "x-ms-content-hint": "TEXT"
+                }
+              },
+              "required": [
+                "text",
+                "text_1",
+                "text_2"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "Initialize_Outcome": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varOutcome",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Initialize_DecisionBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Outcome": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionComment": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionComment",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionBy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionOn": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionOn",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionComment": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Approver": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApprover",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionOn": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_ApproverLogin": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApproverLogin",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Approver": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_AuditNote": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varAuditNote",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_ApproverLogin": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_QueueIds": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varQueueIds",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Main": {
+          "type": "Scope",
+          "actions": {
+            "Switch_Request_Type": {
+              "type": "Switch",
+              "runAfter": {},
+              "expression": "@triggerBody()?['text']",
+              "cases": {
+                "LeaveRequests": {
+                  "case": "Leave Requests",
+                  "actions": {
+                    "Get_LeaveRequests_Request": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_leaverequests",
+                          "recordId": "@triggerBody()?['text_1']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Condition_LeaveRequests_Owner": {
+                      "type": "If",
+                      "expression": "@equals(toLower(coalesce(body('Get_LeaveRequests_Request')?['eelp_employeeemail'], '')), toLower(triggerOutputs()?['headers']?['x-ms-user-email']))",
+                      "actions": {
+                        "Condition_Submit_LeaveRequests_From_Draft": {
+                          "type": "If",
+                          "expression": "@and(equals('Submit', triggerBody()?['text_2']), equals(body('Get_LeaveRequests_Request')?['eelp_leavestatus'], 100000000))",
+                          "actions": {
+                            "Write_Submit_LeaveRequests_From_Draft": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_leaverequests",
+                                  "recordId": "@triggerBody()?['text_1']",
+                                  "item/eelp_leavestatus": 100000001,
+                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                  "item/eelp_flowstage": 100000000
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {}
+                            },
+                            "Respond_Submit_LeaveRequests_From_Draft": {
+                              "type": "Response",
+                              "kind": "PowerApp",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "Completed",
+                                  "message": "The request was updated."
+                                },
+                                "schema": {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "title": "status",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "title": "message",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "runAfter": {
+                                "Write_Submit_LeaveRequests_From_Draft": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Condition_Cancel_LeaveRequests_From_Submitted": {
+                                "type": "If",
+                                "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_LeaveRequests_Request')?['eelp_leavestatus'], 100000001))",
+                                "actions": {
+                                  "Write_Cancel_LeaveRequests_From_Submitted": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_commondataserviceforapps",
+                                        "operationId": "UpdateRecord",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                      },
+                                      "parameters": {
+                                        "entityName": "eelp_leaverequests",
+                                        "recordId": "@triggerBody()?['text_1']",
+                                        "item/eelp_leavestatus": 100000004,
+                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Respond_Cancel_LeaveRequests_From_Submitted": {
+                                    "type": "Response",
+                                    "kind": "PowerApp",
+                                    "inputs": {
+                                      "statusCode": 200,
+                                      "body": {
+                                        "status": "Completed",
+                                        "message": "The request was updated."
+                                      },
+                                      "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                          "status": {
+                                            "title": "status",
+                                            "x-ms-dynamically-added": true,
+                                            "type": "string"
+                                          },
+                                          "message": {
+                                            "title": "message",
+                                            "x-ms-dynamically-added": true,
+                                            "type": "string"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "runAfter": {
+                                      "Write_Cancel_LeaveRequests_From_Submitted": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "actions": {
+                                    "Condition_Cancel_LeaveRequests_From_Approved": {
+                                      "type": "If",
+                                      "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_LeaveRequests_Request')?['eelp_leavestatus'], 100000002), greater(body('Get_LeaveRequests_Request')?['eelp_leavestart'], utcNow('yyyy-MM-dd')))",
+                                      "actions": {
+                                        "Write_Cancel_LeaveRequests_From_Approved": {
+                                          "type": "OpenApiConnection",
+                                          "inputs": {
+                                            "retryPolicy": {
+                                              "type": "exponential",
+                                              "count": 4,
+                                              "interval": "PT10S",
+                                              "minimumInterval": "PT5S",
+                                              "maximumInterval": "PT1H"
+                                            },
+                                            "host": {
+                                              "connectionName": "shared_commondataserviceforapps",
+                                              "operationId": "UpdateRecord",
+                                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                            },
+                                            "parameters": {
+                                              "entityName": "eelp_leaverequests",
+                                              "recordId": "@triggerBody()?['text_1']",
+                                              "item/eelp_leavestatus": 100000004,
+                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                            },
+                                            "authentication": "@parameters('$authentication')"
+                                          },
+                                          "runAfter": {}
+                                        },
+                                        "Respond_Cancel_LeaveRequests_From_Approved": {
+                                          "type": "Response",
+                                          "kind": "PowerApp",
+                                          "inputs": {
+                                            "statusCode": 200,
+                                            "body": {
+                                              "status": "Completed",
+                                              "message": "The request was updated."
+                                            },
+                                            "schema": {
+                                              "type": "object",
+                                              "properties": {
+                                                "status": {
+                                                  "title": "status",
+                                                  "x-ms-dynamically-added": true,
+                                                  "type": "string"
+                                                },
+                                                "message": {
+                                                  "title": "message",
+                                                  "x-ms-dynamically-added": true,
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "runAfter": {
+                                            "Write_Cancel_LeaveRequests_From_Approved": [
+                                              "Succeeded"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "else": {
+                                        "actions": {
+                                          "Respond_LeaveRequests_Not_Allowed": {
+                                            "type": "Response",
+                                            "kind": "PowerApp",
+                                            "inputs": {
+                                              "statusCode": 200,
+                                              "body": {
+                                                "status": "Denied",
+                                                "message": "This change is not allowed for the request in its current status."
+                                              },
+                                              "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "status": {
+                                                    "title": "status",
+                                                    "x-ms-dynamically-added": true,
+                                                    "type": "string"
+                                                  },
+                                                  "message": {
+                                                    "title": "message",
+                                                    "x-ms-dynamically-added": true,
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Respond_LeaveRequests_Not_Owner": {
+                            "type": "Response",
+                            "kind": "PowerApp",
+                            "inputs": {
+                              "statusCode": 200,
+                              "body": {
+                                "status": "Denied",
+                                "message": "Only the requester can change this request."
+                              },
+                              "schema": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "title": "status",
+                                    "x-ms-dynamically-added": true,
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "title": "message",
+                                    "x-ms-dynamically-added": true,
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_LeaveRequests_Request": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "ExpenseClaims": {
+                  "case": "Expense Claims",
+                  "actions": {
+                    "Get_ExpenseClaims_Request": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_expenseclaims",
+                          "recordId": "@triggerBody()?['text_1']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Condition_ExpenseClaims_Owner": {
+                      "type": "If",
+                      "expression": "@equals(toLower(coalesce(body('Get_ExpenseClaims_Request')?['eelp_employeeemail'], '')), toLower(triggerOutputs()?['headers']?['x-ms-user-email']))",
+                      "actions": {
+                        "Condition_Submit_ExpenseClaims_From_Draft": {
+                          "type": "If",
+                          "expression": "@and(equals('Submit', triggerBody()?['text_2']), equals(body('Get_ExpenseClaims_Request')?['eelp_expensestatus'], 100000000))",
+                          "actions": {
+                            "Write_Submit_ExpenseClaims_From_Draft": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_expenseclaims",
+                                  "recordId": "@triggerBody()?['text_1']",
+                                  "item/eelp_expensestatus": 100000001,
+                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                  "item/eelp_flowstage": 100000000
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {}
+                            },
+                            "Respond_Submit_ExpenseClaims_From_Draft": {
+                              "type": "Response",
+                              "kind": "PowerApp",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "Completed",
+                                  "message": "The request was updated."
+                                },
+                                "schema": {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "title": "status",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "title": "message",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "runAfter": {
+                                "Write_Submit_ExpenseClaims_From_Draft": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Condition_Cancel_ExpenseClaims_From_Draft": {
+                                "type": "If",
+                                "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_ExpenseClaims_Request')?['eelp_expensestatus'], 100000000))",
+                                "actions": {
+                                  "Write_Cancel_ExpenseClaims_From_Draft": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_commondataserviceforapps",
+                                        "operationId": "UpdateRecord",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                      },
+                                      "parameters": {
+                                        "entityName": "eelp_expenseclaims",
+                                        "recordId": "@triggerBody()?['text_1']",
+                                        "item/eelp_expensestatus": 100000005,
+                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Respond_Cancel_ExpenseClaims_From_Draft": {
+                                    "type": "Response",
+                                    "kind": "PowerApp",
+                                    "inputs": {
+                                      "statusCode": 200,
+                                      "body": {
+                                        "status": "Completed",
+                                        "message": "The request was updated."
+                                      },
+                                      "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                          "status": {
+                                            "title": "status",
+                                            "x-ms-dynamically-added": true,
+                                            "type": "string"
+                                          },
+                                          "message": {
+                                            "title": "message",
+                                            "x-ms-dynamically-added": true,
+                                            "type": "string"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "runAfter": {
+                                      "Write_Cancel_ExpenseClaims_From_Draft": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "actions": {
+                                    "Condition_Cancel_ExpenseClaims_From_Submitted": {
+                                      "type": "If",
+                                      "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_ExpenseClaims_Request')?['eelp_expensestatus'], 100000001))",
+                                      "actions": {
+                                        "Write_Cancel_ExpenseClaims_From_Submitted": {
+                                          "type": "OpenApiConnection",
+                                          "inputs": {
+                                            "retryPolicy": {
+                                              "type": "exponential",
+                                              "count": 4,
+                                              "interval": "PT10S",
+                                              "minimumInterval": "PT5S",
+                                              "maximumInterval": "PT1H"
+                                            },
+                                            "host": {
+                                              "connectionName": "shared_commondataserviceforapps",
+                                              "operationId": "UpdateRecord",
+                                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                            },
+                                            "parameters": {
+                                              "entityName": "eelp_expenseclaims",
+                                              "recordId": "@triggerBody()?['text_1']",
+                                              "item/eelp_expensestatus": 100000005,
+                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                            },
+                                            "authentication": "@parameters('$authentication')"
+                                          },
+                                          "runAfter": {}
+                                        },
+                                        "Respond_Cancel_ExpenseClaims_From_Submitted": {
+                                          "type": "Response",
+                                          "kind": "PowerApp",
+                                          "inputs": {
+                                            "statusCode": 200,
+                                            "body": {
+                                              "status": "Completed",
+                                              "message": "The request was updated."
+                                            },
+                                            "schema": {
+                                              "type": "object",
+                                              "properties": {
+                                                "status": {
+                                                  "title": "status",
+                                                  "x-ms-dynamically-added": true,
+                                                  "type": "string"
+                                                },
+                                                "message": {
+                                                  "title": "message",
+                                                  "x-ms-dynamically-added": true,
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "runAfter": {
+                                            "Write_Cancel_ExpenseClaims_From_Submitted": [
+                                              "Succeeded"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "else": {
+                                        "actions": {
+                                          "Respond_ExpenseClaims_Not_Allowed": {
+                                            "type": "Response",
+                                            "kind": "PowerApp",
+                                            "inputs": {
+                                              "statusCode": 200,
+                                              "body": {
+                                                "status": "Denied",
+                                                "message": "This change is not allowed for the request in its current status."
+                                              },
+                                              "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "status": {
+                                                    "title": "status",
+                                                    "x-ms-dynamically-added": true,
+                                                    "type": "string"
+                                                  },
+                                                  "message": {
+                                                    "title": "message",
+                                                    "x-ms-dynamically-added": true,
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Respond_ExpenseClaims_Not_Owner": {
+                            "type": "Response",
+                            "kind": "PowerApp",
+                            "inputs": {
+                              "statusCode": 200,
+                              "body": {
+                                "status": "Denied",
+                                "message": "Only the requester can change this request."
+                              },
+                              "schema": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "title": "status",
+                                    "x-ms-dynamically-added": true,
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "title": "message",
+                                    "x-ms-dynamically-added": true,
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_ExpenseClaims_Request": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "NewHireRequests": {
+                  "case": "New Hire Requests",
+                  "actions": {
+                    "Get_NewHireRequests_Request": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_newhirerequests",
+                          "recordId": "@triggerBody()?['text_1']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Condition_NewHireRequests_Owner": {
+                      "type": "If",
+                      "expression": "@equals(toLower(coalesce(body('Get_NewHireRequests_Request')?['eelp_manageremail'], '')), toLower(triggerOutputs()?['headers']?['x-ms-user-email']))",
+                      "actions": {
+                        "Condition_Submit_NewHireRequests_From_Draft": {
+                          "type": "If",
+                          "expression": "@and(equals('Submit', triggerBody()?['text_2']), equals(body('Get_NewHireRequests_Request')?['eelp_requeststatus'], 100000000))",
+                          "actions": {
+                            "Write_Submit_NewHireRequests_From_Draft": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_newhirerequests",
+                                  "recordId": "@triggerBody()?['text_1']",
+                                  "item/eelp_requeststatus": 100000001,
+                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                  "item/eelp_flowstage": 100000000
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {}
+                            },
+                            "Respond_Submit_NewHireRequests_From_Draft": {
+                              "type": "Response",
+                              "kind": "PowerApp",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "Completed",
+                                  "message": "The request was updated."
+                                },
+                                "schema": {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "title": "status",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "title": "message",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "runAfter": {
+                                "Write_Submit_NewHireRequests_From_Draft": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Condition_Cancel_NewHireRequests_From_Draft": {
+                                "type": "If",
+                                "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_NewHireRequests_Request')?['eelp_requeststatus'], 100000000))",
+                                "actions": {
+                                  "Write_Cancel_NewHireRequests_From_Draft": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_commondataserviceforapps",
+                                        "operationId": "UpdateRecord",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                      },
+                                      "parameters": {
+                                        "entityName": "eelp_newhirerequests",
+                                        "recordId": "@triggerBody()?['text_1']",
+                                        "item/eelp_requeststatus": 100000005,
+                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Respond_Cancel_NewHireRequests_From_Draft": {
+                                    "type": "Response",
+                                    "kind": "PowerApp",
+                                    "inputs": {
+                                      "statusCode": 200,
+                                      "body": {
+                                        "status": "Completed",
+                                        "message": "The request was updated."
+                                      },
+                                      "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                          "status": {
+                                            "title": "status",
+                                            "x-ms-dynamically-added": true,
+                                            "type": "string"
+                                          },
+                                          "message": {
+                                            "title": "message",
+                                            "x-ms-dynamically-added": true,
+                                            "type": "string"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "runAfter": {
+                                      "Write_Cancel_NewHireRequests_From_Draft": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "actions": {
+                                    "Condition_Cancel_NewHireRequests_From_Submitted": {
+                                      "type": "If",
+                                      "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_NewHireRequests_Request')?['eelp_requeststatus'], 100000001))",
+                                      "actions": {
+                                        "Write_Cancel_NewHireRequests_From_Submitted": {
+                                          "type": "OpenApiConnection",
+                                          "inputs": {
+                                            "retryPolicy": {
+                                              "type": "exponential",
+                                              "count": 4,
+                                              "interval": "PT10S",
+                                              "minimumInterval": "PT5S",
+                                              "maximumInterval": "PT1H"
+                                            },
+                                            "host": {
+                                              "connectionName": "shared_commondataserviceforapps",
+                                              "operationId": "UpdateRecord",
+                                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                            },
+                                            "parameters": {
+                                              "entityName": "eelp_newhirerequests",
+                                              "recordId": "@triggerBody()?['text_1']",
+                                              "item/eelp_requeststatus": 100000005,
+                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                            },
+                                            "authentication": "@parameters('$authentication')"
+                                          },
+                                          "runAfter": {}
+                                        },
+                                        "Respond_Cancel_NewHireRequests_From_Submitted": {
+                                          "type": "Response",
+                                          "kind": "PowerApp",
+                                          "inputs": {
+                                            "statusCode": 200,
+                                            "body": {
+                                              "status": "Completed",
+                                              "message": "The request was updated."
+                                            },
+                                            "schema": {
+                                              "type": "object",
+                                              "properties": {
+                                                "status": {
+                                                  "title": "status",
+                                                  "x-ms-dynamically-added": true,
+                                                  "type": "string"
+                                                },
+                                                "message": {
+                                                  "title": "message",
+                                                  "x-ms-dynamically-added": true,
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          },
+                                          "runAfter": {
+                                            "Write_Cancel_NewHireRequests_From_Submitted": [
+                                              "Succeeded"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "else": {
+                                        "actions": {
+                                          "Respond_NewHireRequests_Not_Allowed": {
+                                            "type": "Response",
+                                            "kind": "PowerApp",
+                                            "inputs": {
+                                              "statusCode": 200,
+                                              "body": {
+                                                "status": "Denied",
+                                                "message": "This change is not allowed for the request in its current status."
+                                              },
+                                              "schema": {
+                                                "type": "object",
+                                                "properties": {
+                                                  "status": {
+                                                    "title": "status",
+                                                    "x-ms-dynamically-added": true,
+                                                    "type": "string"
+                                                  },
+                                                  "message": {
+                                                    "title": "message",
+                                                    "x-ms-dynamically-added": true,
+                                                    "type": "string"
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Respond_NewHireRequests_Not_Owner": {
+                            "type": "Response",
+                            "kind": "PowerApp",
+                            "inputs": {
+                              "statusCode": 200,
+                              "body": {
+                                "status": "Denied",
+                                "message": "Only the requester can change this request."
+                              },
+                              "schema": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "title": "status",
+                                    "x-ms-dynamically-added": true,
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "title": "message",
+                                    "x-ms-dynamically-added": true,
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_NewHireRequests_Request": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "Visitors": {
+                  "case": "Visitors",
+                  "actions": {
+                    "Get_Visitors_Request": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_visitors",
+                          "recordId": "@triggerBody()?['text_1']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Get_Visitors_Creator": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "systemusers",
+                          "recordId": "@body('Get_Visitors_Request')?['_createdby_value']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Get_Visitors_Request": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Condition_Visitors_Owner": {
+                      "type": "If",
+                      "expression": "@equals(toLower(coalesce(body('Get_Visitors_Creator')?['internalemailaddress'], '')), toLower(triggerOutputs()?['headers']?['x-ms-user-email']))",
+                      "actions": {
+                        "Condition_Cancel_Visitors_From_Submitted": {
+                          "type": "If",
+                          "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_Visitors_Request')?['eelp_visitorstatus'], 100000000))",
+                          "actions": {
+                            "Write_Cancel_Visitors_From_Submitted": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_visitors",
+                                  "recordId": "@triggerBody()?['text_1']",
+                                  "item/eelp_visitorstatus": 100000005,
+                                  "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {}
+                            },
+                            "Respond_Cancel_Visitors_From_Submitted": {
+                              "type": "Response",
+                              "kind": "PowerApp",
+                              "inputs": {
+                                "statusCode": 200,
+                                "body": {
+                                  "status": "Completed",
+                                  "message": "The request was updated."
+                                },
+                                "schema": {
+                                  "type": "object",
+                                  "properties": {
+                                    "status": {
+                                      "title": "status",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    },
+                                    "message": {
+                                      "title": "message",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
+                              "runAfter": {
+                                "Write_Cancel_Visitors_From_Submitted": [
+                                  "Succeeded"
+                                ]
+                              }
+                            }
+                          },
+                          "else": {
+                            "actions": {
+                              "Condition_Cancel_Visitors_From_Expected": {
+                                "type": "If",
+                                "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_Visitors_Request')?['eelp_visitorstatus'], 100000001))",
+                                "actions": {
+                                  "Write_Cancel_Visitors_From_Expected": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_commondataserviceforapps",
+                                        "operationId": "UpdateRecord",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                      },
+                                      "parameters": {
+                                        "entityName": "eelp_visitors",
+                                        "recordId": "@triggerBody()?['text_1']",
+                                        "item/eelp_visitorstatus": 100000005,
+                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Respond_Cancel_Visitors_From_Expected": {
+                                    "type": "Response",
+                                    "kind": "PowerApp",
+                                    "inputs": {
+                                      "statusCode": 200,
+                                      "body": {
+                                        "status": "Completed",
+                                        "message": "The request was updated."
+                                      },
+                                      "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                          "status": {
+                                            "title": "status",
+                                            "x-ms-dynamically-added": true,
+                                            "type": "string"
+                                          },
+                                          "message": {
+                                            "title": "message",
+                                            "x-ms-dynamically-added": true,
+                                            "type": "string"
+                                          }
+                                        }
+                                      }
+                                    },
+                                    "runAfter": {
+                                      "Write_Cancel_Visitors_From_Expected": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "actions": {
+                                    "Respond_Visitors_Not_Allowed": {
+                                      "type": "Response",
+                                      "kind": "PowerApp",
+                                      "inputs": {
+                                        "statusCode": 200,
+                                        "body": {
+                                          "status": "Denied",
+                                          "message": "This change is not allowed for the request in its current status."
+                                        },
+                                        "schema": {
+                                          "type": "object",
+                                          "properties": {
+                                            "status": {
+                                              "title": "status",
+                                              "x-ms-dynamically-added": true,
+                                              "type": "string"
+                                            },
+                                            "message": {
+                                              "title": "message",
+                                              "x-ms-dynamically-added": true,
+                                              "type": "string"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Respond_Visitors_Not_Owner": {
+                            "type": "Response",
+                            "kind": "PowerApp",
+                            "inputs": {
+                              "statusCode": 200,
+                              "body": {
+                                "status": "Denied",
+                                "message": "Only the requester can change this request."
+                              },
+                              "schema": {
+                                "type": "object",
+                                "properties": {
+                                  "status": {
+                                    "title": "status",
+                                    "x-ms-dynamically-added": true,
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "title": "message",
+                                    "x-ms-dynamically-added": true,
+                                    "type": "string"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_Visitors_Creator": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  }
+                }
+              },
+              "default": {
+                "actions": {
+                  "Respond_Unknown_Request_Type": {
+                    "type": "Response",
+                    "kind": "PowerApp",
+                    "inputs": {
+                      "statusCode": 200,
+                      "body": {
+                        "status": "Denied",
+                        "message": "The request type is not supported."
+                      },
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "title": "status",
+                            "x-ms-dynamically-added": true,
+                            "type": "string"
+                          },
+                          "message": {
+                            "title": "message",
+                            "x-ms-dynamically-added": true,
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_QueueIds": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Catch": {
+          "type": "Scope",
+          "runAfter": {
+            "Scope_Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "actions": {
+            "Send_Failure_Notification": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                  "emailMessage/Subject": "EELP flow failure: EELP Request Action",
+                  "emailMessage/Body": "<p>Run @{workflow()?['run']?['name']} of EELP Request Action failed.</p><p>Diagnostic detail: @{string(result('Scope_Main'))}</p>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Respond_Failure": {
+              "type": "Response",
+              "kind": "PowerApp",
+              "inputs": {
+                "statusCode": 200,
+                "body": {
+                  "status": "Error",
+                  "message": "The request could not be updated. Try again. If the problem continues, contact the EELP Administrators group."
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "title": "status",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "message": {
+                      "title": "message",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Send_Failure_Notification": [
+                  "Succeeded"
+                ]
+              }
+            }
+          }
+        },
+        "Terminate_Failed": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "EELP_PROCESSING_FAILED",
+              "message": "EELP Request Action failed. See Scope_Catch for diagnostics."
+            }
+          },
+          "runAfter": {
+            "Scope_Catch": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

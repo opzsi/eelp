@@ -1,0 +1,2612 @@
+{
+  "name": "EELP Operations Maintenance",
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "displayName": "EELP Operations Maintenance",
+    "state": "Stopped",
+    "description": "Every 30 minutes: sends 3 day approval reminders, flags approvals recorded outside the approval process, refreshes the Operations Counters list, completes onboarding requests whose tasks are all closed, redacts visitor personal data after the retention date and deletes closed approval tasks older than 180 days to bound unique permission scopes. Dataverse variant.",
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Dataverse"
+        },
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_office365users": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Users"
+        },
+        "api": {
+          "name": "shared_office365users"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "EELP Administrator Mailbox (eelp_AdministratorEmail)": {
+          "type": "String",
+          "defaultValue": "eelp-administrators@example.com",
+          "metadata": {
+            "description": "Receives failure notifications and Error items.",
+            "schemaName": "eelp_AdministratorEmail"
+          }
+        },
+        "EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)": {
+          "type": "String",
+          "defaultValue": "human-resources@example.com",
+          "metadata": {
+            "description": "Receives manager mismatch, missing manager and balance notices. Shown to users when no manager is recorded.",
+            "schemaName": "eelp_HumanResourcesMailbox"
+          }
+        },
+        "EELP Finance Mailbox (eelp_FinanceMailbox)": {
+          "type": "String",
+          "defaultValue": "finance-operations@example.com",
+          "metadata": {
+            "description": "Receives payment requests for approved claims.",
+            "schemaName": "eelp_FinanceMailbox"
+          }
+        },
+        "EELP Finance Approvers (eelp_FinanceApprovers)": {
+          "type": "String",
+          "defaultValue": "finance.approver@example.com",
+          "metadata": {
+            "description": "Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides).",
+            "schemaName": "eelp_FinanceApprovers"
+          }
+        },
+        "EELP IT Service Mailbox (eelp_ItServiceMailbox)": {
+          "type": "String",
+          "defaultValue": "it-service@example.com",
+          "metadata": {
+            "description": "Assignee of IT onboarding tasks.",
+            "schemaName": "eelp_ItServiceMailbox"
+          }
+        },
+        "EELP Facilities Mailbox (eelp_FacilitiesMailbox)": {
+          "type": "String",
+          "defaultValue": "facilities@example.com",
+          "metadata": {
+            "description": "Assignee of Facilities onboarding tasks.",
+            "schemaName": "eelp_FacilitiesMailbox"
+          }
+        },
+        "EELP Workplace URL (eelp_ApplicationUrl)": {
+          "type": "String",
+          "defaultValue": "https://apps.powerapps.com/",
+          "metadata": {
+            "description": "Deep link to the published EELP Workplace app.",
+            "schemaName": "eelp_ApplicationUrl"
+          }
+        },
+        "EELP Approvals Center URL (eelp_ApprovalsCenterUrl)": {
+          "type": "String",
+          "defaultValue": "https://make.powerautomate.com/approvals/received",
+          "metadata": {
+            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "schemaName": "eelp_ApprovalsCenterUrl"
+          }
+        },
+        "EELP Expense Thresholds (eelp_ExpenseThresholds)": {
+          "type": "String",
+          "defaultValue": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
+          "metadata": {
+            "description": "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.",
+            "schemaName": "eelp_ExpenseThresholds"
+          }
+        },
+        "EELP Visitor Retention Days (eelp_VisitorRetentionDays)": {
+          "type": "Float",
+          "defaultValue": 30,
+          "metadata": {
+            "description": "Days after the visit date before visitor personal data is redacted.",
+            "schemaName": "eelp_VisitorRetentionDays"
+          }
+        },
+        "EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)": {
+          "type": "Float",
+          "defaultValue": 10,
+          "metadata": {
+            "description": "Largest accepted attachment.",
+            "schemaName": "eelp_MaxAttachmentMegabytes"
+          }
+        }
+      },
+      "triggers": {
+        "Every_30_minutes": {
+          "type": "Recurrence",
+          "recurrence": {
+            "frequency": "Minute",
+            "interval": 30
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          }
+        }
+      },
+      "actions": {
+        "Initialize_Outcome": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varOutcome",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {}
+        },
+        "Initialize_DecisionBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Outcome": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionComment": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionComment",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionBy": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_DecisionOn": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDecisionOn",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionComment": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Approver": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApprover",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_DecisionOn": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_ApproverLogin": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varApproverLogin",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Approver": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_AuditNote": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varAuditNote",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_ApproverLogin": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_QueueIds": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varQueueIds",
+                "type": "array",
+                "value": []
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Main": {
+          "type": "Scope",
+          "actions": {
+            "Count_C01": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_leaverequests",
+                  "$filter": "eelp_leavestatus eq 100000001",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Get_Counter_C01": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Leave requests awaiting decision'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C01": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C01_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C01')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C01": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C01')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C01')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C01": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Leave requests awaiting decision",
+                        "item/eelp_sourcemodule": 100000001,
+                        "item/eelp_counteraudience": 100000000,
+                        "item/eelp_countervalue": "@length(body('Count_C01')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C01": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C02": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_leaverequests",
+                  "$filter": "eelp_leavestatus eq 100000005",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C01_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C02": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Leave requests needing attention'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C02": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C02_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C02')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C02": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C02')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C02')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C02": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Leave requests needing attention",
+                        "item/eelp_sourcemodule": 100000001,
+                        "item/eelp_counteraudience": 100000000,
+                        "item/eelp_countervalue": "@length(body('Count_C02')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C02": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C03": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_leavebalancetransactions",
+                  "$filter": "eelp_transactionstatus eq 100000003",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C02_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C03": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Balance transactions needing attention'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C03": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C03_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C03')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C03": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C03')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C03')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C03": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Balance transactions needing attention",
+                        "item/eelp_sourcemodule": 100000001,
+                        "item/eelp_counteraudience": 100000000,
+                        "item/eelp_countervalue": "@length(body('Count_C03')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C03": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C04": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_newhirerequests",
+                  "$filter": "eelp_requeststatus eq 100000001",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C03_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C04": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Onboarding requests awaiting decision'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C04": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C04_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C04')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C04": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C04')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C04')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C04": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Onboarding requests awaiting decision",
+                        "item/eelp_sourcemodule": 100000000,
+                        "item/eelp_counteraudience": 100000000,
+                        "item/eelp_countervalue": "@length(body('Count_C04')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C04": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C05": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_onboardingtasks",
+                  "$filter": "eelp_taskstate eq 100000002",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C04_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C05": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Onboarding tasks blocked'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C05": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C05_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C05')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C05": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C05')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C05')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C05": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Onboarding tasks blocked",
+                        "item/eelp_sourcemodule": 100000000,
+                        "item/eelp_counteraudience": 100000000,
+                        "item/eelp_countervalue": "@length(body('Count_C05')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C05": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C06": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_visitors",
+                  "$filter": "eelp_visitorstatus eq 100000001",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C05_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C06": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Visitors expected'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C06": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C06_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C06')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C06": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C06')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C06')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C06": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Visitors expected",
+                        "item/eelp_sourcemodule": 100000004,
+                        "item/eelp_counteraudience": 100000000,
+                        "item/eelp_countervalue": "@length(body('Count_C06')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C06": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C07": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_documentapprovals",
+                  "$filter": "eelp_approvalstatus eq 100000001",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C06_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C07": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Documents awaiting decision'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C07": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C07_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C07')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C07": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C07')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C07')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C07": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Documents awaiting decision",
+                        "item/eelp_sourcemodule": 100000003,
+                        "item/eelp_counteraudience": 100000000,
+                        "item/eelp_countervalue": "@length(body('Count_C07')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C07": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C08": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_expenseclaims",
+                  "$filter": "eelp_expensestatus eq 100000001",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C07_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C08": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Expense claims awaiting decision'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C08": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C08_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C08')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C08": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C08')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C08')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C08": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Expense claims awaiting decision",
+                        "item/eelp_sourcemodule": 100000002,
+                        "item/eelp_counteraudience": 100000001,
+                        "item/eelp_countervalue": "@length(body('Count_C08')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C08": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C09": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_expenseclaims",
+                  "$filter": "eelp_expensestatus eq 100000002",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C08_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C09": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Expense claims awaiting payment'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C09": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C09_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C09')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C09": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C09')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C09')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C09": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Expense claims awaiting payment",
+                        "item/eelp_sourcemodule": 100000002,
+                        "item/eelp_counteraudience": 100000001,
+                        "item/eelp_countervalue": "@length(body('Count_C09')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C09": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C10": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_expenseclaims",
+                  "$filter": "eelp_expensestatus eq 100000006",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C09_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C10": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Expense claims needing attention'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C10": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C10_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C10')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C10": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C10')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C10')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C10": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Expense claims needing attention",
+                        "item/eelp_sourcemodule": 100000002,
+                        "item/eelp_counteraudience": 100000001,
+                        "item/eelp_countervalue": "@length(body('Count_C10')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C10": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C11": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_assets",
+                  "$filter": "eelp_assetstatus eq 100000000",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C10_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C11": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Assets available'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C11": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C11_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C11')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C11": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C11')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C11')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C11": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Assets available",
+                        "item/eelp_sourcemodule": 100000005,
+                        "item/eelp_counteraudience": 100000002,
+                        "item/eelp_countervalue": "@length(body('Count_C11')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C11": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Count_C12": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_approvaltasks",
+                  "$filter": "eelp_queuestatus eq 100000003",
+                  "$top": 5000
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C11_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Counter_C12": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_operationscounters",
+                  "$filter": "eelp_name eq '@{'Approval tasks expired'}'",
+                  "$top": 1
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Count_C12": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Condition_Counter_C12_Exists": {
+              "type": "If",
+              "expression": {
+                "greater": [
+                  "@length(body('Get_Counter_C12')?['value'])",
+                  0
+                ]
+              },
+              "actions": {
+                "Update_Counter_C12": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_operationscounters",
+                      "recordId": "@first(body('Get_Counter_C12')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_countervalue": "@length(body('Count_C12')?['value'])",
+                      "item/eelp_refreshedon": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Create_Counter_C12": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "retryPolicy": {
+                        "type": "exponential",
+                        "count": 4,
+                        "interval": "PT10S",
+                        "minimumInterval": "PT5S",
+                        "maximumInterval": "PT1H"
+                      },
+                      "host": {
+                        "connectionName": "shared_commondataserviceforapps",
+                        "operationId": "CreateRecord",
+                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                      },
+                      "parameters": {
+                        "entityName": "eelp_operationscounters",
+                        "item/eelp_name": "Approval tasks expired",
+                        "item/eelp_sourcemodule": 100000006,
+                        "item/eelp_counteraudience": 100000002,
+                        "item/eelp_countervalue": "@length(body('Count_C12')?['value'])",
+                        "item/eelp_refreshedon": "@{utcNow()}"
+                      },
+                      "authentication": "@parameters('$authentication')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Counter_C12": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Reminders_Due": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_approvaltasks",
+                  "$filter": "eelp_queuestatus eq 100000000 and eelp_remindersenton eq null and createdon lt @{addDays(utcNow(), -3)}",
+                  "$top": 500
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Condition_Counter_C12_Exists": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Apply_to_each_Reminder": {
+              "type": "Foreach",
+              "foreach": "@body('Get_Reminders_Due')?['value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Send_Approval_Reminder": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@{items('Apply_to_each_Reminder')?['eelp_approveremail']}",
+                      "emailMessage/Subject": "Reminder: decision outstanding on @{items('Apply_to_each_Reminder')?['eelp_requestref']}",
+                      "emailMessage/Body": "<p>A decision on @{items('Apply_to_each_Reminder')?['eelp_requestref']} (@{items('Apply_to_each_Reminder')?['eelp_queuesummary']}) has been outstanding for 3 days. If no decision is recorded by @{items('Apply_to_each_Reminder')?['eelp_duedate']}, the request is escalated automatically.</p><p>Respond in Outlook, in the Approvals app in Microsoft Teams, or in Power Automate: @{parameters('EELP Approvals Center URL (eelp_ApprovalsCenterUrl)')}</p>",
+                      "emailMessage/Importance": "Normal"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Stamp_Reminder": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_approvaltasks",
+                      "recordId": "@items('Apply_to_each_Reminder')?['eelp_approvaltaskid']",
+                      "item/eelp_remindersenton": "@{utcNow()}"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Send_Approval_Reminder": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Reminders_Due": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Unverified_LeaveRequests": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_leaverequests",
+                  "$filter": "eelp_leavestatus eq 100000002 and eelp_decisionby eq null",
+                  "$top": 500
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Apply_to_each_Reminder": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Apply_to_each_Unverified_LeaveRequests": {
+              "type": "Foreach",
+              "foreach": "@body('Get_Unverified_LeaveRequests')?['value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Flag_Unverified_LeaveRequests": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_leaverequests",
+                      "recordId": "@items('Apply_to_each_Unverified_LeaveRequests')?['eelp_leaverequestid']",
+                      "item/eelp_leavestatus": 100000005,
+                      "item/eelp_auditnote": "Status Approved was set outside the approval process on @{utcNow()}; no decision is recorded. EELP Administrators review the item."
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Notify_Unverified_LeaveRequests": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                      "emailMessage/Subject": "EELP: unverified approval in Leave Requests",
+                      "emailMessage/Body": "<p>Item @{items('Apply_to_each_Unverified_LeaveRequests')?['eelp_name']} in Leave Requests had status Approved without a recorded decision. It was set to Error for review.</p>",
+                      "emailMessage/Importance": "High"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Flag_Unverified_LeaveRequests": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Unverified_LeaveRequests": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Unverified_ExpenseClaims": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_expenseclaims",
+                  "$filter": "eelp_expensestatus eq 100000002 and eelp_decisionby eq null",
+                  "$top": 500
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Apply_to_each_Unverified_LeaveRequests": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Apply_to_each_Unverified_ExpenseClaims": {
+              "type": "Foreach",
+              "foreach": "@body('Get_Unverified_ExpenseClaims')?['value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Flag_Unverified_ExpenseClaims": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_expenseclaims",
+                      "recordId": "@items('Apply_to_each_Unverified_ExpenseClaims')?['eelp_expenseclaimid']",
+                      "item/eelp_expensestatus": 100000006,
+                      "item/eelp_auditnote": "Status Approved was set outside the approval process on @{utcNow()}; no decision is recorded. EELP Administrators review the item."
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Notify_Unverified_ExpenseClaims": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                      "emailMessage/Subject": "EELP: unverified approval in Expense Claims",
+                      "emailMessage/Body": "<p>Item @{items('Apply_to_each_Unverified_ExpenseClaims')?['eelp_name']} in Expense Claims had status Approved without a recorded decision. It was set to Error for review.</p>",
+                      "emailMessage/Importance": "High"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Flag_Unverified_ExpenseClaims": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Unverified_ExpenseClaims": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Unverified_NewHireRequests": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_newhirerequests",
+                  "$filter": "eelp_requeststatus eq 100000002 and eelp_decisionby eq null",
+                  "$top": 500
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Apply_to_each_Unverified_ExpenseClaims": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Apply_to_each_Unverified_NewHireRequests": {
+              "type": "Foreach",
+              "foreach": "@body('Get_Unverified_NewHireRequests')?['value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Flag_Unverified_NewHireRequests": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_newhirerequests",
+                      "recordId": "@items('Apply_to_each_Unverified_NewHireRequests')?['eelp_newhirerequestid']",
+                      "item/eelp_requeststatus": 100000006,
+                      "item/eelp_auditnote": "Status Approved was set outside the approval process on @{utcNow()}; no decision is recorded. EELP Administrators review the item."
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Notify_Unverified_NewHireRequests": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                      "emailMessage/Subject": "EELP: unverified approval in New Hire Requests",
+                      "emailMessage/Body": "<p>Item @{items('Apply_to_each_Unverified_NewHireRequests')?['eelp_name']} in New Hire Requests had status Approved without a recorded decision. It was set to Error for review.</p>",
+                      "emailMessage/Importance": "High"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Flag_Unverified_NewHireRequests": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Unverified_NewHireRequests": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Unverified_DocumentApprovals": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_documentapprovals",
+                  "$filter": "eelp_approvalstatus eq 100000002 and eelp_decisionby eq null",
+                  "$top": 500
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Apply_to_each_Unverified_NewHireRequests": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Apply_to_each_Unverified_DocumentApprovals": {
+              "type": "Foreach",
+              "foreach": "@body('Get_Unverified_DocumentApprovals')?['value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Flag_Unverified_DocumentApprovals": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_documentapprovals",
+                      "recordId": "@items('Apply_to_each_Unverified_DocumentApprovals')?['eelp_documentapprovalid']",
+                      "item/eelp_approvalstatus": 100000005,
+                      "item/eelp_auditnote": "Status Approved was set outside the approval process on @{utcNow()}; no decision is recorded. EELP Administrators review the item."
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Notify_Unverified_DocumentApprovals": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                      "emailMessage/Subject": "EELP: unverified approval in Document Approvals",
+                      "emailMessage/Body": "<p>Item @{items('Apply_to_each_Unverified_DocumentApprovals')?['eelp_name']} in Document Approvals had status Approved without a recorded decision. It was set to Error for review.</p>",
+                      "emailMessage/Importance": "High"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Flag_Unverified_DocumentApprovals": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Unverified_DocumentApprovals": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Approved_Requests": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_newhirerequests",
+                  "$filter": "eelp_requeststatus eq 100000002",
+                  "$top": 500
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Apply_to_each_Unverified_DocumentApprovals": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Apply_to_each_Approved_Request": {
+              "type": "Foreach",
+              "foreach": "@body('Get_Approved_Requests')?['value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Get_Request_Tasks": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_onboardingtasks",
+                      "$filter": "eelp_requestref eq '@{items('Apply_to_each_Approved_Request')?['eelp_name']}'",
+                      "$top": 50
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Condition_All_Tasks_Done": {
+                  "type": "If",
+                  "expression": "@and(greater(length(body('Get_Request_Tasks')?['value']), 0), equals(length(body('Filter_Open_Tasks')), 0))",
+                  "actions": {
+                    "Complete_Request": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_newhirerequests",
+                          "recordId": "@items('Apply_to_each_Approved_Request')?['eelp_newhirerequestid']",
+                          "item/eelp_requeststatus": 100000004,
+                          "item/eelp_auditnote": "Completed on @{utcNow()}: all onboarding tasks are completed or cancelled."
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Filter_Open_Tasks": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Filter_Open_Tasks": {
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@body('Get_Request_Tasks')?['value']",
+                    "where": "@not(or(equals(item()?['eelp_taskstate'], 100000003), equals(item()?['eelp_taskstate'], 100000004)))"
+                  },
+                  "runAfter": {
+                    "Get_Request_Tasks": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "runAfter": {
+                "Get_Approved_Requests": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Expired_Visits": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_visitors",
+                  "$filter": "eelp_retentiondate lt @{utcNow('yyyy-MM-dd')} and eelp_name ne 'Redacted visitor'",
+                  "$top": 500
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Apply_to_each_Approved_Request": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Apply_to_each_Expired_Visit": {
+              "type": "Foreach",
+              "foreach": "@body('Get_Expired_Visits')?['value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Redact_Visitor": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "UpdateRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_visitors",
+                      "recordId": "@items('Apply_to_each_Expired_Visit')?['eelp_visitorid']",
+                      "item/eelp_name": "Redacted visitor",
+                      "item/eelp_visitorcompany": "",
+                      "item/eelp_visitpurpose": "",
+                      "item/eelp_badgenumber": "",
+                      "item/eelp_auditnote": "Personal data redacted on @{utcNow()} under the visitor retention rule."
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "runAfter": {
+                "Get_Expired_Visits": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Get_Closed_Queue_Items": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_commondataserviceforapps",
+                  "operationId": "ListRecords",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                },
+                "parameters": {
+                  "entityName": "eelp_approvaltasks",
+                  "$filter": "eelp_queuestatus ne 100000000 and modifiedon lt @{addDays(utcNow(), -180, 'yyyy-MM-dd')}",
+                  "$top": 500
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Apply_to_each_Expired_Visit": [
+                  "Succeeded"
+                ]
+              }
+            },
+            "Apply_to_each_Closed_Queue_Item": {
+              "type": "Foreach",
+              "foreach": "@body('Get_Closed_Queue_Items')?['value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "Delete_Closed_Queue_Item": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "DeleteRecord",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_approvaltasks",
+                      "recordId": "@items('Apply_to_each_Closed_Queue_Item')?['eelp_approvaltaskid']"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                }
+              },
+              "runAfter": {
+                "Get_Closed_Queue_Items": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Initialize_QueueIds": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Scope_Catch": {
+          "type": "Scope",
+          "runAfter": {
+            "Scope_Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "actions": {
+            "Send_Failure_Notification": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')",
+                  "emailMessage/Subject": "EELP flow failure: EELP Operations Maintenance",
+                  "emailMessage/Body": "<p>Run @{workflow()?['run']?['name']} of EELP Operations Maintenance failed.</p><p>Diagnostic detail: @{string(result('Scope_Main'))}</p>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            }
+          }
+        },
+        "Terminate_Failed": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "EELP_PROCESSING_FAILED",
+              "message": "EELP Operations Maintenance failed. See Scope_Catch for diagnostics."
+            }
+          },
+          "runAfter": {
+            "Scope_Catch": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
