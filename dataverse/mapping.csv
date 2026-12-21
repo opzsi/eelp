@@ -1,0 +1,75 @@
+Module,SharePointList,SharePointColumn,DataverseTable,DataverseColumn,DisplayName,Type
+Employee Onboarding,New Hire Requests,Title,eelp_newhirerequest,eelp_name,Request Reference,SingleLineText
+Employee Onboarding,New Hire Requests,EelpEmployeeName,eelp_newhirerequest,eelp_employeename,Employee Name,SingleLineText
+Employee Onboarding,New Hire Requests,EelpNewHireEmail,eelp_newhirerequest,eelp_newhireemail,New Hire Email,SingleLineText
+Employee Onboarding,New Hire Requests,EelpJobTitle,eelp_newhirerequest,eelp_jobtitle,Job Title,SingleLineText
+Employee Onboarding,New Hire Requests,EelpDepartment,eelp_newhirerequest,eelp_department,Department,Choice
+Employee Onboarding,New Hire Requests,EelpHireStartDate,eelp_newhirerequest,eelp_hirestartdate,Hire Start Date,DateOnly
+Employee Onboarding,New Hire Requests,EelpManagerEmail,eelp_newhirerequest,eelp_manageremail,Manager Email,SingleLineText
+Employee Onboarding,New Hire Requests,EelpRequestStatus,eelp_newhirerequest,eelp_requeststatus,Request Status,Choice
+Employee Onboarding,New Hire Requests,EelpApprovalComment,eelp_newhirerequest,eelp_approvalcomment,Approval Comment,MultilineText
+Employee Onboarding,Onboarding Tasks,Title,eelp_onboardingtask,eelp_name,Task Name,SingleLineText
+Employee Onboarding,Onboarding Tasks,EelpRequestRef,eelp_onboardingtask,eelp_requestref,Request Reference,SingleLineText
+Employee Onboarding,Onboarding Tasks,EelpTaskCategory,eelp_onboardingtask,eelp_taskcategory,Task Category,Choice
+Employee Onboarding,Onboarding Tasks,EelpAssignedToEmail,eelp_onboardingtask,eelp_assignedtoemail,Assigned To Email,SingleLineText
+Employee Onboarding,Onboarding Tasks,EelpTaskState,eelp_onboardingtask,eelp_taskstate,Task State,Choice
+Employee Onboarding,Onboarding Tasks,EelpDueDate,eelp_onboardingtask,eelp_duedate,Due Date,DateOnly
+Employee Onboarding,Onboarding Tasks,EelpRequestRef,eelp_onboardingtask,eelp_newhirerequestid,New Hire Request,Lookup
+Leave Management,Leave Requests,Title,eelp_leaverequest,eelp_name,Request Reference,SingleLineText
+Leave Management,Leave Requests,EelpEmployeeEmail,eelp_leaverequest,eelp_employeeemail,Employee Email,SingleLineText
+Leave Management,Leave Requests,EelpLeaveType,eelp_leaverequest,eelp_leavetype,Leave Type,Choice
+Leave Management,Leave Requests,EelpLeaveStart,eelp_leaverequest,eelp_leavestart,Leave Start,DateOnly
+Leave Management,Leave Requests,EelpLeaveEnd,eelp_leaverequest,eelp_leaveend,Leave End,DateOnly
+Leave Management,Leave Requests,EelpDays,eelp_leaverequest,eelp_days,Days,Decimal
+Leave Management,Leave Requests,EelpReason,eelp_leaverequest,eelp_reason,Reason,MultilineText
+Leave Management,Leave Requests,EelpLeaveStatus,eelp_leaverequest,eelp_leavestatus,Leave Status,Choice
+Leave Management,Leave Requests,EelpManagerEmail,eelp_leaverequest,eelp_manageremail,Manager Email,SingleLineText
+Leave Management,Leave Requests,EelpManagerComment,eelp_leaverequest,eelp_managercomment,Manager Comment,MultilineText
+Leave Management,Leave Requests,EelpFlowStage,eelp_leaverequest,eelp_flowstage,Flow Stage,Choice
+Leave Management,Leave Balances,Title,eelp_leavebalance,eelp_name,Balance Key,SingleLineText
+Leave Management,Leave Balances,EelpEmployeeEmail,eelp_leavebalance,eelp_employeeemail,Employee Email,SingleLineText
+Leave Management,Leave Balances,EelpLeaveType,eelp_leavebalance,eelp_leavetype,Leave Type,Choice
+Leave Management,Leave Balances,EelpBalanceYear,eelp_leavebalance,eelp_balanceyear,Balance Year,Decimal
+Leave Management,Leave Balances,EelpEntitledDays,eelp_leavebalance,eelp_entitleddays,Entitled Days,Decimal
+Leave Management,Leave Balances,EelpUsedDays,eelp_leavebalance,eelp_useddays,Used Days,Decimal
+Leave Management,Leave Balances,EelpRemainingDays,eelp_leavebalance,eelp_remainingdays,Remaining Days,Decimal
+Asset Management,Assets,Title,eelp_asset,eelp_name,Asset Tag,SingleLineText
+Asset Management,Assets,EelpAssetName,eelp_asset,eelp_assetname,Asset Name,SingleLineText
+Asset Management,Assets,EelpAssetCategory,eelp_asset,eelp_assetcategory,Asset Category,Choice
+Asset Management,Assets,EelpSerialNumber,eelp_asset,eelp_serialnumber,Serial Number,SingleLineText
+Asset Management,Assets,EelpAssetStatus,eelp_asset,eelp_assetstatus,Asset Status,Choice
+Asset Management,Assets,EelpPurchaseDate,eelp_asset,eelp_purchasedate,Purchase Date,DateOnly
+Asset Management,Assets,EelpPurchaseCost,eelp_asset,eelp_purchasecost,Purchase Cost,Currency
+Asset Management,Asset Assignments,Title,eelp_assetassignment,eelp_name,Assignment Reference,SingleLineText
+Asset Management,Asset Assignments,EelpAssetTag,eelp_assetassignment,eelp_assettag,Asset Tag,SingleLineText
+Asset Management,Asset Assignments,EelpAssigneeEmail,eelp_assetassignment,eelp_assigneeemail,Assignee Email,SingleLineText
+Asset Management,Asset Assignments,EelpAssignedDate,eelp_assetassignment,eelp_assigneddate,Assigned Date,DateOnly
+Asset Management,Asset Assignments,EelpReturnDate,eelp_assetassignment,eelp_returndate,Return Date,DateOnly
+Asset Management,Asset Assignments,EelpAssignmentStatus,eelp_assetassignment,eelp_assignmentstatus,Assignment Status,Choice
+Asset Management,Asset Assignments,EelpAssetTag,eelp_assetassignment,eelp_assetid,Asset,Lookup
+Visitor Management,Visitors,Title,eelp_visitor,eelp_name,Visitor Name,SingleLineText
+Visitor Management,Visitors,EelpVisitorCompany,eelp_visitor,eelp_visitorcompany,Visitor Company,SingleLineText
+Visitor Management,Visitors,EelpHostEmail,eelp_visitor,eelp_hostemail,Host Email,SingleLineText
+Visitor Management,Visitors,EelpVisitDate,eelp_visitor,eelp_visitdate,Visit Date,DateOnly
+Visitor Management,Visitors,EelpVisitPurpose,eelp_visitor,eelp_visitpurpose,Visit Purpose,SingleLineText
+Visitor Management,Visitors,EelpVisitorStatus,eelp_visitor,eelp_visitorstatus,Visitor Status,Choice
+Visitor Management,Visitors,EelpBadgeNumber,eelp_visitor,eelp_badgenumber,Badge Number,SingleLineText
+Expense Claim,Expense Claims,Title,eelp_expenseclaim,eelp_name,Claim Reference,SingleLineText
+Expense Claim,Expense Claims,EelpEmployeeEmail,eelp_expenseclaim,eelp_employeeemail,Employee Email,SingleLineText
+Expense Claim,Expense Claims,EelpExpenseCategory,eelp_expenseclaim,eelp_expensecategory,Expense Category,Choice
+Expense Claim,Expense Claims,EelpAmount,eelp_expenseclaim,eelp_amount,Amount,Currency
+Expense Claim,Expense Claims,EelpCurrencyCode,eelp_expenseclaim,eelp_currencycode,Currency Code,Choice
+Expense Claim,Expense Claims,EelpExpenseDate,eelp_expenseclaim,eelp_expensedate,Expense Date,DateOnly
+Expense Claim,Expense Claims,EelpExpenseNotes,eelp_expenseclaim,eelp_expensenotes,Expense Notes,MultilineText
+Expense Claim,Expense Claims,EelpExpenseStatus,eelp_expenseclaim,eelp_expensestatus,Expense Status,Choice
+Expense Claim,Expense Claims,EelpManagerEmail,eelp_expenseclaim,eelp_manageremail,Manager Email,SingleLineText
+Expense Claim,Expense Claims,EelpManagerComment,eelp_expenseclaim,eelp_managercomment,Manager Comment,MultilineText
+Expense Claim,Expense Claims,EelpFlowStage,eelp_expenseclaim,eelp_flowstage,Flow Stage,Choice
+Document Approval,Document Approvals,Title,eelp_documentapproval,eelp_name,Document Title,SingleLineText
+Document Approval,Document Approvals,EelpDocumentType,eelp_documentapproval,eelp_documenttype,Document Type,Choice
+Document Approval,Document Approvals,EelpDocumentUrl,eelp_documentapproval,eelp_documenturl,Document Url,SingleLineText
+Document Approval,Document Approvals,EelpSubmitterEmail,eelp_documentapproval,eelp_submitteremail,Submitter Email,SingleLineText
+Document Approval,Document Approvals,EelpApproverEmail,eelp_documentapproval,eelp_approveremail,Approver Email,SingleLineText
+Document Approval,Document Approvals,EelpApprovalStatus,eelp_documentapproval,eelp_approvalstatus,Approval Status,Choice
+Document Approval,Document Approvals,EelpApprovalComment,eelp_documentapproval,eelp_approvalcomment,Approval Comment,MultilineText
+Document Approval,Document Approvals,EelpSubmittedDate,eelp_documentapproval,eelp_submitteddate,Submitted Date,DateOnly

@@ -1,0 +1,509 @@
+{
+  "description": "Synthetic flow test cases. tests/validate.py evaluates each trigger condition against triggerItem and checks that the named actions exist. Execute them in a test environment to complete live verification.",
+  "cases": [
+    {
+      "flow": "onboarding-approval.json",
+      "id": "OB-01",
+      "title": "Submitted request approved by the manager",
+      "triggerItem": {
+        "Title": "NH-TEST-001",
+        "EelpEmployeeName": "Test Employee One",
+        "EelpJobTitle": "Financial Analyst",
+        "EelpDepartment/Value": "Finance",
+        "EelpHireStartDate": "2030-01-15",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpRequestStatus/Value": "Submitted"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Start_Manager_Approval",
+        "Update_Request_Approved",
+        "Get_Existing_Tasks",
+        "Condition_Tasks_Missing",
+        "Compose_Task_Templates",
+        "Apply_to_each_Task",
+        "Send_Approved_Notification"
+      ],
+      "actionsNotExecuted": [
+        "Update_Request_Rejected"
+      ],
+      "expectedOutcome": "Request status Approved. Five Onboarding Tasks created with EelpRequestRef NH-TEST-001, due dates 0, 0, 2, 2 and 5 days after 2030-01-15. One notification to the manager and the Human Resources mailbox.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "onboarding-approval.json",
+      "id": "OB-02",
+      "title": "Submitted request rejected with a comment",
+      "triggerItem": {
+        "Title": "NH-TEST-001",
+        "EelpEmployeeName": "Test Employee One",
+        "EelpJobTitle": "Financial Analyst",
+        "EelpDepartment/Value": "Finance",
+        "EelpHireStartDate": "2030-01-15",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpRequestStatus/Value": "Submitted"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Start_Manager_Approval",
+        "Update_Request_Rejected",
+        "Send_Rejected_Notification"
+      ],
+      "actionsNotExecuted": [
+        "Apply_to_each_Task",
+        "Update_Request_Approved"
+      ],
+      "expectedOutcome": "Request status Rejected, Approval Comment holds the manager comment, no tasks created, Human Resources notified.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "onboarding-approval.json",
+      "id": "OB-03",
+      "title": "Draft request does not start the flow",
+      "triggerItem": {
+        "Title": "NH-TEST-001",
+        "EelpEmployeeName": "Test Employee One",
+        "EelpJobTitle": "Financial Analyst",
+        "EelpDepartment/Value": "Finance",
+        "EelpHireStartDate": "2030-01-15",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpRequestStatus/Value": "Draft"
+      },
+      "triggerFires": false,
+      "actionsExecuted": [],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "No run is started.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "onboarding-approval.json",
+      "id": "OB-04",
+      "title": "Idempotency: tasks already exist for the request (retry after partial failure)",
+      "triggerItem": {
+        "Title": "NH-TEST-001",
+        "EelpEmployeeName": "Test Employee One",
+        "EelpJobTitle": "Financial Analyst",
+        "EelpDepartment/Value": "Finance",
+        "EelpHireStartDate": "2030-01-15",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpRequestStatus/Value": "Submitted"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Start_Manager_Approval",
+        "Update_Request_Approved",
+        "Get_Existing_Tasks",
+        "Condition_Tasks_Missing",
+        "Send_Approved_Notification"
+      ],
+      "actionsNotExecuted": [
+        "Apply_to_each_Task"
+      ],
+      "expectedOutcome": "Existing Onboarding Tasks are detected by EelpRequestRef; no duplicate tasks are created.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "onboarding-approval.json",
+      "id": "OB-05",
+      "title": "SharePoint unavailable after four retries",
+      "triggerItem": {
+        "Title": "NH-TEST-001",
+        "EelpEmployeeName": "Test Employee One",
+        "EelpJobTitle": "Financial Analyst",
+        "EelpDepartment/Value": "Finance",
+        "EelpHireStartDate": "2030-01-15",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpRequestStatus/Value": "Submitted"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Scope_Catch",
+        "Update_Item_Error_Status",
+        "Send_Failure_Notification",
+        "Terminate_Failed"
+      ],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "Request status set to Error where possible, administrator receives the diagnostic email, run ends Failed.",
+      "simulatedFailure": true
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-01",
+      "title": "Employee submits a pending request",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Annual",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Pending",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "None"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Condition_Is_Pending",
+        "Send_Manager_Action_Notification",
+        "Mark_Manager_Notified"
+      ],
+      "actionsNotExecuted": [
+        "Get_Leave_Balance"
+      ],
+      "expectedOutcome": "Manager receives the notification with the application link. Flow Stage becomes ManagerNotified. Status remains Pending.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-02",
+      "title": "Loop guard: the flow's own Flow Stage update does not re-trigger it",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Annual",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Pending",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "ManagerNotified"
+      },
+      "triggerFires": false,
+      "actionsExecuted": [],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "No run is started.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-03",
+      "title": "Manager approves 3 Annual days (balance 14 remaining, 4 used)",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Annual",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Approved",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "ManagerNotified"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Condition_Is_Pending",
+        "Condition_Is_Approved",
+        "Get_Leave_Balance",
+        "Condition_Deduct_Balance",
+        "Update_Leave_Balance",
+        "Send_Approved_Email",
+        "Mark_Finalized_Approved"
+      ],
+      "actionsNotExecuted": [
+        "Send_Rejected_Email"
+      ],
+      "expectedOutcome": "Balance becomes 7 used and 11 remaining. Employee receives the approval email. Flow Stage becomes Finalized.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-04",
+      "title": "Loop guard: finalised approval does not re-trigger",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Annual",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Approved",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "Finalized"
+      },
+      "triggerFires": false,
+      "actionsExecuted": [],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "No run is started.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-05",
+      "title": "Manager rejects the request",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Annual",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Rejected",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "ManagerNotified"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Condition_Is_Approved",
+        "Send_Rejected_Email",
+        "Mark_Finalized_Rejected"
+      ],
+      "actionsNotExecuted": [
+        "Update_Leave_Balance"
+      ],
+      "expectedOutcome": "Balance unchanged. Employee receives the rejection email with the manager comment.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-06",
+      "title": "Employee cancels a pending request",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Annual",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Cancelled",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "ManagerNotified"
+      },
+      "triggerFires": false,
+      "actionsExecuted": [],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "No run is started.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-07",
+      "title": "Approved Unpaid leave does not deduct a balance",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Unpaid",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Approved",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "ManagerNotified"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Get_Leave_Balance",
+        "Condition_Deduct_Balance",
+        "Send_Approved_Email",
+        "Mark_Finalized_Approved"
+      ],
+      "actionsNotExecuted": [
+        "Update_Leave_Balance",
+        "Send_Missing_Balance_Notification"
+      ],
+      "expectedOutcome": "No balance is changed. Employee receives the approval email.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-08",
+      "title": "Approved request without a balance record",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Sick",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Approved",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "ManagerNotified"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Get_Leave_Balance",
+        "Condition_Deduct_Balance",
+        "Condition_Report_Missing",
+        "Send_Missing_Balance_Notification",
+        "Send_Approved_Email"
+      ],
+      "actionsNotExecuted": [
+        "Update_Leave_Balance"
+      ],
+      "expectedOutcome": "Human Resources is notified that no balance record exists. The employee still receives the approval email.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "leave-approval.json",
+      "id": "LV-09",
+      "title": "Email service unavailable after four retries",
+      "triggerItem": {
+        "Title": "LV-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpLeaveType/Value": "Annual",
+        "EelpLeaveStart": "2030-03-04",
+        "EelpLeaveEnd": "2030-03-06",
+        "EelpDays": 3,
+        "EelpLeaveStatus/Value": "Pending",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "None"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Scope_Catch",
+        "Update_Item_Error_Status",
+        "Send_Failure_Notification",
+        "Terminate_Failed"
+      ],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "Leave Status set to Error where possible, administrator notified, run ends Failed.",
+      "simulatedFailure": true
+    },
+    {
+      "flow": "expense-approval.json",
+      "id": "EX-01",
+      "title": "Claim below the review threshold submitted",
+      "triggerItem": {
+        "Title": "EX-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpExpenseCategory/Value": "Travel",
+        "EelpAmount": 245.5,
+        "EelpCurrencyCode/Value": "USD",
+        "EelpExpenseStatus/Value": "Submitted",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "None"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Condition_Is_Submitted",
+        "Send_Manager_Action_Notification",
+        "Condition_High_Value",
+        "Mark_Manager_Notified"
+      ],
+      "actionsNotExecuted": [
+        "Send_Finance_Review_Notice"
+      ],
+      "expectedOutcome": "Manager notified. Finance is not notified (245.50 is not above 1000).",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "expense-approval.json",
+      "id": "EX-02",
+      "title": "Claim above the review threshold submitted",
+      "triggerItem": {
+        "Title": "EX-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpExpenseCategory/Value": "Travel",
+        "EelpAmount": 1200,
+        "EelpCurrencyCode/Value": "USD",
+        "EelpExpenseStatus/Value": "Submitted",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "None"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Send_Manager_Action_Notification",
+        "Condition_High_Value",
+        "Send_Finance_Review_Notice",
+        "Mark_Manager_Notified"
+      ],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "Manager and Finance both notified. Flow Stage becomes ManagerNotified.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "expense-approval.json",
+      "id": "EX-03",
+      "title": "Manager approves the claim",
+      "triggerItem": {
+        "Title": "EX-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpExpenseCategory/Value": "Travel",
+        "EelpAmount": 245.5,
+        "EelpCurrencyCode/Value": "USD",
+        "EelpExpenseStatus/Value": "Approved",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "ManagerNotified"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Condition_Is_Approved",
+        "Send_Finance_Payment_Request",
+        "Send_Approved_Email",
+        "Mark_Finalized_Approved"
+      ],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "Finance receives the payment request, employee receives approval, Flow Stage becomes Finalized.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "expense-approval.json",
+      "id": "EX-04",
+      "title": "Manager rejects the claim",
+      "triggerItem": {
+        "Title": "EX-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpExpenseCategory/Value": "Travel",
+        "EelpAmount": 245.5,
+        "EelpCurrencyCode/Value": "USD",
+        "EelpExpenseStatus/Value": "Rejected",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "ManagerNotified"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Send_Rejected_Email",
+        "Mark_Finalized_Rejected"
+      ],
+      "actionsNotExecuted": [
+        "Send_Finance_Payment_Request"
+      ],
+      "expectedOutcome": "Employee receives the rejection email. Finance is not contacted.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "expense-approval.json",
+      "id": "EX-05",
+      "title": "Loop guard: finalised claim does not re-trigger",
+      "triggerItem": {
+        "Title": "EX-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpExpenseCategory/Value": "Travel",
+        "EelpAmount": 245.5,
+        "EelpCurrencyCode/Value": "USD",
+        "EelpExpenseStatus/Value": "Approved",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "Finalized"
+      },
+      "triggerFires": false,
+      "actionsExecuted": [],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "No run is started.",
+      "simulatedFailure": false
+    },
+    {
+      "flow": "expense-approval.json",
+      "id": "EX-06",
+      "title": "SharePoint update fails after four retries",
+      "triggerItem": {
+        "Title": "EX-TEST-001",
+        "EelpEmployeeEmail": "employee.test@example.com",
+        "EelpExpenseCategory/Value": "Travel",
+        "EelpAmount": 245.5,
+        "EelpCurrencyCode/Value": "USD",
+        "EelpExpenseStatus/Value": "Submitted",
+        "EelpManagerEmail": "manager.test@example.com",
+        "EelpFlowStage/Value": "None"
+      },
+      "triggerFires": true,
+      "actionsExecuted": [
+        "Scope_Catch",
+        "Update_Item_Error_Status",
+        "Send_Failure_Notification",
+        "Terminate_Failed"
+      ],
+      "actionsNotExecuted": [],
+      "expectedOutcome": "Expense Status set to Error where possible, administrator notified, run ends Failed.",
+      "simulatedFailure": true
+    }
+  ]
+}

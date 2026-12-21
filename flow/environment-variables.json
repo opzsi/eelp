@@ -1,0 +1,124 @@
+{
+  "description": "Power Platform environment variable definitions for the EELP flows. Create these in the EELP solution; the flows read them through parameters.",
+  "environmentVariables": [
+    {
+      "schemaName": "eelp_SiteUrl",
+      "displayName": "EELP Site URL",
+      "type": "String",
+      "defaultValue": "https://2s57pg.sharepoint.com/sites/EELP",
+      "description": "Target EELP site. Example value; set per environment."
+    },
+    {
+      "schemaName": "eelp_AdministratorEmail",
+      "displayName": "EELP Administrator Email",
+      "type": "String",
+      "defaultValue": "eelp-administrators@example.com",
+      "description": "Mailbox that receives failure notifications."
+    },
+    {
+      "schemaName": "eelp_HumanResourcesMailbox",
+      "displayName": "EELP Human Resources Mailbox",
+      "type": "String",
+      "defaultValue": "human-resources@example.com",
+      "description": "Mailbox for onboarding and balance notifications."
+    },
+    {
+      "schemaName": "eelp_FinanceMailbox",
+      "displayName": "EELP Finance Mailbox",
+      "type": "String",
+      "defaultValue": "finance-operations@example.com",
+      "description": "Mailbox for expense review and payment requests."
+    },
+    {
+      "schemaName": "eelp_ApplicationUrl",
+      "displayName": "EELP Application URL",
+      "type": "String",
+      "defaultValue": "https://make.powerapps.com/",
+      "description": "Deep link to the published EELP canvas app."
+    },
+    {
+      "schemaName": "eelp_ExpenseReviewThreshold",
+      "displayName": "EELP Expense Review Threshold",
+      "type": "Decimal",
+      "defaultValue": 1000,
+      "description": "Claim amount above which Finance receives a review notice."
+    },
+    {
+      "schemaName": "eelp_ListNewHireRequests",
+      "displayName": "EELP List New Hire Requests",
+      "type": "String",
+      "defaultValue": "New Hire Requests",
+      "description": "Title of the SharePoint list New Hire Requests."
+    },
+    {
+      "schemaName": "eelp_ListOnboardingTasks",
+      "displayName": "EELP List Onboarding Tasks",
+      "type": "String",
+      "defaultValue": "Onboarding Tasks",
+      "description": "Title of the SharePoint list Onboarding Tasks."
+    },
+    {
+      "schemaName": "eelp_ListLeaveRequests",
+      "displayName": "EELP List Leave Requests",
+      "type": "String",
+      "defaultValue": "Leave Requests",
+      "description": "Title of the SharePoint list Leave Requests."
+    },
+    {
+      "schemaName": "eelp_ListLeaveBalances",
+      "displayName": "EELP List Leave Balances",
+      "type": "String",
+      "defaultValue": "Leave Balances",
+      "description": "Title of the SharePoint list Leave Balances."
+    },
+    {
+      "schemaName": "eelp_ListAssets",
+      "displayName": "EELP List Assets",
+      "type": "String",
+      "defaultValue": "Assets",
+      "description": "Title of the SharePoint list Assets."
+    },
+    {
+      "schemaName": "eelp_ListAssetAssignments",
+      "displayName": "EELP List Asset Assignments",
+      "type": "String",
+      "defaultValue": "Asset Assignments",
+      "description": "Title of the SharePoint list Asset Assignments."
+    },
+    {
+      "schemaName": "eelp_ListVisitors",
+      "displayName": "EELP List Visitors",
+      "type": "String",
+      "defaultValue": "Visitors",
+      "description": "Title of the SharePoint list Visitors."
+    },
+    {
+      "schemaName": "eelp_ListExpenseClaims",
+      "displayName": "EELP List Expense Claims",
+      "type": "String",
+      "defaultValue": "Expense Claims",
+      "description": "Title of the SharePoint list Expense Claims."
+    },
+    {
+      "schemaName": "eelp_ListDocumentApprovals",
+      "displayName": "EELP List Document Approvals",
+      "type": "String",
+      "defaultValue": "Document Approvals",
+      "description": "Title of the SharePoint list Document Approvals."
+    }
+  ],
+  "connectionReferences": [
+    {
+      "logicalName": "eelp_SharePointOnline",
+      "connector": "shared_sharepointonline"
+    },
+    {
+      "logicalName": "eelp_Office365Outlook",
+      "connector": "shared_office365"
+    },
+    {
+      "logicalName": "eelp_Approvals",
+      "connector": "shared_approvals"
+    }
+  ]
+}

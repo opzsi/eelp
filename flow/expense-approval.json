@@ -1,0 +1,566 @@
+{
+  "name": "EELP Expense Approval",
+  "schemaVersion": "1.0.0.0",
+  "properties": {
+    "displayName": "EELP Expense Approval",
+    "state": "Stopped",
+    "description": "Notifies the manager of a submitted expense claim, then finalises the decision with Finance and employee notifications.",
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_SharePointOnline"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "shared_office365": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Office365Outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      },
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "eelp_Approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "EELP Site URL (eelp_SiteUrl)": {
+          "type": "String",
+          "defaultValue": "https://2s57pg.sharepoint.com/sites/EELP",
+          "metadata": {
+            "description": "Target EELP site. Example value; set per environment.",
+            "schemaName": "eelp_SiteUrl"
+          }
+        },
+        "EELP Administrator Email (eelp_AdministratorEmail)": {
+          "type": "String",
+          "defaultValue": "eelp-administrators@example.com",
+          "metadata": {
+            "description": "Mailbox that receives failure notifications.",
+            "schemaName": "eelp_AdministratorEmail"
+          }
+        },
+        "EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)": {
+          "type": "String",
+          "defaultValue": "human-resources@example.com",
+          "metadata": {
+            "description": "Mailbox for onboarding and balance notifications.",
+            "schemaName": "eelp_HumanResourcesMailbox"
+          }
+        },
+        "EELP Finance Mailbox (eelp_FinanceMailbox)": {
+          "type": "String",
+          "defaultValue": "finance-operations@example.com",
+          "metadata": {
+            "description": "Mailbox for expense review and payment requests.",
+            "schemaName": "eelp_FinanceMailbox"
+          }
+        },
+        "EELP Application URL (eelp_ApplicationUrl)": {
+          "type": "String",
+          "defaultValue": "https://make.powerapps.com/",
+          "metadata": {
+            "description": "Deep link to the published EELP canvas app.",
+            "schemaName": "eelp_ApplicationUrl"
+          }
+        },
+        "EELP Expense Review Threshold (eelp_ExpenseReviewThreshold)": {
+          "type": "Decimal",
+          "defaultValue": 1000,
+          "metadata": {
+            "description": "Claim amount above which Finance receives a review notice.",
+            "schemaName": "eelp_ExpenseReviewThreshold"
+          }
+        },
+        "EELP List New Hire Requests (eelp_ListNewHireRequests)": {
+          "type": "String",
+          "defaultValue": "New Hire Requests",
+          "metadata": {
+            "description": "Title of the SharePoint list New Hire Requests.",
+            "schemaName": "eelp_ListNewHireRequests"
+          }
+        },
+        "EELP List Onboarding Tasks (eelp_ListOnboardingTasks)": {
+          "type": "String",
+          "defaultValue": "Onboarding Tasks",
+          "metadata": {
+            "description": "Title of the SharePoint list Onboarding Tasks.",
+            "schemaName": "eelp_ListOnboardingTasks"
+          }
+        },
+        "EELP List Leave Requests (eelp_ListLeaveRequests)": {
+          "type": "String",
+          "defaultValue": "Leave Requests",
+          "metadata": {
+            "description": "Title of the SharePoint list Leave Requests.",
+            "schemaName": "eelp_ListLeaveRequests"
+          }
+        },
+        "EELP List Leave Balances (eelp_ListLeaveBalances)": {
+          "type": "String",
+          "defaultValue": "Leave Balances",
+          "metadata": {
+            "description": "Title of the SharePoint list Leave Balances.",
+            "schemaName": "eelp_ListLeaveBalances"
+          }
+        },
+        "EELP List Assets (eelp_ListAssets)": {
+          "type": "String",
+          "defaultValue": "Assets",
+          "metadata": {
+            "description": "Title of the SharePoint list Assets.",
+            "schemaName": "eelp_ListAssets"
+          }
+        },
+        "EELP List Asset Assignments (eelp_ListAssetAssignments)": {
+          "type": "String",
+          "defaultValue": "Asset Assignments",
+          "metadata": {
+            "description": "Title of the SharePoint list Asset Assignments.",
+            "schemaName": "eelp_ListAssetAssignments"
+          }
+        },
+        "EELP List Visitors (eelp_ListVisitors)": {
+          "type": "String",
+          "defaultValue": "Visitors",
+          "metadata": {
+            "description": "Title of the SharePoint list Visitors.",
+            "schemaName": "eelp_ListVisitors"
+          }
+        },
+        "EELP List Expense Claims (eelp_ListExpenseClaims)": {
+          "type": "String",
+          "defaultValue": "Expense Claims",
+          "metadata": {
+            "description": "Title of the SharePoint list Expense Claims.",
+            "schemaName": "eelp_ListExpenseClaims"
+          }
+        },
+        "EELP List Document Approvals (eelp_ListDocumentApprovals)": {
+          "type": "String",
+          "defaultValue": "Document Approvals",
+          "metadata": {
+            "description": "Title of the SharePoint list Document Approvals.",
+            "schemaName": "eelp_ListDocumentApprovals"
+          }
+        }
+      },
+      "triggers": {
+        "Trigger_Item": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "retryPolicy": {
+              "type": "exponential",
+              "count": 4,
+              "interval": "PT10S",
+              "minimumInterval": "PT5S",
+              "maximumInterval": "PT1H"
+            },
+            "host": {
+              "connectionName": "shared_sharepointonline",
+              "operationId": "GetOnChangedItems",
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+            },
+            "parameters": {
+              "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+              "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')"
+            },
+            "authentication": "@parameters('$authentication')"
+          },
+          "recurrence": {
+            "frequency": "Minute",
+            "interval": 1
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            },
+            "conditions": [
+              {
+                "expression": "@or(and(equals(coalesce(triggerOutputs()?['body/EelpExpenseStatus/Value'], ''), 'Submitted'), equals(coalesce(triggerOutputs()?['body/EelpFlowStage/Value'], 'None'), 'None')), and(or(equals(coalesce(triggerOutputs()?['body/EelpExpenseStatus/Value'], ''), 'Approved'), equals(coalesce(triggerOutputs()?['body/EelpExpenseStatus/Value'], ''), 'Rejected')), not(equals(coalesce(triggerOutputs()?['body/EelpFlowStage/Value'], 'None'), 'Finalized'))))"
+              }
+            ]
+          },
+          "metadata": {
+            "operationMetadataId": "30338b4e-a14c-5993-a553-b44c6bf1ebd3"
+          }
+        }
+      },
+      "actions": {
+        "Scope_Main": {
+          "type": "Scope",
+          "actions": {
+            "Condition_Is_Submitted": {
+              "type": "If",
+              "expression": {
+                "equals": [
+                  "@triggerOutputs()?['body/EelpExpenseStatus/Value']",
+                  "Submitted"
+                ]
+              },
+              "runAfter": {},
+              "actions": {
+                "Send_Manager_Action_Notification": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_office365",
+                      "operationId": "SendEmailV2",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                    },
+                    "parameters": {
+                      "emailMessage/To": "@triggerOutputs()?['body/EelpManagerEmail']",
+                      "emailMessage/Subject": "Expense claim awaiting your decision: @{triggerOutputs()?['body/Title']}",
+                      "emailMessage/Body": "<p>Claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}: @{triggerOutputs()?['body/EelpAmount']} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}, category @{triggerOutputs()?['body/EelpExpenseCategory/Value']}.</p><p>Open the EELP application and select Manager Approvals: @{parameters('EELP Application URL (eelp_ApplicationUrl)')}</p>",
+                      "emailMessage/Importance": "Normal"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {}
+                },
+                "Condition_High_Value": {
+                  "type": "If",
+                  "expression": {
+                    "greater": [
+                      "@float(triggerOutputs()?['body/EelpAmount'])",
+                      "@parameters('EELP Expense Review Threshold (eelp_ExpenseReviewThreshold)')"
+                    ]
+                  },
+                  "runAfter": {
+                    "Send_Manager_Action_Notification": [
+                      "Succeeded"
+                    ]
+                  },
+                  "actions": {
+                    "Send_Finance_Review_Notice": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@parameters('EELP Finance Mailbox (eelp_FinanceMailbox)')",
+                          "emailMessage/Subject": "High-value expense claim submitted: @{triggerOutputs()?['body/Title']}",
+                          "emailMessage/Body": "<p>The claim exceeds the review threshold of @{parameters('EELP Expense Review Threshold (eelp_ExpenseReviewThreshold)')}. Amount: @{triggerOutputs()?['body/EelpAmount']} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}.</p>",
+                          "emailMessage/Importance": "Normal"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  }
+                },
+                "Mark_Manager_Notified": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "PatchItem",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                      "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
+                      "id": "@triggerOutputs()?['body/ID']",
+                      "item/EelpFlowStage/Value": "ManagerNotified"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Condition_High_Value": [
+                      "Succeeded"
+                    ]
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "Condition_Is_Approved": {
+                    "type": "If",
+                    "expression": {
+                      "equals": [
+                        "@triggerOutputs()?['body/EelpExpenseStatus/Value']",
+                        "Approved"
+                      ]
+                    },
+                    "actions": {
+                      "Send_Finance_Payment_Request": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@parameters('EELP Finance Mailbox (eelp_FinanceMailbox)')",
+                            "emailMessage/Subject": "Approved expense claim for payment: @{triggerOutputs()?['body/Title']}",
+                            "emailMessage/Body": "<p>Claim @{triggerOutputs()?['body/Title']} for @{triggerOutputs()?['body/EelpEmployeeEmail']} is approved: @{triggerOutputs()?['body/EelpAmount']} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}.</p>",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {}
+                      },
+                      "Send_Approved_Email": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_office365",
+                            "operationId": "SendEmailV2",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                          },
+                          "parameters": {
+                            "emailMessage/To": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                            "emailMessage/Subject": "Expense claim approved: @{triggerOutputs()?['body/Title']}",
+                            "emailMessage/Body": "<p>Your expense claim @{triggerOutputs()?['body/Title']} has been approved and forwarded to Finance for payment.</p><p>Manager comment: @{triggerOutputs()?['body/EelpManagerComment']}</p>",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {
+                          "Send_Finance_Payment_Request": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Mark_Finalized_Approved": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "retryPolicy": {
+                            "type": "exponential",
+                            "count": 4,
+                            "interval": "PT10S",
+                            "minimumInterval": "PT5S",
+                            "maximumInterval": "PT1H"
+                          },
+                          "host": {
+                            "connectionName": "shared_sharepointonline",
+                            "operationId": "PatchItem",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                          },
+                          "parameters": {
+                            "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                            "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
+                            "id": "@triggerOutputs()?['body/ID']",
+                            "item/EelpFlowStage/Value": "Finalized"
+                          },
+                          "authentication": "@parameters('$authentication')"
+                        },
+                        "runAfter": {
+                          "Send_Approved_Email": [
+                            "Succeeded"
+                          ]
+                        }
+                      }
+                    },
+                    "else": {
+                      "actions": {
+                        "Send_Rejected_Email": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT1H"
+                            },
+                            "host": {
+                              "connectionName": "shared_office365",
+                              "operationId": "SendEmailV2",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                            },
+                            "parameters": {
+                              "emailMessage/To": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                              "emailMessage/Subject": "Expense claim rejected: @{triggerOutputs()?['body/Title']}",
+                              "emailMessage/Body": "<p>Your expense claim @{triggerOutputs()?['body/Title']} was not approved.</p><p>Manager comment: @{triggerOutputs()?['body/EelpManagerComment']}</p>",
+                              "emailMessage/Importance": "Normal"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {}
+                        },
+                        "Mark_Finalized_Rejected": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT1H"
+                            },
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "PatchItem",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                              "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
+                              "id": "@triggerOutputs()?['body/ID']",
+                              "item/EelpFlowStage/Value": "Finalized"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {
+                            "Send_Rejected_Email": [
+                              "Succeeded"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "runAfter": {}
+        },
+        "Scope_Catch": {
+          "type": "Scope",
+          "actions": {
+            "Update_Item_Error_Status": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_sharepointonline",
+                  "operationId": "PatchItem",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                  "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
+                  "id": "@triggerOutputs()?['body/ID']",
+                  "item/EelpExpenseStatus/Value": "Error"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {}
+            },
+            "Send_Failure_Notification": {
+              "type": "OpenApiConnection",
+              "inputs": {
+                "retryPolicy": {
+                  "type": "exponential",
+                  "count": 4,
+                  "interval": "PT10S",
+                  "minimumInterval": "PT5S",
+                  "maximumInterval": "PT1H"
+                },
+                "host": {
+                  "connectionName": "shared_office365",
+                  "operationId": "SendEmailV2",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                },
+                "parameters": {
+                  "emailMessage/To": "@parameters('EELP Administrator Email (eelp_AdministratorEmail)')",
+                  "emailMessage/Subject": "EELP flow failure: Expense Claims item @{triggerOutputs()?['body/ID']}",
+                  "emailMessage/Body": "<p>The automated processing of item @{triggerOutputs()?['body/ID']} in the list Expense Claims failed.</p><p>Run: @{workflow()?['run']?['name']}</p><p>Diagnostic detail: @{string(result('Scope_Main'))}</p>",
+                  "emailMessage/Importance": "High"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runAfter": {
+                "Update_Item_Error_Status": [
+                  "Succeeded"
+                ]
+              }
+            }
+          },
+          "runAfter": {
+            "Scope_Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          }
+        },
+        "Terminate_Failed": {
+          "type": "Terminate",
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "EELP_PROCESSING_FAILED",
+              "message": "EELP processing failed for Expense Claims item @{triggerOutputs()?['body/ID']}. See Scope_Catch for diagnostics."
+            }
+          },
+          "runAfter": {
+            "Scope_Catch": [
+              "Succeeded"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
