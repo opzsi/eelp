@@ -104,6 +104,25 @@ def check_content_type_ids(ids):
     return out
 
 
+def check_security_elements(text, tree):
+    """pnp:Security takes pnp:Permissions (XSD type SiteSecurityPermissions). The type name used as an element is invalid."""
+    out = []
+    if "SiteSecurityPermissions" in text:
+        out.append("Template contains SiteSecurityPermissions; PnP rejects it as not valid. pnp:Security must contain pnp:Permissions.")
+    if tree is not None:
+        pt_ = next(tree.iter(PNP + "ProvisioningTemplate"), None)
+        sec_ = pt_.find(PNP + "Security") if pt_ is not None else None
+        kids = [c.tag.replace(PNP, "") for c in sec_] if sec_ is not None else []
+        if kids.count("Permissions") != 1:
+            out.append("Template pnp:Security must contain exactly one pnp:Permissions element (found %d)." % kids.count("Permissions"))
+        elif "SiteGroups" in kids and kids.index("SiteGroups") > kids.index("Permissions"):
+            out.append("Template pnp:Security: pnp:SiteGroups must precede pnp:Permissions (XSD sequence).")
+        unknown = [k for k in kids if k not in ("AdditionalAdministrators", "AdditionalOwners", "AdditionalMembers", "AdditionalVisitors", "SiteGroups", "Permissions")]
+        if unknown:
+            out.append("Template pnp:Security contains elements outside the PnP schema: %s." % ", ".join(unknown))
+    return out
+
+
 tpl_fields, list_fields, list_choices, tpl_lists = {}, {}, {}, {}
 try:
     tpl_text = read("template", "eelp.pnp.xml")
@@ -225,11 +244,16 @@ if root is not None:
         if need in tpl_text:
             err("Template contains an invalid 0x010000-form content type ID.")
     stats["template lists"] = len(tpl_lists)
+    # PnP schema element names (defect found live on 2026-12-22: PnP rejected pnp:SiteSecurityPermissions as not valid)
+    for e in check_security_elements(tpl_text, root):
+        err(e)
 
 # self-test: a reverted ID must be detected
 _bad = check_content_type_ids([("Probe", "0x010000" + "0" * 32)])
 if not _bad:
     err("Validator self-test failed: the 0x010000 content type ID form was not detected.")
+if tpl_text and not check_security_elements(tpl_text.replace("pnp:Permissions>\n      </pnp:Security>", "pnp:SiteSecurityPermissions>\n      </pnp:Security>"), None):
+    err("Validator self-test failed: a pnp:SiteSecurityPermissions element was not detected.")
 
 # ================================================================== 2. plan and security matrix
 plan = None
@@ -246,6 +270,15 @@ if plan:
     if not led or "EelpIdempotencyKey" not in led[0]["uniqueColumns"]:
         err("The ledger list must enforce a unique Idempotency Key (plan uniqueColumns).")
     own = [l["title"] for l in plan["lists"] if l["itemSecurity"] == "own"]
+    # SharePoint: "A list for which users can only view their own items cannot have fields that enforce unique values."
+    for l in plan["lists"]:
+        if l["itemSecurity"] == "own" and l["uniqueColumns"]:
+            err("Plan: %s uses own-item security but declares unique columns %s; SharePoint forbids this combination." % (l["title"], l["uniqueColumns"]))
+        if l["itemSecurity"] not in ("own", "grant", "none"):
+            err("Plan: %s has unknown itemSecurity %s." % (l["title"], l["itemSecurity"]))
+    for l in S.LISTS:
+        if l["item"] == "own" and (l["unique_title"] or any(S.FIELDS[f].get("unique") for f, _ in l["fields"])):
+            err("tools/schema.py: own-item list %s declares a unique column." % l["title"])
     for need in ("Leave Requests", "Expense Claims"):
         if need not in own:
             err("%s must use own-item security." % need)
@@ -405,6 +438,7 @@ FLOW_FILES = [fn for fn, _ in build_flows.FLOWS]
 APPROVAL_FLOWS = ["leave-approval.json", "expense-approval.json", "document-approval.json", "onboarding-approval.json", "visitor-host-approval.json"]
 ESCALATING = ["leave-approval.json", "expense-approval.json", "document-approval.json", "onboarding-approval.json"]
 MANAGER_CHECKED = ["leave-approval.json", "expense-approval.json", "onboarding-approval.json"]
+REFERENCE_CHECKED = {"leave-approval.json": "Leave Requests", "expense-approval.json": "Expense Claims", "onboarding-approval.json": "New Hire Requests"}
 SERIAL_FLOWS = ["leave-balance-posting.json", "asset-status-sync.json", "leave-balance-access.json", "operations-maintenance.json"]
 env_names = {e[0] for e in S.ENV_VARS}
 
@@ -522,6 +556,12 @@ for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow
                 err("%s must reject a manager mismatch or a missing manager to Human Resources." % rel)
             elif "Error" not in json.dumps(aa["Flag_Manager_Mismatch"]) and str(S.option_value("EelpLeaveStatus", "Error"))[:4] not in json.dumps(aa["Flag_Manager_Mismatch"]):
                 err("%s: a manager mismatch must set status Error." % rel)
+        if fn in REFERENCE_CHECKED:
+            dup = aa.get("Get_Items_With_Same_Reference")
+            if dup is None or "Flag_Duplicate_Reference" not in aa or "Stop_Duplicate_Reference" not in aa:
+                err("%s must stop a second item with the same reference (%s is an own-item list without a unique column)." % (rel, REFERENCE_CHECKED[fn]))
+            elif list(dup.get("runAfter", {})) != ["Mark_In_Review"] or list(aa["Condition_Reference_Duplicate"].get("runAfter", {})) != ["Get_Items_With_Same_Reference"]:
+                err("%s: the duplicate reference check must run directly after Mark_In_Review, before the manager check and the approval." % rel)
         if fn == "document-approval.json" and "Get_Matrix_Rule" not in aa:
             err("%s must resolve the approver from the Approval Matrix." % rel)
         if fn == "expense-approval.json":
@@ -895,16 +935,50 @@ for fn in SCRIPTS:
     pre = s.split("if ($DryRun)")[0]
     if "Connect-PnPOnline" in pre:
         err("scripts/%s connects before the DryRun exit." % fn)
+    # CSV backup of complex field values (defect found live on 2026-12-22): FieldValues must never reach Export-Csv unconverted
+    if re.search(r"\[pscustomobject\]\s*\$[\w.]*FieldValues\b", s, re.I):
+        err("scripts/%s casts FieldValues to [pscustomobject]; complex values make Export-Csv fail. Convert every value to a string first." % fn)
+    for line in s.splitlines():
+        if "Export-Csv" in line and "FieldValues" in line:
+            err("scripts/%s pipes FieldValues to Export-Csv without converting the values to strings." % fn)
+if exists("scripts", "Update-EELPRelease.ps1"):
+    s = read("scripts", "Update-EELPRelease.ps1")
+    for need in ("function ConvertTo-EELPBackupValue", "function ConvertTo-EELPBackupRow", "ConvertTo-EELPBackupRow $_"):
+        if need not in s:
+            err("scripts/Update-EELPRelease.ps1 lacks %s (string conversion of backup values)." % need)
+    for m in re.finditer(r"^(?!\s*#).*Export-Csv.*$", s, re.M):
+        if not re.search(r"^\s*if \(\$rows\.Count -gt 0\) \{ \$rows \| Export-Csv", m.group(0)):
+            err("scripts/Update-EELPRelease.ps1 exports something other than the converted backup rows: %s" % m.group(0).strip())
 if exists("scripts", "Set-EELPSecurity.ps1"):
     s = read("scripts", "Set-EELPSecurity.ps1")
     for need in ("eelp-plan.json", "New-PnPGroup", "Add-PnPRoleDefinition", "Set-PnPListPermission", "Set-PnPFolderPermission", "ReadSecurity", "WriteSecurity", "Verification"):
         if need not in s:
             err("scripts/Set-EELPSecurity.ps1 lacks %s." % need)
+    # own-item lists: unique enforcement removed before ReadSecurity/WriteSecurity are set
+    off, own_set = s.find("EnforceUniqueValues = $false"), s.find("$list.ReadSecurity = 2")
+    if off < 0 or own_set < 0 or off > own_set:
+        err("scripts/Set-EELPSecurity.ps1 must turn off EnforceUniqueValues on own-item lists before setting ReadSecurity and WriteSecurity.")
+    # folder principals: -Group only for SharePoint groups, -User otherwise, each removal guarded, failures reported
+    removals = [l_ for l_ in s.splitlines() if "Set-PnPFolderPermission" in l_ and "-RemoveRole" in l_]
+    if not any("-User" in l_ for l_ in removals) or not any("-Group" in l_ for l_ in removals):
+        err("scripts/Set-EELPSecurity.ps1 must remove folder principals with -Group for SharePoint groups and -User for users.")
+    if "PrincipalType" not in s or "$type -eq 'SharePointGroup'" not in s:
+        err("scripts/Set-EELPSecurity.ps1 must choose -Group or -User from the principal type.")
+    for l_ in removals:
+        idx = s.find(l_)
+        before = s[:idx]
+        if before.rfind("try {") < before.rfind("catch"):
+            err("scripts/Set-EELPSecurity.ps1: folder removal is not inside try/catch: %s" % l_.strip())
+    if "$folderExceptions" not in s or "reported, not hidden" not in s:
+        err("scripts/Set-EELPSecurity.ps1 must report folder principals it kept or could not remove.")
 if exists("scripts", "Deploy-EELP.ps1"):
     s = read("scripts", "Deploy-EELP.ps1")
-    for need in ("Invoke-PnPSiteTemplate", "EnforceUniqueValues", "0x0100", "eelp-plan.json"):
+    for need in ("Invoke-PnPSiteTemplate", "EnforceUniqueValues", "0x0100", "eelp-plan.json", "Read-PnPSiteTemplate", "//pnp:SiteSecurityPermissions",
+                 "uses own-item security and must not enforce unique columns"):
         if need not in s:
             err("scripts/Deploy-EELP.ps1 lacks %s." % need)
+    if s.find("Read-PnPSiteTemplate") > s.find("Invoke-PnPSiteTemplate"):
+        err("scripts/Deploy-EELP.ps1 must run Read-PnPSiteTemplate before Invoke-PnPSiteTemplate.")
 if exists("scripts", "Import-SampleData.ps1"):
     s = read("scripts", "Import-SampleData.ps1")
     blocks_ = re.findall(r"^    '([^']+)' = @\($", s, re.M)
@@ -973,6 +1047,12 @@ if exists("README.md"):
             err("README lacks '%s'." % need)
     if re.search(r'canvas app "EELP Employee"', rd):
         err("README still names the app EELP Employee.")
+if exists("README.md") and "Read-PnPSiteTemplate" not in read("README.md"):
+    err("README must state that every release passes Read-PnPSiteTemplate before deployment.")
+if exists("docs", "naming-conventions.md"):
+    nc = read("docs", "naming-conventions.md")
+    if "duplicate reference check" not in nc or "own-item" not in nc:
+        err("docs/naming-conventions.md must explain that reference uniqueness on own-item lists is enforced by the app and the flow duplicate reference check.")
 for need in ("docs/flow-deployment-guide.md", "docs/visual-qa-checklist.md", "docs/qa-report.md"):
     if not exists(*need.split("/")):
         err("%s is missing." % need)

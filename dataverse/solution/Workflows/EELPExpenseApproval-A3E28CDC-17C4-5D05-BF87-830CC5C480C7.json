@@ -344,6 +344,119 @@
                   },
                   "runAfter": {}
                 },
+                "Get_Items_With_Same_Reference": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_commondataserviceforapps",
+                      "operationId": "ListRecords",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                    },
+                    "parameters": {
+                      "entityName": "eelp_expenseclaims",
+                      "$filter": "eelp_name eq '@{triggerOutputs()?['body/eelp_name']}'",
+                      "$top": 2
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Mark_In_Review": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Condition_Reference_Duplicate": {
+                  "type": "If",
+                  "expression": {
+                    "greater": [
+                      "@length(body('Get_Items_With_Same_Reference')?['value'])",
+                      1
+                    ]
+                  },
+                  "actions": {
+                    "Flag_Duplicate_Reference": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "UpdateRecord",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_expenseclaims",
+                          "recordId": "@triggerOutputs()?['body/eelp_expenseclaimid']",
+                          "item/eelp_expensestatus": 100000006,
+                          "item/eelp_flowstage": 100000004,
+                          "item/eelp_auditnote": "Reference @{triggerOutputs()?['body/eelp_name']} is already used by another item in Expense Claims. The request was stopped before approval. Correlation ID @{workflow()?['run']?['name']}."
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Notify_Duplicate_Reference": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@{triggerOutputs()?['body/eelp_employeeemail']};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
+                          "emailMessage/Subject": "EELP: duplicate reference @{triggerOutputs()?['body/eelp_name']}",
+                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/eelp_name']} in Expense Claims was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP Workplace; a new reference is generated. EELP Administrators have been informed.</p>",
+                          "emailMessage/Importance": "High"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Flag_Duplicate_Reference": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Stop_Duplicate_Reference": {
+                      "type": "Terminate",
+                      "inputs": {
+                        "runStatus": "Succeeded"
+                      },
+                      "runAfter": {
+                        "Notify_Duplicate_Reference": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Get_Items_With_Same_Reference": [
+                      "Succeeded"
+                    ]
+                  }
+                },
                 "Get_Directory_Manager": {
                   "type": "OpenApiConnection",
                   "inputs": {
@@ -365,7 +478,7 @@
                     "authentication": "@parameters('$authentication')"
                   },
                   "runAfter": {
-                    "Mark_In_Review": [
+                    "Condition_Reference_Duplicate": [
                       "Succeeded"
                     ]
                   }

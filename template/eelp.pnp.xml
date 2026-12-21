@@ -13,7 +13,7 @@
           <pnp:SiteGroup Title="EELP Finance" Description="Finance. Review high-value expense claims, record payment and read operations counters." Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />
           <pnp:SiteGroup Title="EELP Administrators" Description="EELP platform administrators and the flow service account. Maintain configuration and resolve errors." Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />
         </pnp:SiteGroups>
-        <pnp:SiteSecurityPermissions>
+        <pnp:Permissions>
           <pnp:RoleDefinitions>
             <pnp:RoleDefinition Name="EELP Submit Own" Description="Create items and read own items in personal lists. No edit right: after creation only the flows and the records managers change an item.">
               <pnp:Permissions>
@@ -51,7 +51,7 @@
             <pnp:RoleAssignment Principal="EELP Finance" RoleDefinition="Read" />
             <pnp:RoleAssignment Principal="EELP Administrators" RoleDefinition="Full Control" />
           </pnp:RoleAssignments>
-        </pnp:SiteSecurityPermissions>
+        </pnp:Permissions>
       </pnp:Security>
       <pnp:SiteFields>
         <Field Type="Text" ID="{e185fd31-8713-52aa-b7a8-5445c14f9a67}" Name="EelpNewHireEmail" StaticName="EelpNewHireEmail" DisplayName="New Hire Email" Group="EELP Columns" MaxLength="255" />

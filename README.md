@@ -4,7 +4,7 @@ EELP is a Microsoft 365 reference solution for the employee lifecycle, built on 
 
 SharePoint is the default data source. Dataverse is a supported alternative with its own app build, flow variants and solution source. All data in this repository is synthetic; no secret or credential is stored.
 
-Reference site (example value): `https://2s57pg.sharepoint.com/sites/EELP`. Release 1.0 of the template is deployed there with sample data; release 1.2 (this repository) is applied with `scripts/Update-EELPRelease.ps1` followed by `scripts/Deploy-EELP.ps1` and `scripts/Set-EELPSecurity.ps1`.
+Reference site (example value): `https://2s57pg.sharepoint.com/sites/EELP`. Release 1.2 was applied there on 2026-12-22 with `scripts/Update-EELPRelease.ps1`, `scripts/Deploy-EELP.ps1` and `scripts/Set-EELPSecurity.ps1`, and sample data was imported. Four defects found during that deployment are fixed in this repository (`docs/qa-report.md`, section Live deployment of release 1.2); flows and the app are not yet in the tenant.
 
 ## Architecture
 
@@ -53,7 +53,7 @@ One source, `tools/schema.py`, generates the PnP template, the deployment and se
 | `tools/` | `schema.py` (single source), generators, `flow_tests.py` (scenario definitions) |
 | `template/` | `eelp.pnp.xml` (PnP template, SITEPAGEPUBLISHING#0), `eelp-plan.json` (plan read by the scripts) |
 | `scripts/` | `Update-EELPRelease.ps1`, `Deploy-EELP.ps1`, `Set-EELPSecurity.ps1`, `Import-SampleData.ps1` (all `-SiteUrl -ClientId -DryRun`) |
-| `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (83 scenarios) |
+| `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (86 scenarios) |
 | `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `media/` (18 icons, `NOTICE.md`) |
 | `dataverse/` | `tables.json`, `mapping.csv`, `security-roles.json`, `solution/` (pack-ready source), `migration-guide.md` |
 | `docs/` | `security-model.md`, `naming-conventions.md`, `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
@@ -79,6 +79,7 @@ Five SharePoint groups (EELP Employees, Managers, HR, Finance, Administrators), 
 Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app registration (public client, delegated SharePoint permissions) passed as `-ClientId`, and a Power Platform environment with Dataverse for Approvals.
 
 1. `python3 tests/validate.py` must print `PASSED`.
+1. Every release must pass the PnP schema gate before it is deployed: `Read-PnPSiteTemplate -Path ./template/eelp.pnp.xml` must load the template without an error. `Deploy-EELP.ps1` runs this gate itself before it connects and stops if the template is rejected or `PnP.PowerShell` is missing (the validator checks element names offline, but only PnP itself validates against the full schema).
 2. Existing release 1.0 site: `./scripts/Update-EELPRelease.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, then without `-DryRun` (backs up to CSV, converts column types, replaces retired values, renames views).
 3. `./scripts/Deploy-EELP.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, then without `-DryRun`.
 4. `./scripts/Set-EELPSecurity.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, then without `-DryRun` (idempotent, ends with a verification).
@@ -92,21 +93,22 @@ Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app r
 
 | Area | What is checked | Where |
 |---|---|---|
-| Template | Content type ID structure (`0x01`+`00`+32 hex, `0x0101`+`00`+32 hex, parents resolve, no duplicates, self-test with a reverted ID), FieldRef rules, attachments on exactly Leave Requests and Expense Claims, no literal year and no technical names in views, groups and list security, folder security, unchanged list URLs | `template/eelp.pnp.xml` |
-| Security | Matrix in `docs/security-model.md` equals the template for all 13 lists and the library | `docs/security-model.md` |
+| Template | PnP element names (no `SiteSecurityPermissions`; `pnp:Security` holds one `pnp:Permissions`), content type ID structure (`0x01`+`00`+32 hex, `0x0101`+`00`+32 hex, parents resolve, no duplicates, self-test with a reverted ID), FieldRef rules, attachments on exactly Leave Requests and Expense Claims, no literal year and no technical names in views, groups and list security, folder security, unchanged list URLs | `template/eelp.pnp.xml` |
+| Security | Matrix in `docs/security-model.md` equals the template for all 13 lists and the library; no own-item list declares a unique column | `docs/security-model.md` |
 | Dataverse | Parity with the lists, option values, alternate keys including the ledger key, file columns, well-formed solution XML, root components, role XML against the privilege matrix | `dataverse/` |
 | Flows | Approval action with P7D timeout, no retry and no reassignment, 3 day reminder, escalation, queue and approver grant, audit fields, server-side manager and matrix checks, receipt checks, ledger guards, concurrency 1, retry policy, environment variables, SharePoint and Dataverse parity | `flow/` |
-| Flow behaviour | 83 scenarios executed by `tests/flowsim.py` against the generated definitions, plus three mutation self-tests | `flow/test-cases.json` |
+| Flow behaviour | 86 scenarios executed by `tests/flowsim.py` against the generated definitions, plus three mutation self-tests | `flow/test-cases.json` |
 | App | Zero Dataverse references in the SharePoint build and zero SharePoint references in the Dataverse build, screens bind collections, no editable manager or approver input, no-manager block with the HR mailbox, attachment rules, create and decision path per module, Operations overview gate, labels, currency rule, contrast ratios, accessibility tables | `app/` |
 | Icons | 18 valid 24 x 24 SVG files matching the registry, not-official statement, MIT notice | `app/media/` |
 | Wording | No retired status values, retired display names, technical view names or retired labels in any deliverable (list in `docs/naming-conventions.md` section 1); no banned literal terms in the manual; glossary use; manual UI labels exist in the app | `MANUAL.md`, `docs/` |
-| Scripts | Parameters, DryRun exit before connecting, no secrets, known columns, choice values in sample data, PowerShell syntax (tree-sitter grammar) | `scripts/` |
+| Scripts | Parameters, DryRun exit before connecting, no secrets, known columns, choice values in sample data, PowerShell syntax (tree-sitter grammar), no unconverted `FieldValues` in CSV exports, `Read-PnPSiteTemplate` before `Invoke-PnPSiteTemplate`, unique enforcement turned off on own-item lists before own-item settings, folder principals removed by type inside try/catch | `scripts/` |
 
 Scores and the evidence per category: `docs/qa-report.md`.
 
 ## Limits
 
-- **Not executed live in this release.** The authoring environment had no PowerShell, no Power Platform CLI and no network access to the tenant. The template changes, the four scripts (including their `-DryRun` runs), the solution pack and import, the flow import and the app build are therefore pending live evidence; each has an exact closing test in `docs/qa-report.md`. Release 1.0 of the template was deployed to the reference site.
+- **Partly executed live.** On 2026-12-22 the release 1.2 template was applied to the reference site, `Set-EELPSecurity.ps1` reached the compliant verdict and the sample data was imported, after four defects were patched locally on the operator's machine. The repository fixes for those defects (`docs/qa-report.md`) have not yet been re-run live. The flow import, the solution pack and import and the app build are still pending; each has a closing test in `docs/qa-report.md`. The authoring environment itself has no PowerShell and no tenant access.
+- Personal lists (Leave Requests, Expense Claims, New Hire Requests) cannot enforce unique references in SharePoint, because SharePoint forbids unique columns on lists with own-item settings. The app check and the duplicate reference check in the approval flows enforce it instead: a second item with an existing reference stops with Error before approval. If both items are processed at the same moment, both stop with Error; neither is approved.
 - The flow simulator executes the generated definitions against mocks. It does not prove connector operation identifiers or parameter names, OData beyond the forms used, polling latency or platform retry behaviour.
 - The canvas app is delivered as a build specification, not as an `.msapp` file. Formulas are checked for names, structure and brackets, not executed in Power Apps Studio.
 - The 18 icons are EELP equivalents drawn in the Fluent style, not official Microsoft Fluent UI System Icons (`app/media/NOTICE.md` explains the replacement). Creator Kit components are optional and listed without property mappings, because their property names could not be confirmed against Microsoft documentation.

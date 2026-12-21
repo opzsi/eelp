@@ -63,6 +63,7 @@ Lists: New Hire Requests, Leave Requests, Visitors, Expense Claims, Document App
 - A requester can still create an item with any field values. The approval flows only start on Submitted with stage Not Started, and EELP Operations Maintenance flags every Approved item without a recorded decision as Error, so a self-created approval has no effect on balances or payments and is reported to EELP Administrators.
 - EELP HR (and EELP Finance on Expense Claims) hold EELP Records Manager, which includes the Override List Behaviors permission (`CancelCheckout`); SharePoint states that users with this permission read and edit all items regardless of the own-item settings.
 - Flows change these items as the service account; this does not change the author.
+- SharePoint refuses own-item settings on a list with a column that enforces unique values ("A list for which users can only view their own items cannot have fields that enforce unique values"). These lists therefore declare no unique columns in `template/eelp-plan.json`, and `scripts/Set-EELPSecurity.ps1` turns off unique enforcement (the index stays) before it sets the own-item settings. Reference uniqueness on these lists is enforced by the app check and the duplicate reference check of the approval flows (`docs/naming-conventions.md` section 5). Unique columns remain on lists without own-item settings: Leave Balances (Title), Assets (Title), Asset Assignments (Title), Leave Balance Transactions (EelpIdempotencyKey), Approval Matrix (Title), Operations Counters (Title).
 
 ### 5.2 Manager item grants
 
@@ -90,6 +91,8 @@ Each approval stage creates one Approval Queue item per approver account, breaks
 | Sales | EELP Managers: Read, EELP HR: Contribute, EELP Administrators: Full Control |
 
 Files are written only by the EELP Submit Document flow, so no user needs write access to the library. A file whose document type is Contract gets unique permissions for EELP HR and EELP Administrators only (action `Restrict_Contract_File`).
+
+`scripts/Set-EELPSecurity.ps1` removes folder principals that the table does not name. SharePoint groups are removed with `-Group`, users and Entra ID security groups with `-User` (by login name); a principal that cannot be removed is listed as a difference and does not stop the run. Site collection administrators keep their access, because SharePoint adds the account that breaks inheritance to the folder and administrators reach every item in any case. The script lists each of them under "Department folder principals not named in the plan" so the quarterly access review sees them.
 
 ## 6. Dataverse security roles
 

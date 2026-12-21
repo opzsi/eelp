@@ -118,8 +118,8 @@ Penerapan dilakukan oleh EELP Administrators yang juga memiliki izin Site Owner 
 
 1. Jalankan validator: `python3 tests/validate.py`. Hasilnya harus `PASSED`.
 2. Pada situs yang masih memakai rilis 1.0, jalankan `./scripts/Update-EELPRelease.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, periksa rencananya, lalu jalankan kembali tanpa `-DryRun`. Skrip ini mencadangkan data ke CSV, mengubah tipe kolom, mengganti nilai status lama, menandai keputusan lama, dan menyesuaikan view.
-3. Jalankan `./scripts/Deploy-EELP.ps1` dengan parameter yang sama; jalankan terlebih dahulu dengan `-DryRun`, lalu tanpa `-DryRun`.
-4. Jalankan `./scripts/Set-EELPSecurity.ps1` untuk membuat grup, permission level, izin list, dan izin folder. Skrip ini aman dijalankan berulang kali dan diakhiri dengan pemeriksaan kepatuhan.
+3. Jalankan `./scripts/Deploy-EELP.ps1` dengan parameter yang sama; jalankan terlebih dahulu dengan `-DryRun`, lalu tanpa `-DryRun`. Setiap rilis wajib lolos pemeriksaan skema PnP sebelum diterapkan: `Read-PnPSiteTemplate -Path ./template/eelp.pnp.xml` harus memuat templat tanpa galat. `Deploy-EELP.ps1` menjalankan pemeriksaan ini sendiri dan berhenti bila templat ditolak.
+4. Jalankan `./scripts/Set-EELPSecurity.ps1` untuk membuat grup, permission level, izin list, dan izin folder. Skrip ini aman dijalankan berulang kali dan diakhiri dengan pemeriksaan kepatuhan. Akun site collection administrator yang tetap memiliki akses pada folder departemen dicantumkan dalam hasil skrip dan perlu diperiksa pada tinjauan hak akses.
 5. Bila diperlukan, impor data contoh dengan `./scripts/Import-SampleData.ps1`.
 6. Impor flow dari folder `flow/` sesuai `docs/flow-deployment-guide.md`: buat connection reference, isi environment variable, lalu aktifkan flow.
 7. Bangun aplikasi di Power Apps Studio berdasarkan `app/app-spec-sharepoint.md`, lalu jalankan daftar periksa `docs/visual-qa-checklist.md` sebelum publikasi.

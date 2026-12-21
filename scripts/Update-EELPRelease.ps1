@@ -5,7 +5,7 @@
 .DESCRIPTION
     Release 1.2 keeps every list title, list URL and column internal name. It changes some column types,
     choice values and view names. This script, driven by template/eelp-plan.json:
-      1. backs up every affected item to CSV files in -BackupPath;
+      1. backs up every affected item to CSV files in -BackupPath (every field value converted to text);
       2. converts columns whose type changed (Document URL becomes a hyperlink; amounts and costs become
          numbers with a currency code; Balance Year becomes a whole number) by recreating the column with the
          same internal name and ID from the template definition, then restoring the values;
@@ -49,6 +49,37 @@ $ErrorActionPreference = 'Stop'
 $planPath = Join-Path (Join-Path $PSScriptRoot '..') (Join-Path 'template' 'eelp-plan.json')
 $plan = Get-Content -LiteralPath $planPath -Raw | ConvertFrom-Json
 
+# CSV backup rows. FieldValues holds complex CSOM objects (lookup, user, URL, taxonomy and content type values) and $null;
+# casting it directly to [pscustomobject] and piping it to Export-Csv fails with "Object reference not set to an instance
+# of an object" (found live on 2026-12-22). Every value is therefore converted to a string first.
+function ConvertTo-EELPBackupValue($value) {
+    if ($null -eq $value) { return '' }
+    if ($value -is [string]) { return $value }
+    if ($value -is [datetime]) { return $value.ToString('o') }
+    if ($value -is [bool] -or $value -is [int] -or $value -is [long] -or $value -is [double] -or $value -is [decimal] -or $value -is [guid]) {
+        return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0}', $value)
+    }
+    if ($value -is [System.Collections.IEnumerable]) {
+        return (@($value | ForEach-Object { ConvertTo-EELPBackupValue $_ }) -join '; ')
+    }
+    $names = @($value.PSObject.Properties | ForEach-Object { $_.Name })
+    if ($names -contains 'Url') { return ('{0}, {1}' -f $value.Url, $value.Description) }
+    if ($names -contains 'Email' -and -not [string]::IsNullOrEmpty([string]$value.Email)) { return [string]$value.Email }
+    if ($names -contains 'LookupValue') { return ('{0};#{1}' -f $value.LookupId, $value.LookupValue) }
+    if ($names -contains 'Label') { return [string]$value.Label }
+    if ($names -contains 'StringValue') { return [string]$value.StringValue }
+    try { return [string]$value } catch { return '' }
+}
+
+function ConvertTo-EELPBackupRow($item) {
+    $row = [ordered]@{}
+    foreach ($key in @($item.FieldValues.Keys)) {
+        try { $row[$key] = ConvertTo-EELPBackupValue $item.FieldValues[$key] }
+        catch { $row[$key] = '' }
+    }
+    return [pscustomobject]$row
+}
+
 Write-Host "EELP release update plan: release 1.0 to $($plan.release) on $SiteUrl"
 Write-Host "Backup folder: $BackupPath"
 Write-Host 'Column type changes (column recreated with the same internal name and ID, values restored):'
@@ -79,7 +110,9 @@ try {
         if ($existingLists -notcontains $l.title) { continue }
         $items = @(Get-PnPListItem -List $l.title -PageSize 500)
         $file = Join-Path $BackupPath (($l.title -replace '\s', '') + '.csv')
-        $items | ForEach-Object { [pscustomobject]$_.FieldValues } | Export-Csv -LiteralPath $file -NoTypeInformation -Encoding utf8
+        $rows = @($items | ForEach-Object { ConvertTo-EELPBackupRow $_ })
+        if ($rows.Count -gt 0) { $rows | Export-Csv -LiteralPath $file -NoTypeInformation -Encoding utf8 }
+        else { Set-Content -LiteralPath $file -Value '' -Encoding utf8 }
         Write-Host "Backed up $($items.Count) item(s) of $($l.title) to $file"
     }
 

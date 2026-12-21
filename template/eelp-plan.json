@@ -72,9 +72,7 @@
       "module": "Employee Onboarding",
       "attachments": false,
       "itemSecurity": "own",
-      "uniqueColumns": [
-        "Title"
-      ],
+      "uniqueColumns": [],
       "permissions": {
         "EELP Managers": "EELP Submit Own",
         "EELP HR": "EELP Records Manager",
@@ -112,9 +110,7 @@
       "module": "Leave Management",
       "attachments": true,
       "itemSecurity": "own",
-      "uniqueColumns": [
-        "Title"
-      ],
+      "uniqueColumns": [],
       "permissions": {
         "EELP Employees": "EELP Submit Own",
         "EELP HR": "EELP Records Manager",
@@ -215,9 +211,7 @@
       "module": "Expense Claim",
       "attachments": true,
       "itemSecurity": "own",
-      "uniqueColumns": [
-        "Title"
-      ],
+      "uniqueColumns": [],
       "permissions": {
         "EELP Employees": "EELP Submit Own",
         "EELP Finance": "EELP Records Manager",

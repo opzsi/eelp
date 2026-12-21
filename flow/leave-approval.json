@@ -469,6 +469,121 @@
                   },
                   "runAfter": {}
                 },
+                "Get_Items_With_Same_Reference": {
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "retryPolicy": {
+                      "type": "exponential",
+                      "count": 4,
+                      "interval": "PT10S",
+                      "minimumInterval": "PT5S",
+                      "maximumInterval": "PT1H"
+                    },
+                    "host": {
+                      "connectionName": "shared_sharepointonline",
+                      "operationId": "GetItems",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                    },
+                    "parameters": {
+                      "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                      "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
+                      "$filter": "Title eq '@{triggerOutputs()?['body/Title']}'",
+                      "$top": 2
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runAfter": {
+                    "Mark_In_Review": [
+                      "Succeeded"
+                    ]
+                  }
+                },
+                "Condition_Reference_Duplicate": {
+                  "type": "If",
+                  "expression": {
+                    "greater": [
+                      "@length(body('Get_Items_With_Same_Reference')?['value'])",
+                      1
+                    ]
+                  },
+                  "actions": {
+                    "Flag_Duplicate_Reference": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "PatchItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                          "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
+                          "id": "@triggerOutputs()?['body/ID']",
+                          "item/EelpLeaveStatus/Value": "Error",
+                          "item/EelpFlowStage/Value": "Finalized",
+                          "item/EelpAuditNote": "Reference @{triggerOutputs()?['body/Title']} is already used by another item in Leave Requests. The request was stopped before approval. Correlation ID @{workflow()?['run']?['name']}."
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {}
+                    },
+                    "Notify_Duplicate_Reference": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_office365",
+                          "operationId": "SendEmailV2",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                        },
+                        "parameters": {
+                          "emailMessage/To": "@{triggerOutputs()?['body/EelpEmployeeEmail']};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
+                          "emailMessage/Subject": "EELP: duplicate reference @{triggerOutputs()?['body/Title']}",
+                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/Title']} in Leave Requests was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP Workplace; a new reference is generated. EELP Administrators have been informed.</p>",
+                          "emailMessage/Importance": "High"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Flag_Duplicate_Reference": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "Stop_Duplicate_Reference": {
+                      "type": "Terminate",
+                      "inputs": {
+                        "runStatus": "Succeeded"
+                      },
+                      "runAfter": {
+                        "Notify_Duplicate_Reference": [
+                          "Succeeded"
+                        ]
+                      }
+                    }
+                  },
+                  "else": {
+                    "actions": {}
+                  },
+                  "runAfter": {
+                    "Get_Items_With_Same_Reference": [
+                      "Succeeded"
+                    ]
+                  }
+                },
                 "Get_Directory_Manager": {
                   "type": "OpenApiConnection",
                   "inputs": {
@@ -490,7 +605,7 @@
                     "authentication": "@parameters('$authentication')"
                   },
                   "runAfter": {
-                    "Mark_In_Review": [
+                    "Condition_Reference_Duplicate": [
                       "Succeeded"
                     ]
                   }

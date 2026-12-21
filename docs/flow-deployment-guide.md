@@ -107,6 +107,7 @@ Approvers find every open task on the Approvals screen of EELP Workplace; they d
 | Retry | SharePoint, Dataverse, Outlook and Office 365 Users actions: exponential, 4 attempts, interval PT10S, maximum PT1H. Approval actions: none. |
 | Concurrency | Approval flows allow 25 parallel runs, because each run waits for days on a decision. The single writers (Leave Balance Posting, Leave Balance Access, Asset Status Sync) and Operations Maintenance run one instance at a time (`runs = 1`). Every loop runs one repetition at a time. |
 | Loop guard | Each approval flow sets Processing Stage to In Review as its first action. The trigger condition requires stage Not Started, so the flow's own updates never start another run. |
+| Duplicate request references | Leave Requests, Expense Claims and New Hire Requests use own-item security, so SharePoint cannot enforce a unique reference there. The approval flows read the list for the same Title (`Get_Items_With_Same_Reference`, top 2) directly after `Mark_In_Review`; a second item stops with Error before the manager check, the approval and the ledger key derived from the reference. |
 | Idempotency of deductions | The leave flow reads Leave Balance Transactions for `<reference>|Deduction` before writing; the Idempotency Key column is unique (SharePoint) and an alternate key (Dataverse), so a second write fails instead of duplicating. |
 | Exactly-once posting | EELP Leave Balance Posting is the only writer of Leave Balances. It re-reads the entry and the balance, appends the key to Applied Transaction Keys in the same update that changes the balance, and treats a key that is already applied as posted. Any negative change that would take Remaining Days below zero is rejected and reported; a floor at zero remains as a last line of defence. |
 | Reversal | Cancelling an approved request writes `<reference>|Reversal` once, for the number of days of the posted deduction (not the current value on the request); posting restores used and remaining days. |
@@ -121,15 +122,15 @@ Recovery: fix the cause, then set the item status back to Submitted and Processi
 
 ## 10. Test cases
 
-`flow/test-cases.json` holds 83 synthetic scenarios (generated from `tools/flow_tests.py`). `tests/validate.py` executes every scenario against the generated SharePoint definitions with `tests/flowsim.py`, which interprets the workflow definition (runAfter, scopes, conditions, loops, variables, expressions, timeouts) against in-memory SharePoint, directory, Approvals and Outlook mocks with simulated time. The validator also mutates three guards (applied-key check, approval timeout, receipt rule) and confirms that the scenarios then fail.
+`flow/test-cases.json` holds 86 synthetic scenarios (generated from `tools/flow_tests.py`). `tests/validate.py` executes every scenario against the generated SharePoint definitions with `tests/flowsim.py`, which interprets the workflow definition (runAfter, scopes, conditions, loops, variables, expressions, timeouts) against in-memory SharePoint, directory, Approvals and Outlook mocks with simulated time. The validator also mutates three guards (applied-key check, approval timeout, receipt rule) and confirms that the scenarios then fail.
 
 | Area | Scenarios |
 |---|---|
-| Leave and ledger | LV-01 to LV-20, LP-01 to LP-03, BA-01: approve, reject, double run, failure after the ledger write, failure after the balance update, insufficient balance at submission and at posting, reversal and repeated reversal, unpaid leave, manager mismatch, missing manager, decision applied without waiting, escalation at 168 hours, expiry, cancellation during approval, loop guard, failure path, adjustment, missing balance, duplicate key, balance read grant |
-| Expense | EX-01 to EX-13: below and above thresholds, per-currency thresholds (IDR), missing receipt, Finance approval and rejection, receipt removed before Finance, escalation, mismatch, failure |
+| Leave and ledger | LV-01 to LV-21, LP-01 to LP-03, BA-01: approve, reject, double run, failure after the ledger write, failure after the balance update, insufficient balance at submission and at posting, reversal and repeated reversal, unpaid leave, manager mismatch, missing manager, decision applied without waiting, escalation at 168 hours, expiry, cancellation during approval, loop guard, failure path, adjustment, missing balance, duplicate key, balance read grant, duplicate request reference |
+| Expense | EX-01 to EX-14: below and above thresholds, per-currency thresholds (IDR), missing receipt, Finance approval and rejection, receipt removed before Finance, escalation, mismatch, failure, duplicate claim reference |
 | Request action | RA-01 to RA-07: own submission, another user's request, cancellation rules per status and date, no skipping of the approval |
 | Document | DA-01 to DA-06: matrix approver, mismatch, self-approval, no rule, rejection, expiry |
-| Onboarding | OB-01 to OB-07: tasks to mailboxes, manager task grant, rejection, idempotent resubmission, author check |
+| Onboarding | OB-01 to OB-08: tasks to mailboxes, manager task grant, rejection, idempotent resubmission, author check, duplicate request reference |
 | Visitor, asset | VS-01 to VS-05, AS-01 to AS-05 |
 | Power Apps flows | UC-01, UC-02, AT-01 to AT-05, SD-01 to SD-03 |
 | Maintenance | MT-01 to MT-06: counters, onboarding completion, visitor redaction, queue clean-up, reminder after 3 days sent once, integrity check |

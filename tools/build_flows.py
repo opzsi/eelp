@@ -432,6 +432,25 @@ def manager_check(A, title, requester_raw, recorded_raw, status_field, stage_fie
                                  ("Set_Manager_Login", setvar("varApproverLogin", at("toLower(coalesce(body('Get_Directory_Manager')?['userPrincipalName'], body('Get_Directory_Manager')?['mail']))")))]), mismatch)
 
 
+def duplicate_reference_check(A, title, ref_raw, requester_raw, status_field, stage_field, id_raw):
+    """Personal (own-item) lists cannot enforce unique values in SharePoint, and the app only sees the requester's own items.
+    The flow reads the whole list as the service account: when another item already carries the same reference, this item
+    stops with Error before any approval, ledger entry or payment request is created (the ledger key is derived from it)."""
+    found = "Get_Items_With_Same_Reference"
+    stop = chain([
+        ("Flag_Duplicate_Reference", A.update(title, id_raw, [(status_field, "c", "Error"), (stage_field, "c", "Finalized"),
+            ("EelpAuditNote", "v", "Reference %s is already used by another item in %s. The request was stopped before approval. Correlation ID %s." % (i(ref_raw), title, i(RUN)))])),
+        ("Notify_Duplicate_Reference", mail("%s;%s" % (i(requester_raw), i(P("eelp_AdministratorEmail"))), "EELP: duplicate reference %s" % i(ref_raw),
+            "<p>Request %s in %s was stopped because another item already uses this reference. No approval was started.</p>"
+            "<p>Create the request again in EELP Workplace; a new reference is generated. EELP Administrators have been informed.</p>" % (i(ref_raw), title), high=True)),
+        ("Stop_Duplicate_Reference", terminate("Succeeded")),
+    ])
+    return [
+        (found, A.get_items(title, [("Title", "s", ref_raw)], top=2)),
+        ("Condition_Reference_Duplicate", cond({"greater": ["@length(%s)" % A.items(found), 1]}, stop)),
+    ]
+
+
 def escalation(A, key_from, module, title, details, ref_raw, submitter_raw, summary, link_raw, stage_field, id_raw):
     """When the first stage timed out: route to the approver's manager for a further 7 days."""
     acts = chain([
@@ -561,7 +580,7 @@ def build_leave(A):
     ])
     submission = chain([
         ("Mark_In_Review", A.update(T, ID, [("EelpFlowStage", "c", "In Review"), ("EelpCorrelationId", "v", i(RUN))])),
-    ] + mc_first)
+    ] + duplicate_reference_check(A, T, REF, EMP, "EelpLeaveStatus", "EelpFlowStage", ID) + mc_first)
     submission["Handle_No_Manager"] = after(no_mgr, {"Get_Directory_Manager": ["Failed"]})
     submission["Condition_Manager_Matches"] = after(mc_cond, {"Get_Directory_Manager": ["Succeeded"]})
     submission["Get_Balance_Precheck"] = after(A.get_items("Leave Balances", [("EelpEmployeeEmail", "s", "toLower(%s)" % EMP),
@@ -684,7 +703,7 @@ def build_expense(A):
                               ("EelpAuditNote", "v", i("variables('varAuditNote')"))]
     submission = chain([
         ("Mark_In_Review", A.update(T, ID, [("EelpFlowStage", "c", "In Review"), ("EelpCorrelationId", "v", i(RUN))])),
-    ] + mc_first)
+    ] + duplicate_reference_check(A, T, REF, EMP, "EelpExpenseStatus", "EelpFlowStage", ID) + mc_first)
     submission["Handle_No_Manager"] = after(no_mgr, {"Get_Directory_Manager": ["Failed"]})
     submission["Condition_Manager_Matches"] = after(mc_cond, {"Get_Directory_Manager": ["Succeeded"]})
     submission["Select_Currency_Thresholds"] = after({"type": "Query", "inputs": {"from": "@split(%s, ';')" % P("eelp_ExpenseThresholds"),
@@ -878,7 +897,8 @@ def build_onboarding(A):
                                                    ("EelpAuditNote", "v", "%sNo decision within 14 days." % i("variables('varAuditNote')"))])),
         ("Notify_HR_Expired", mail(at(P("eelp_HumanResourcesMailbox")), "EELP: onboarding request %s has no decision" % i(REF), "<p>%s received no decision within 14 days.</p>" % summary)),
     ])
-    submission = chain([("Mark_In_Review", A.update(T, ID, [("EelpFlowStage", "c", "In Review"), ("EelpCorrelationId", "v", i(RUN))]))] + A.author_actions(T) + mc_first)
+    submission = chain([("Mark_In_Review", A.update(T, ID, [("EelpFlowStage", "c", "In Review"), ("EelpCorrelationId", "v", i(RUN))]))]
+                       + duplicate_reference_check(A, T, REF, HM, "EelpRequestStatus", "EelpFlowStage", ID) + A.author_actions(T) + mc_first)
     submission["Handle_No_Manager"] = after(no_mgr, {"Get_Directory_Manager": ["Failed"]})
     submission["Condition_Manager_Matches"] = after(mc_cond, {"Get_Directory_Manager": ["Succeeded"]})
     submission["Stage_Manager"] = after(approval_stage(A, "Manager", "Onboarding", "Manager", details[0], details[1], REF, HM, summary, app_link(REF),

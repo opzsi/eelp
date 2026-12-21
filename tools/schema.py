@@ -142,6 +142,10 @@ AUDIT = [("EelpDecisionBy", False), ("EelpDecisionOn", False), ("EelpCorrelation
 # fields: (internal name, required). display: per-list display name override. views: business-language views.
 # security: group -> permission level; item: "own" (read and edit own items only), "grant" (unique item
 # permissions applied by a flow or by Set-EELPSecurity.ps1) or "none".
+# unique_title: enforce unique values on Title. SharePoint refuses own-item settings (ReadSecurity/WriteSecurity 2) on a list
+# with any column that enforces unique values ("A list for which users can only view their own items cannot have fields that
+# enforce unique values", found live on 2026-12-22), so "own" lists never declare unique columns: their reference uniqueness
+# is enforced by the app check and the duplicate reference check of the approval flows (docs/naming-conventions.md).
 G_EMP, G_MGR, G_HR, G_FIN, G_ADM = "EELP Employees", "EELP Managers", "EELP HR", "EELP Finance", "EELP Administrators"
 GROUPS = [
     (G_EMP, "All employees who use EELP Workplace. Submit and read their own requests."),
@@ -174,7 +178,7 @@ def inc(field, values):
 
 LISTS = [
     dict(title="New Hire Requests", url="Lists/NewHireRequests", module="Employee Onboarding", singular="EELP New Hire Request",
-         title_display="Request Reference", status="EelpRequestStatus", prefix="NH", attachments=False, unique_title=True,
+         title_display="Request Reference", status="EelpRequestStatus", prefix="NH", attachments=False, unique_title=False,
          display={"EelpManagerEmail": "Hiring Manager Email"},
          fields=[("EelpEmployeeName", True), ("EelpNewHireEmail", False), ("EelpJobTitle", True), ("EelpDepartment", True),
                  ("EelpHireStartDate", True), ("EelpManagerEmail", True), ("EelpApproverEmail", True), ("EelpRequestStatus", True),
@@ -193,7 +197,7 @@ LISTS = [
                 V("Blocked Tasks", ["LinkTitle", "EelpRequestRef", "EelpAssignedToEmail", "EelpAuditNote"], where=eqc("EelpTaskState", "Blocked"))],
          security={G_HR: P_RECORDS, G_ADM: "Full Control"}, item="grant"),
     dict(title="Leave Requests", url="Lists/LeaveRequests", module="Leave Management", singular="EELP Leave Request",
-         title_display="Request Reference", status="EelpLeaveStatus", prefix="LV", attachments=True, unique_title=True,
+         title_display="Request Reference", status="EelpLeaveStatus", prefix="LV", attachments=True, unique_title=False,
          fields=[("EelpEmployeeEmail", True), ("EelpLeaveType", True), ("EelpLeaveStart", True), ("EelpLeaveEnd", True), ("EelpDays", True),
                  ("EelpReason", False), ("EelpLeaveStatus", True), ("EelpManagerEmail", True), ("EelpManagerComment", False), ("EelpFlowStage", False)] + AUDIT,
          views=[V("All Requests", ["LinkTitle", "EelpEmployeeEmail", "EelpLeaveType", "EelpLeaveStart", "EelpLeaveEnd", "EelpDays", "EelpLeaveStatus"], default=True),
@@ -237,7 +241,7 @@ LISTS = [
                 V("On Site", ["LinkTitle", "EelpVisitorCompany", "EelpHostEmail", "EelpBadgeNumber", "EelpArrivalTime"], where=eqc("EelpVisitorStatus", "Checked In"))],
          security={G_EMP: P_SUBMIT, G_HR: P_RECORDS, G_ADM: "Full Control"}, item="own"),
     dict(title="Expense Claims", url="Lists/ExpenseClaims", module="Expense Claim", singular="EELP Expense Claim",
-         title_display="Claim Reference", status="EelpExpenseStatus", prefix="EX", attachments=True, unique_title=True,
+         title_display="Claim Reference", status="EelpExpenseStatus", prefix="EX", attachments=True, unique_title=False,
          fields=[("EelpEmployeeEmail", True), ("EelpExpenseCategory", True), ("EelpAmount", True), ("EelpCurrencyCode", True),
                  ("EelpExpenseDate", True), ("EelpExpenseNotes", True), ("EelpExpenseStatus", True), ("EelpManagerEmail", True),
                  ("EelpManagerComment", False), ("EelpFlowStage", False)] + AUDIT,
@@ -429,3 +433,13 @@ def dv_id(title):
 def dv_col(title, field):
     assert field == "Title" or field in field_names(title), (title, field)
     return "'%s'" % display(title, field)
+
+
+def unique_columns(l):
+    """List-level unique columns (EnforceUniqueValues) for list l; read by the plan and the flow test scenarios."""
+    return (["Title"] if l["unique_title"] else []) + [f for f, _ in l["fields"] if FIELDS[f].get("unique")]
+
+
+for _l in LISTS:  # generator guard: an own-item list with a unique column cannot be secured in SharePoint
+    if _l["item"] == "own" and unique_columns(_l):
+        raise ValueError("List %s uses own-item security and must not enforce unique columns %s." % (_l["title"], unique_columns(_l)))

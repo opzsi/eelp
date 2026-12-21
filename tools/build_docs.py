@@ -76,6 +76,11 @@ def security_model():
     w("- EELP HR (and EELP Finance on Expense Claims) hold EELP Records Manager, which includes the Override List Behaviors permission (`CancelCheckout`); "
       "SharePoint states that users with this permission read and edit all items regardless of the own-item settings.")
     w("- Flows change these items as the service account; this does not change the author.")
+    w("- SharePoint refuses own-item settings on a list with a column that enforces unique values (\"A list for which users can only view their own items cannot have fields that "
+      "enforce unique values\"). These lists therefore declare no unique columns in `template/eelp-plan.json`, and `scripts/Set-EELPSecurity.ps1` turns off unique enforcement "
+      "(the index stays) before it sets the own-item settings. Reference uniqueness on these lists is enforced by the app check and the duplicate reference check of the "
+      "approval flows (`docs/naming-conventions.md` section 5). Unique columns remain on lists without own-item settings: %s."
+      % ", ".join("%s (%s)" % (l["title"], ", ".join(unique_columns(l))) for l in LISTS if unique_columns(l)))
     w()
     w("### 5.2 Manager item grants")
     w()
@@ -98,6 +103,11 @@ def security_model():
     w()
     w("Files are written only by the EELP Submit Document flow, so no user needs write access to the library. A file whose document type is %s gets unique permissions for EELP HR "
       "and EELP Administrators only (action `Restrict_Contract_File`)." % LIBRARY["restricted_category"])
+    w()
+    w("`scripts/Set-EELPSecurity.ps1` removes folder principals that the table does not name. SharePoint groups are removed with `-Group`, users and Entra ID security groups with `-User` "
+      "(by login name); a principal that cannot be removed is listed as a difference and does not stop the run. Site collection administrators keep their access, because SharePoint adds "
+      "the account that breaks inheritance to the folder and administrators reach every item in any case. The script lists each of them under "
+      "\"Department folder principals not named in the plan\" so the quarterly access review sees them.")
     w()
     w("## 6. Dataverse security roles")
     w()
@@ -196,7 +206,12 @@ def naming():
     w()
     w("| Rule | Convention |\n|---|---|")
     w("| Request reference | Module prefix, timestamp and a four-digit random number: `LV-20300304-081500-4821`. Prefixes: %s. |" % ", ".join("`%s` %s" % (l["prefix"], l["title"]) for l in LISTS if l.get("prefix")))
-    w("| Reference collision | The app checks the reference before saving and appends two more digits if it exists. The Title column is unique (indexed, enforced) on every list with a reference, so a second collision fails the save with a clear message instead of creating a duplicate. |")
+    w("| Reference collision | The app checks the reference before saving and appends two more digits if it exists. On lists without own-item security (%s) the Title column is also unique (indexed, enforced), so a second collision fails the save. |"
+      % ", ".join(l["title"] for l in LISTS if l["unique_title"]))
+    w("| References on own-item lists | %s use own-item security, which SharePoint does not allow together with unique columns, so Title is indexed but not unique. The app check only sees the requester's own items. "
+      "The approval flows read the whole list as the service account: the duplicate reference check (`Get_Items_With_Same_Reference`) stops a second item with the same reference with status Error "
+      "before any approval, ledger entry or payment request, and informs the requester and EELP Administrators (scenarios LV-21, EX-14, OB-08). On Dataverse the alternate key also enforces it. |"
+      % ", ".join(l["title"] for l in LISTS if l["item"] == "own" and l.get("prefix") and l["title_display"] in ("Request Reference", "Claim Reference")))
     w("| Ledger key | `<Request Reference>|<Transaction Type>`, unique column `Idempotency Key` and Dataverse alternate key |")
     w("| Amount | Number with two decimals plus `Currency Code` (ISO 4217). Displayed as amount then code; IDR without decimals: `1,250,000 IDR`, `245.50 USD`. Currencies are not converted. |")
     w("| Date | Stored as date only (no time zone shift); displayed `dd mmm yyyy` |")

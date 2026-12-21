@@ -4,12 +4,14 @@ every scenario against the generated SharePoint flow definitions with tests/flow
 All people, mailboxes and records are fictitious (example.com)."""
 import copy
 
+from schema import LISTS, unique_columns
+
 EMP, MGR, DIR, OTHER = "employee.one@example.com", "manager.one@example.com", "director.one@example.com", "other.manager@example.com"
 NOMGR, RECEP, FIN = "employee.nomanager@example.com", "reception.desk@example.com", "finance.approver@example.com"
 HR, FINBOX, ADMIN = "human-resources@example.com", "finance-operations@example.com", "eelp-administrators@example.com"
 DIRECTORY = {EMP: MGR, MGR: DIR, RECEP: MGR, "submitter.one@example.com": MGR, "approver.one@example.com": DIR}
-UNIQUE = {"Leave Balance Transactions": ["EelpIdempotencyKey"], "Leave Requests": ["Title"], "Expense Claims": ["Title"], "New Hire Requests": ["Title"],
-          "Leave Balances": ["Title"], "Operations Counters": ["Title"], "Assets": ["Title"]}
+# unique columns exactly as deployed (plan uniqueColumns); own-item lists have none
+UNIQUE = {l["title"]: unique_columns(l) for l in LISTS if unique_columns(l)}
 
 
 def leave(**kw):
@@ -320,6 +322,18 @@ sc("EX-12", "IDR claim uses the IDR thresholds: receipt required, no Finance sta
    [item(EC, 1, EelpExpenseStatus="Approved"), {"approvals": [MGR]}], approvals=[ok()])
 sc("EX-13", "IDR claim without a receipt above 500,000 IDR: returned to draft", EX, {EC: [claim(EelpAmount=750000, EelpCurrencyCode="IDR")]}, [RUN(EX, EC)],
    [item(EC, 1, EelpExpenseStatus="Draft"), note(EC, 1, "500000 IDR")])
+
+# ---------------------------------------------------------------- duplicate references on own-item lists (no unique column there)
+sc("LV-21", "Second leave request with an existing reference: Error before approval, no ledger entry", LV,
+   {LR: [leave(EelpLeaveStatus="Approved", EelpFlowStage="Finalized", EelpDecisionBy=MGR), leave(ID=2, EelpDays=2)], LB: [balance()]}, [RUN(LV, LR, 2), POLL(LP, LT)],
+   [item(LR, 2, EelpLeaveStatus="Error", EelpFlowStage="Finalized"), note(LR, 2, "already used by another item"), item(LR, 1, EelpLeaveStatus="Approved"),
+    count(LT, {}, 0), item(LB, 1, EelpRemainingDays=14), {"approvals": []}, mails(ADMIN, "duplicate reference")])
+sc("EX-14", "Second expense claim with an existing reference: Error before approval", EX,
+   dict({EC: [claim(), claim(ID=2, EelpAmount=40)]}, **RECEIPT), [RUN(EX, EC, 2)],
+   [item(EC, 2, EelpExpenseStatus="Error"), note(EC, 2, "already used by another item"), item(EC, 1, EelpExpenseStatus="Submitted"), {"approvals": []},
+    mails(EMP, "duplicate reference")])
+sc("OB-08", "Second new hire request with an existing reference: Error, no tasks", OF, {NH: [nh(), nh(ID=2)]}, [RUN(OF, NH, 2)],
+   [item(NH, 2, EelpRequestStatus="Error"), note(NH, 2, "already used by another item"), count(OT, {}, 0), {"approvals": []}])
 
 # ---------------------------------------------------------------- request action (requesters cannot edit their items)
 RA = "request-action.json"

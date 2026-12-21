@@ -3,11 +3,14 @@
     Applies the EELP provisioning template to a SharePoint Online site and completes the settings the template cannot carry.
 
 .DESCRIPTION
-    1. Validates template/eelp.pnp.xml offline: FieldRef rules and content type ID structure
+    1. Validates template/eelp.pnp.xml offline: schema element names (pnp:Security uses pnp:Permissions; the element
+       name pnp:SiteSecurityPermissions is rejected by PnP), FieldRef rules and content type ID structure
        (item child 0x0100 + 32 hexadecimal digits, document child 0x010100 + 32 hexadecimal digits).
-    2. Prints the deployment plan from template/eelp-plan.json.
-    3. Unless -DryRun is set: connects interactively, applies the template, enforces unique and indexed
-       columns, and verifies every list.
+    2. Parses the template with Read-PnPSiteTemplate (PnP schema validation). Every release must pass this gate before
+       it is deployed; without -DryRun the script stops when PnP.PowerShell is missing or the template is rejected.
+    3. Prints the deployment plan from template/eelp-plan.json.
+    4. Unless -DryRun is set: connects interactively, applies the template, enforces unique and indexed
+       columns (never on lists with own-item security, which SharePoint forbids), and verifies every list.
     On a site that already runs release 1.0, run scripts/Update-EELPRelease.ps1 first.
     Permission level names (Read, Contribute, Full Control) are the English names; run on an English-language site.
     No secret is read or stored; sign-in is delegated and interactive.
@@ -57,6 +60,8 @@ $missingDisplayName = $xml.SelectNodes('//pnp:Lists//pnp:FieldRefs/pnp:FieldRef[
 $contentTypeDisplayName = $xml.SelectNodes('//pnp:ContentTypes//pnp:FieldRef[@DisplayName]', $ns)
 if ($missingDisplayName.Count -gt 0) { throw "Template defect: $($missingDisplayName.Count) list FieldRef element(s) lack DisplayName." }
 if ($contentTypeDisplayName.Count -gt 0) { throw "Template defect: $($contentTypeDisplayName.Count) content type FieldRef element(s) carry DisplayName." }
+if ($xml.SelectNodes('//pnp:SiteSecurityPermissions', $ns).Count -gt 0) { throw 'Template defect: pnp:SiteSecurityPermissions is not a valid element; pnp:Security must contain pnp:Permissions.' }
+if ($xml.SelectNodes('//pnp:ProvisioningTemplate/pnp:Security/pnp:Permissions', $ns).Count -ne 1) { throw 'Template defect: pnp:Security must contain exactly one pnp:Permissions element.' }
 
 $contentTypes = $xml.SelectNodes('//pnp:ContentTypes/pnp:ContentType', $ns)
 $seen = @{}
@@ -70,12 +75,35 @@ foreach ($ct in $contentTypes) {
 }
 
 $plan = Get-Content -LiteralPath $planPath -Raw | ConvertFrom-Json
+foreach ($l in $plan.lists) {
+    if ($l.itemSecurity -eq 'own' -and $l.uniqueColumns.Count -gt 0) {
+        throw "Plan defect: $($l.title) uses own-item security and must not enforce unique columns ($($l.uniqueColumns -join ', '))."
+    }
+}
+
+# ---- PnP schema gate: Read-PnPSiteTemplate parses and validates the template without connecting to a tenant
+$schemaGate = 'not run'
+if (Get-Module -ListAvailable -Name 'PnP.PowerShell') {
+    Import-Module PnP.PowerShell
+    try {
+        Read-PnPSiteTemplate -Path $templatePath -ErrorAction Stop | Out-Null
+        $schemaGate = 'passed'
+    }
+    catch { throw "Template rejected by Read-PnPSiteTemplate: $($_.Exception.Message)" }
+}
+elseif (-not $DryRun) {
+    throw 'PnP.PowerShell is not installed. Run: Install-Module PnP.PowerShell -Scope CurrentUser'
+}
+else {
+    $schemaGate = 'skipped (PnP.PowerShell not installed; required before deployment)'
+}
 
 Write-Host "EELP deployment plan (release $($plan.release))"
 Write-Host "Template      : $templatePath"
 Write-Host "Target site   : $SiteUrl"
 Write-Host "Site columns  : $($siteFields.Count)"
 Write-Host "Content types : $($contentTypes.Count) (IDs validated)"
+Write-Host "PnP schema    : Read-PnPSiteTemplate $schemaGate"
 Write-Host "Lists/library : $($lists.Count)"
 foreach ($l in $plan.lists) {
     $unique = if ($l.uniqueColumns.Count -gt 0) { ($l.uniqueColumns -join ', ') } else { 'none' }
@@ -89,20 +117,18 @@ if ($DryRun) {
     return
 }
 
-if (-not (Get-Module -ListAvailable -Name 'PnP.PowerShell')) {
-    throw 'PnP.PowerShell is not installed. Run: Install-Module PnP.PowerShell -Scope CurrentUser'
-}
-Import-Module PnP.PowerShell
 Connect-PnPOnline -Url $SiteUrl -ClientId $ClientId -Interactive
 try {
     Invoke-PnPSiteTemplate -Path $templatePath -ErrorAction Stop
 
-    $indexed = @('EelpEmployeeEmail', 'EelpManagerEmail', 'EelpApproverEmail', 'EelpSubmitterEmail', 'EelpAssigneeEmail', 'EelpAssignedToEmail', 'EelpRequestRef',
+    # Title is indexed on every list: the app and the duplicate reference check of the approval flows look references up by Title.
+    $indexed = @('Title', 'EelpEmployeeEmail', 'EelpManagerEmail', 'EelpApproverEmail', 'EelpSubmitterEmail', 'EelpAssigneeEmail', 'EelpAssignedToEmail', 'EelpRequestRef',
         'EelpLeaveStatus', 'EelpExpenseStatus', 'EelpApprovalStatus', 'EelpRequestStatus', 'EelpQueueStatus', 'EelpTransactionStatus', 'EelpVisitDate')
     foreach ($l in $plan.lists) {
         $list = Get-PnPList -Identity $l.title -ErrorAction SilentlyContinue
         if ($null -eq $list) { throw "Post-deployment check failed: list '$($l.title)' was not created." }
         foreach ($column in $l.uniqueColumns) {
+            if ($l.itemSecurity -eq 'own') { throw "Refusing to enforce unique values on $($l.title): the list uses own-item security." }
             $field = Get-PnPField -List $l.title -Identity $column
             if ($field.EnforceUniqueValues) { continue }
             # Uniqueness needs an index first, and fails while duplicates exist: check, then index, then enforce.
