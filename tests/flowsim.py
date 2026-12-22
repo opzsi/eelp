@@ -749,39 +749,12 @@ def _eq(a, b):
     return a == b
 
 
-def run_scenario(definitions, fields, sc):
-    """Executes one scenario from flow/test-cases.json. Returns (errors, simulator)."""
-    sc = copy.deepcopy(sc)
-    store = dict(sc.get("store") or {})
-    atts = store.pop("attachments", [])
-    sc["store"] = store
-    sim = Simulator(definitions, fields, sc)
-    for lst, iid, name in atts:
-        sim.w.attachments.setdefault((lst, iid), []).append({"DisplayName": name})
-    errs = []
-    try:
-        for st in sc["steps"]:
-            if "advance" in st:
-                sim.hours += st["advance"]
-            elif "set" in st:
-                lst, iid, vals = st["set"]
-                if iid not in sim.w.lst(lst)["items"]:
-                    raise FlowError("step sets %s/%s, which does not exist (an earlier run did not create it)" % (lst, iid))
-                sim.w.lst(lst)["items"][iid].update(vals)
-            elif "poll" in st:
-                sim.poll(st["poll"], st["list"])
-            elif st.get("schedule"):
-                sim.run(st["run"], inputs={})
-            elif "inputs" in st:
-                sim.run(st["run"], inputs=st["inputs"], caller=st["caller"])
-            else:
-                sim.run(st["run"], tuple(st["item"]), resubmit=st.get("resubmit", False))
-    except FlowError as e:
-        errs.append("simulation aborted: %s" % e)
-        return errs, sim
+def check(sim, expectations):
+    """Evaluates expectations against the current state. Used for the final expectations and for assert steps."""
     w = sim.w
+    errs = []
     fired = [r for r in sim.runs if r["fired"]]
-    for ex in sc["expect"]:
+    for ex in expectations:
         if "item" in ex:
             lst, iid = ex["item"]
             it = w.lst(lst)["items"].get(iid)
@@ -850,6 +823,50 @@ def run_scenario(definitions, fields, sc):
                 errs.append("no file stored under %s" % ex["file"])
         else:
             errs.append("unknown expectation %s" % ex)
+    return errs
+
+
+def run_scenario(definitions, fields, sc):
+    """Executes one scenario from flow/test-cases.json. Returns (errors, simulator).
+    Steps: run (list trigger), poll (new-item trigger), schedule (recurrence), inputs + caller (Power Apps call),
+    set (direct change), create (item created by the app, checked for required columns), advance (hours),
+    assert (expectations evaluated at that point; a failed assert is reported with its step number)."""
+    sc = copy.deepcopy(sc)
+    store = dict(sc.get("store") or {})
+    atts = store.pop("attachments", [])
+    sc["store"] = store
+    sim = Simulator(definitions, fields, sc)
+    for lst, iid, name in atts:
+        sim.w.attachments.setdefault((lst, iid), []).append({"DisplayName": name})
+    errs = []
+    try:
+        for n, st in enumerate(sc["steps"], 1):
+            if "advance" in st:
+                sim.hours += st["advance"]
+            elif "assert" in st:
+                errs += ["step %d (%s): %s" % (n, st.get("label", "assert"), e) for e in check(sim, st["assert"])]
+            elif "create" in st:
+                lst, vals = st["create"]
+                sim.w.check_required("app", "create", lst, vals)
+                sim.w.add(lst, dict(vals))
+            elif "set" in st:
+                lst, iid, vals = st["set"]
+                if iid not in sim.w.lst(lst)["items"]:
+                    raise FlowError("step sets %s/%s, which does not exist (an earlier run did not create it)" % (lst, iid))
+                sim.w.lst(lst)["items"][iid].update(vals)
+            elif "poll" in st:
+                sim.poll(st["poll"], st["list"])
+            elif st.get("schedule"):
+                sim.run(st["run"], inputs={})
+            elif "inputs" in st:
+                sim.run(st["run"], inputs=st["inputs"], caller=st["caller"])
+            else:
+                sim.run(st["run"], tuple(st["item"]), resubmit=st.get("resubmit", False))
+    except FlowError as e:
+        errs.append("simulation aborted: %s" % e)
+        return errs, sim
+    w = sim.w
+    errs += check(sim, sc["expect"])
     for c in w.approval_calls:
         if c["reassignment"] is not False:
             errs.append("approval '%s' allows reassignment" % c["title"][:60])

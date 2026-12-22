@@ -76,6 +76,8 @@ def sc(id_, title, flow, store, steps, expect, approvals=(), failures=None, grou
     # generator guard: every stored row is seed data and must carry every required column with a non-blank, valid value
     bad = ["list '%s' row %d (ID %s, Title %r): %s" % (lst, n, r.get("ID"), r.get("Title"), msg)
            for lst, rows in store.items() if lst != "attachments" for n, r in enumerate(rows, 1) for _, msg in seed_row_problems(lst, r)]
+    bad += ["step %d creates %s (Title %r): %s" % (n, st["create"][0], st["create"][1].get("Title"), msg)
+            for n, st in enumerate(steps, 1) if "create" in st for _, msg in seed_row_problems(*st["create"])]
     if bad:
         raise ValueError("Scenario %s has invalid seed rows: %s" % (id_, "; ".join(bad)))
     S.append(dict(id=id_, title=title, flow=flow, store=store, directory=DIRECTORY, unique=UNIQUE, required=REQUIRED, groups=groups or {}, approvals=list(approvals),
@@ -297,12 +299,12 @@ sc("AS-07", "Asset AST-0003 assigned through ASG-SMOKE, then returned: asset sti
 CF, ATF, SDF = "get-user-context.json", "attach-file.json", "submit-document.json"
 PA = lambda f, caller, **inp: dict(run=f, caller=caller, inputs=inp)
 sc("UC-01", "Human Resources member: Operations Overview allowed", CF, {}, [PA(CF, "hr.partner@example.com")],
-   [{"response": {"ishr": "true", "isfinance": "false", "isadministrator": "false", "hrmailbox": HR, "expensethresholds": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"}}],
+   [{"response": {"status": "Loaded", "ishr": "true", "isfinance": "false", "isadministrator": "false", "hrmailbox": HR, "expensethresholds": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"}}],
    groups={"EELP HR": ["hr.partner@example.com"]})
-sc("UC-02", "Employee without an operations group", CF, {}, [PA(CF, EMP)], [{"response": {"ishr": "false", "isfinance": "false", "isadministrator": "false"}}])
+sc("UC-02", "Employee without an operations group", CF, {}, [PA(CF, EMP)], [{"response": {"status": "Loaded", "ishr": "false", "isfinance": "false", "isadministrator": "false", "ismanager": "false"}}])
 sc("AT-01", "PDF on own draft claim: stored", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
    [PA(ATF, EMP, text="Expense Claims", text_1="1", file={"name": "receipt.pdf", "contentBytes": "JVBERi0xLjQ="})],
-   [{"response": {"status": "Stored"}}, {"attachments": [EC, 1], "equals": 1}])
+   [{"response": {"status": "Stored", "filename": "receipt.pdf"}}, {"attachments": [EC, 1], "equals": 1}])
 sc("AT-02", "Executable file: rejected", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
    [PA(ATF, EMP, text="Expense Claims", text_1="1", file={"name": "setup.exe", "contentBytes": "TVqQAAMAAAAEAAAA"})], [{"response": {"status": "Rejected"}}, {"attachments": [EC, 1], "equals": 0}])
 sc("AT-03", "Another employee's draft: denied", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
@@ -313,7 +315,7 @@ sc("AT-05", "File above the size limit: rejected", ATF, {EC: [claim(EelpExpenseS
    [PA(ATF, EMP, text="Expense Claims", text_1="1", file={"name": "scan.png", "contentBytes": "A" * 14500000})], [{"response": {"status": "Rejected"}}])
 sc("SD-01", "Document stored in the department folder and submitted", SDF, {DA: [doc(EelpApprovalStatus="Draft")]},
    [PA(SDF, SUB, text="1", file={"name": "remote-work-policy.pdf", "contentBytes": "JVBERi0xLjQ="})],
-   [{"response": {"status": "Submitted"}}, item(DA, 1, EelpApprovalStatus="Submitted", EelpFlowStage="Not Started"), {"file": "/OnboardingDocuments/HR"},
+   [{"response": {"status": "Submitted", "filename": "DA-T-001-remote-work-policy.pdf"}}, item(DA, 1, EelpApprovalStatus="Submitted", EelpFlowStage="Not Started"), {"file": "/OnboardingDocuments/HR"},
     {"grant": [DA, "validateUpdateListItem"], "min": 1}])
 sc("SD-02", "Contract file: unique permissions for Human Resources only", SDF, {DA: [doc(EelpApprovalStatus="Draft", EelpDocumentType="Contract")]},
    [PA(SDF, SUB, text="1", file={"name": "employment-contract.pdf", "contentBytes": "JVBERi0xLjQ="})],
@@ -388,6 +390,145 @@ sc("MT-05", "Reminder after 3 days, sent once", MF, {Q: [dict(ID=1, Title="LV-T-
    [mails(MGR, "Reminder: decision outstanding", 1), count(Q, {"EelpQueueStatus": "Submitted"}, 1)])
 sc("MT-06", "An approval set outside the approval process is flagged", MF, {LR: [leave(EelpLeaveStatus="Approved", EelpFlowStage="Not Started")]},
    [dict(run=MF, schedule=True)], [item(LR, 1, EelpLeaveStatus="Error"), note(LR, 1, "outside the approval process"), mails(ADMIN, "unverified approval")])
+
+# ---------------------------------------------------------------- Power Apps flows: failure paths and boundaries (docs/app-flow-wiring.md)
+PDF = {"name": "receipt.pdf", "contentBytes": "JVBERi0xLjQ="}
+HRP = "hr.partner@example.com"
+sc("UC-03", "Group lookup fails: status Error, no role granted, configuration still returned, administrators notified", CF, {}, [PA(CF, EMP)],
+   [{"response": {"status": "Error", "ishr": "false", "isfinance": "false", "isadministrator": "false", "ismanager": "false", "hrmailbox": HR}},
+    mails(ADMIN, "EELP flow failure"), {"runs": ["Failed"]}], failures={"Check_Is_HR": 1})
+sc("UC-04", "Hiring manager in EELP Managers: Onboarding allowed, no operations group", CF, {}, [PA(CF, MGR)],
+   [{"response": {"status": "Loaded", "ismanager": "true", "ishr": "false", "isadministrator": "false"}}], groups={"EELP Managers": [MGR]})
+sc("RA-08", "The hiring manager cancels a submitted new hire request", RA, {NH: [nh()]},
+   [PA(RA, MGR, text="New Hire Requests", text_1="1", text_2="Cancel")], [{"response": {"status": "Completed"}}, item(NH, 1, EelpRequestStatus="Cancelled")])
+sc("RA-09", "A leave draft left by a failed submission is cancelled; no approval or reversal run starts", RA, {LR: [leave(EelpLeaveStatus="Draft")], LB: [balance()]},
+   [PA(RA, EMP, text="Leave Requests", text_1="1", text_2="Cancel"), RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Cancelled", EelpFlowStage="Not Started"), {"fired": [True, False]}, count(LT, {}, 0), item(LB, 1, EelpRemainingDays=14)])
+sc("RA-10", "SharePoint unavailable during Request Action: status Error to the app, request unchanged, administrators notified", RA, {LR: [leave(EelpLeaveStatus="Draft")]},
+   [PA(RA, EMP, text="Leave Requests", text_1="1", text_2="Submit")],
+   [{"response": {"status": "Error"}}, item(LR, 1, EelpLeaveStatus="Draft"), mails(ADMIN, "EELP flow failure"), {"runs": ["Failed"]}], failures={"Get_LeaveRequests_Request": 1})
+sc("RA-11", "Only the registrant can cancel a visit (the host did not register it)", RA, {VI: [visit(EelpVisitorStatus="Expected", Author=RECEP)]},
+   [PA(RA, EMP, text="Visitors", text_1="1", text_2="Cancel")], [{"response": {"status": "Denied"}}, item(VI, 1, EelpVisitorStatus="Expected")])
+sc("AT-06", "Storing the file fails: status Error to the app, no attachment, the draft stays Draft", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
+   [PA(ATF, EMP, text="Expense Claims", text_1="1", file=PDF)],
+   [{"response": {"status": "Error", "filename": ""}}, {"attachments": [EC, 1], "equals": 0}, item(EC, 1, EelpExpenseStatus="Draft"), {"runs": ["Failed"]}],
+   failures={"Store_ExpenseClaims_File": 1})
+sc("AT-07", "New Hire Requests is not an attachment target: denied (onboarding files go through Submit Document)", ATF, {NH: [nh(EelpRequestStatus="Draft")]},
+   [PA(ATF, MGR, text="New Hire Requests", text_1="1", file=PDF)], [{"response": {"status": "Denied", "filename": ""}}, {"attachments": [NH, 1], "equals": 0}])
+sc("AT-08", "Refused receipt: the app cancels the new draft through Request Action, so no unsent draft is left", ATF, {EC: [claim(EelpExpenseStatus="Draft")]},
+   [PA(ATF, EMP, text="Expense Claims", text_1="1", file={"name": "setup.exe", "contentBytes": "TVqQAAMAAAAEAAAA"}),
+    {"assert": [{"response": {"status": "Rejected", "filename": ""}}, {"attachments": [EC, 1], "equals": 0}], "label": "Attach File refuses the file"},
+    PA(RA, EMP, text="Expense Claims", text_1="1", text_2="Cancel")],
+   [{"response": {"status": "Completed"}}, item(EC, 1, EelpExpenseStatus="Cancelled"), {"runs": ["Succeeded", "Succeeded"]}])
+sc("SD-04", "Executable document: rejected, the request stays Draft and no file is stored", SDF, {DA: [doc(EelpApprovalStatus="Draft")]},
+   [PA(SDF, SUB, text="1", file={"name": "setup.exe", "contentBytes": "TVqQAAMAAAAEAAAA"})],
+   [{"response": {"status": "Rejected", "filename": ""}}, item(DA, 1, EelpApprovalStatus="Draft"), count(OD, {}, 0)])
+sc("SD-05", "Storing the document fails: status Error to the app, the request stays Draft, administrators notified", SDF, {DA: [doc(EelpApprovalStatus="Draft")]},
+   [PA(SDF, SUB, text="1", file={"name": "remote-work-policy.pdf", "contentBytes": "JVBERi0xLjQ="})],
+   [{"response": {"status": "Error", "filename": ""}}, item(DA, 1, EelpApprovalStatus="Draft", EelpFlowStage="Not Started"), mails(ADMIN, "EELP flow failure"), {"runs": ["Failed"]}],
+   failures={"Create_Department_File": 1})
+
+sc("OB-09", "Hiring manager cancels while the approval is open: decision not applied, no tasks", OF, {NH: [nh()]}, [RUN(OF, NH)],
+   [item(NH, 1, EelpRequestStatus="Cancelled", EelpFlowStage="Closed"), count(OT, {}, 0), note(NH, 1, "cancelled the request before the decision was applied"),
+    mails(MGR, "Onboarding approved", 0)],
+   approvals=[dict(ok(by=DIR), sideEffects=[{"set": [NH, 1, {"EelpRequestStatus": "Cancelled"}]}])])
+sc("VS-06", "Registrant cancels while the host confirmation is open: the visit stays Cancelled", VF, {VI: [visit(Author=RECEP)]}, [RUN(VF, VI)],
+   [item(VI, 1, EelpVisitorStatus="Cancelled", EelpFlowStage="Closed"), note(VI, 1, "cancelled the visit before the host decision"), mails(RECEP, "Visitor registration", 0)],
+   approvals=[dict(ok(by=EMP), sideEffects=[{"set": [VI, 1, {"EelpVisitorStatus": "Cancelled"}]}])])
+
+# ---------------------------------------------------------------- end-to-end scenarios: the app's call sequence, state asserted after every step
+CREATE = lambda lst, **v: dict(create=[lst, v])
+CHECK = lambda label, *ex: {"assert": list(ex), "label": label}
+RESP = lambda **v: {"response": v}
+
+# Onboarding full approval. The hiring manager opens EELP (Get User Context), saves the new hire request as a draft and
+# submits it (Request Action, as btnNewHireSubmit_Ob does); the directory manager approves. EELP Attach File refuses New Hire
+# Requests, so the required onboarding file, the employment contract, is stored and submitted with Submit Document (Documents
+# screen) and approved by the Approval Matrix approver. When every onboarding task is closed, Operations Maintenance completes the request.
+CONTRACT_RULE = dict(RULE, Title="Contract Finance", EelpDocumentType="Contract", EelpDepartment="Finance")
+CONTRACT = doc(Title="Employment contract Test Employee One", EelpDocumentType="Contract", EelpDepartment="Finance", EelpDocumentVersion="1.0",
+               EelpExpiryDate="2031-05-06", EelpSubmitterEmail=MGR, EelpApprovalStatus="Draft", EelpRequestRef="DA-E2E-001", Author=MGR)
+sc("E2E-OB-01", "Onboarding full approval: Get User Context, Request Action submit, Attach File boundary, Submit Document, approvals, completion", OF,
+   {NH: [], OT: [], DA: [], AM: [CONTRACT_RULE], OD: []},
+   [PA(CF, MGR),
+    CHECK("Get User Context", RESP(status="Loaded", ismanager="true", ishr="false")),
+    CREATE(NH, **nh(Title="NH-E2E-001", EelpRequestStatus="Draft")),
+    RUN(OF, NH),
+    CHECK("draft saved, approval not started", item(NH, 1, EelpRequestStatus="Draft", EelpFlowStage="Not Started"), {"fired": [True, False]}),
+    PA(RA, MGR, text="New Hire Requests", text_1="1", text_2="Submit"),
+    CHECK("Request Action submit", RESP(status="Completed"), item(NH, 1, EelpRequestStatus="Submitted", EelpFlowStage="Not Started")),
+    PA(ATF, MGR, text="New Hire Requests", text_1="1", file={"name": "offer-letter.pdf", "contentBytes": "JVBERi0xLjQ="}),
+    CHECK("Attach File refuses New Hire Requests", RESP(status="Denied", filename=""), {"attachments": [NH, 1], "equals": 0}, item(NH, 1, EelpRequestStatus="Submitted")),
+    RUN(OF, NH),
+    CHECK("onboarding approved", item(NH, 1, EelpRequestStatus="Approved", EelpDecisionBy=DIR), count(OT, {}, 5), {"approvals": [DIR]}),
+    CREATE(DA, **CONTRACT),
+    PA(SDF, MGR, text="1", file={"name": "employment-contract.pdf", "contentBytes": "JVBERi0xLjQ="}),
+    CHECK("Submit Document", RESP(status="Submitted", filename="DA-E2E-001-employment-contract.pdf"), item(DA, 1, EelpApprovalStatus="Submitted", EelpFlowStage="Not Started"),
+          {"file": "/OnboardingDocuments/Finance"}, {"grant": [OD, "breakroleinheritance"], "min": 1}, item(OD, 1, EelpRequestRef="DA-E2E-001", EelpApprovalStatus="Submitted")),
+    RUN(DF, DA),
+    CHECK("contract approved", item(DA, 1, EelpApprovalStatus="Approved", EelpDecisionBy=APR), item(OD, 1, EelpApprovalStatus="Approved"), {"approvals": [DIR, APR]}),
+    SET(OT, 1, EelpTaskState="Completed"), SET(OT, 2, EelpTaskState="Completed"), SET(OT, 3, EelpTaskState="Completed"), SET(OT, 4, EelpTaskState="Completed"),
+    dict(run=MF, schedule=True),
+    CHECK("one task still open: not completed", item(NH, 1, EelpRequestStatus="Approved")),
+    SET(OT, 5, EelpTaskState="Cancelled"),
+    dict(run=MF, schedule=True)],
+   [item(NH, 1, EelpRequestStatus="Completed"), item(DA, 1, EelpApprovalStatus="Approved"), count(NH, {"EelpRequestStatus": "Error"}, 0),
+    {"runs": ["Succeeded"] * 8}],
+   approvals=[ok(by=DIR), ok(by=APR)], groups={"EELP Managers": [MGR]})
+
+# Operations maintenance success. An employee opens EELP, saves an expense claim, attaches the receipt as evidence (Attach File),
+# submits it (Request Action); a submitter sends a policy for approval (Submit Document). Operations Maintenance counts the open
+# work, completes an onboarding request whose tasks are closed, and after the approvals counts the result without flagging
+# any approved item (each carries its recorded decision). An HR member opens EELP and may view the counters.
+OPS_NH = nh(Title="NH-OPS-001", EelpRequestStatus="Approved", EelpDecisionBy=DIR, EelpFlowStage="Finalized")
+OPS_TASKS = [dict(ID=1, Title="Role orientation plan", EelpRequestRef="NH-OPS-001", EelpTaskCategory="Manager", EelpAssignedToEmail=MGR, EelpTaskState="Completed"),
+             dict(ID=2, Title="Laptop and accounts", EelpRequestRef="NH-OPS-001", EelpTaskCategory="IT", EelpAssignedToEmail="it-service@example.com", EelpTaskState="Completed")]
+OC = "Operations Counters"
+counter = lambda name, n: count(OC, {"Title": name, "EelpCounterValue": n}, 1)
+sc("E2E-OPS-01", "Operations maintenance success: requests from Request Action, Attach File and Submit Document counted, verified and completed", MF,
+   {EC: [], DA: [], AM: [RULE], NH: [OPS_NH], OT: OPS_TASKS, OC: []},
+   [PA(CF, EMP),
+    CHECK("Get User Context (employee)", RESP(status="Loaded", ishr="false", isfinance="false", isadministrator="false")),
+    CREATE(EC, **claim(EelpExpenseStatus="Draft")),
+    PA(ATF, EMP, text="Expense Claims", text_1="1", file=PDF),
+    CHECK("Attach File stores the evidence", RESP(status="Stored", filename="receipt.pdf"), {"attachments": [EC, 1], "equals": 1}, item(EC, 1, EelpExpenseStatus="Draft")),
+    PA(RA, EMP, text="Expense Claims", text_1="1", text_2="Submit"),
+    CHECK("Request Action submit", RESP(status="Completed"), item(EC, 1, EelpExpenseStatus="Submitted", EelpFlowStage="Not Started")),
+    CREATE(DA, **doc(EelpApprovalStatus="Draft")),
+    PA(SDF, SUB, text="1", file={"name": "remote-work-policy.pdf", "contentBytes": "JVBERi0xLjQ="}),
+    CHECK("Submit Document", RESP(status="Submitted"), item(DA, 1, EelpApprovalStatus="Submitted"), {"file": "/OnboardingDocuments/HR"}),
+    dict(run=MF, schedule=True),
+    CHECK("maintenance counts the open work and completes onboarding", counter("Expense claims awaiting decision", 1), counter("Documents awaiting decision", 1),
+          counter("Expense claims awaiting payment", 0), item(NH, 1, EelpRequestStatus="Completed"), item(EC, 1, EelpExpenseStatus="Submitted"), count(OC, {}, 12)),
+    PA(CF, HRP),
+    CHECK("Get User Context (HR): Operations overview allowed", RESP(status="Loaded", ishr="true")),
+    RUN(EX, EC), RUN(DF, DA),
+    CHECK("approvals applied", item(EC, 1, EelpExpenseStatus="Approved", EelpDecisionBy=MGR), item(DA, 1, EelpApprovalStatus="Approved", EelpDecisionBy=APR)),
+    dict(run=MF, schedule=True)],
+   [counter("Expense claims awaiting decision", 0), counter("Documents awaiting decision", 0), counter("Expense claims awaiting payment", 1), count(OC, {}, 12),
+    item(EC, 1, EelpExpenseStatus="Approved"), item(DA, 1, EelpApprovalStatus="Approved"), item(NH, 1, EelpRequestStatus="Completed"),
+    mails(ADMIN, "unverified approval", 0), mails(ADMIN, "EELP flow failure", 0), mails(FINBOX, "Approved expense claim for payment"),
+    {"runs": ["Succeeded"] * 9}],
+   approvals=[ok(), ok(by=APR)], groups={"EELP HR": [HRP]})
+
+# Leave submitted with a supporting document, approved, then cancelled through Request Action: the balance is restored once.
+sc("E2E-LV-01", "Leave submitted, approved and cancelled through Request Action: deduction and one reversal", LV,
+   {LR: [], LB: [balance()]},
+   [PA(CF, EMP),
+    CHECK("Get User Context", RESP(status="Loaded")),
+    CREATE(LR, **leave(EelpLeaveStatus="Draft")),
+    PA(ATF, EMP, text="Leave Requests", text_1="1", file={"name": "medical-note.pdf", "contentBytes": "JVBERi0xLjQ="}),
+    CHECK("Attach File", RESP(status="Stored", filename="medical-note.pdf"), {"attachments": [LR, 1], "equals": 1}, item(LR, 1, EelpLeaveStatus="Draft")),
+    PA(RA, EMP, text="Leave Requests", text_1="1", text_2="Submit"),
+    CHECK("Request Action submit", RESP(status="Completed"), item(LR, 1, EelpLeaveStatus="Submitted")),
+    RUN(LV, LR), POLL(LP, LT),
+    CHECK("approved and deducted", item(LR, 1, EelpLeaveStatus="Approved"), item(LB, 1, EelpRemainingDays=11)),
+    PA(RA, EMP, text="Leave Requests", text_1="1", text_2="Cancel"),
+    CHECK("Request Action cancel", RESP(status="Completed"), item(LR, 1, EelpLeaveStatus="Cancelled")),
+    RUN(LV, LR), POLL(LP, LT)],
+   [item(LB, 1, EelpRemainingDays=14, EelpUsedDays=4), count(LT, {"EelpTransactionType": "Reversal"}, 1), count(LT, {"EelpTransactionType": "Deduction"}, 1),
+    item(LR, 1, EelpFlowStage="Closed"), mails(EMP, "Leave cancelled")],
+   approvals=[ok()])
 
 
 def scenarios():

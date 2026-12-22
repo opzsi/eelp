@@ -902,7 +902,10 @@ REQUIRED_SCENARIOS = {"double run": "LV-03", "failure after ledger": "LV-04", "f
                       "manager mismatch": "LV-11", "no manager": "LV-12", "matrix mismatch": "DA-02", "host approval": "VS-02", "asset sync": "AS-01",
                       "asset keeps its Title on assignment": "AS-06", "asset found by its tag after assignment": "AS-07",
                       "requester cannot act on another request": "RA-02", "reminder after 3 days": "MT-05", "approval set outside the flow": "MT-06",
-                      "per-currency threshold": "EX-12", "balance read grant": "BA-01"}
+                      "per-currency threshold": "EX-12", "balance read grant": "BA-01",
+                      "onboarding full approval": "E2E-OB-01", "operations maintenance success": "E2E-OPS-01", "leave cancel through Request Action end to end": "E2E-LV-01",
+                      "Get User Context failure": "UC-03", "Request Action failure": "RA-10", "Attach File failure": "AT-06", "Submit Document failure": "SD-05",
+                      "leave draft cancel": "RA-09", "new hire cancel": "RA-08", "visit cancelled only by its registrant": "RA-11"}
 ids = {c["id"] for c in cases}
 for what, cid in REQUIRED_SCENARIOS.items():
     if cid not in ids:
@@ -949,7 +952,7 @@ except KeyError as e:
 SPECS = {"ALL": "app-spec.md", "SP": "app-spec-sharepoint.md", "DV": "app-spec-dataverse.md"}
 CONTROL_RE = re.compile(r"\b((?:con|gal|lbl|txt|dd|dp|rdo|btn|ico|cmb|chk|att)[A-Z][A-Za-z0-9]*_[A-Z][a-z])\b")
 REQUIRED_SCREENS = ["scrHome", "scrDashboard", "scrNewLeave", "scrMyRequests", "scrExpense", "scrManagerApprovals", "scrOnboarding", "scrAssets", "scrVisitors", "scrDocuments", "scrAdminDiagnostics"]
-SYSTEM_QUOTED = {"Modified On"}
+SYSTEM_QUOTED = {"Modified On", "Created By", "Primary Email"}  # system columns: modified date, item author, author mailbox (Dataverse user)
 enum_re = re.compile(r"^[A-Z][A-Za-z ]+ \(EELP [A-Za-z ]+\)$")
 
 
@@ -1160,6 +1163,511 @@ for mode, fn in SPECS.items():
             err("%s: screen %s accessibility table differs from its interactive controls: %s" % (tag, name, sorted(rows_ ^ expected)[:6]))
     stats["%s formula blocks" % fn] = len(blocks)
     stats["%s controls" % fn] = len(cnames)
+
+# ================================================================== 5b. child flow wiring (app <-> Power Apps flows <-> docs/app-flow-wiring.md)
+# Independent of the generator: the specifications are parsed as text and compared with the flow definitions.
+APP_FLOW_FILES = {"EELPGetUserContext": "get-user-context.json", "EELPRequestAction": "request-action.json",
+                  "EELPAttachFile": "attach-file.json", "EELPSubmitDocument": "submit-document.json"}
+APP_FLOW_SUCCESS = {"EELPGetUserContext": "Loaded", "EELPRequestAction": "Completed", "EELPAttachFile": "Stored", "EELPSubmitDocument": "Submitted"}
+REQUEST_LISTS = {"Leave Requests", "Expense Claims", "New Hire Requests", "Visitors", "Document Approvals"}
+NAV_ONLY = re.compile(r"^Navigate\(scr\w+, ScreenTransition\.None\)$")
+FILE_ARG = re.compile(r"^\{file: \{contentBytes: First\((att\w+)\.Attachments\)\.Value, name: First\((att\w+)\.Attachments\)\.Name\}\}$")
+
+
+def spec_formulas(spec):
+    """Every formula of a specification: (screen, control, control type, property, formula). App.OnStart is screen 'App'."""
+    out = []
+    m = re.search(r"\*\*App\.OnStart\*\*:\n```powerfx\n(.*?)\n```", spec, re.S)
+    if m:
+        out.append(("App", "App", "App", "OnStart", m.group(1)))
+    for sm in re.finditer(r"^### 8\.\d+ .+? \(`(scr\w+)`\)\n(.*?)(?=^### 8\.|^## 9\.)", spec, re.S | re.M):
+        scr, body = sm.group(1), sm.group(2)
+        ov = re.search(r"\*\*%s\.OnVisible\*\*\n```powerfx\n(.*?)\n```" % scr, body, re.S)
+        if ov:
+            out.append((scr, scr, "Screen", "OnVisible", ov.group(1)))
+        for cm in re.finditer(r"^#### `(\w+)` \(([^\n]+)\)\n(.*?)(?=^#### |\Z)", body, re.S | re.M):
+            for pm in re.finditer(r"^\*\*(\w+)\*\*\n```powerfx\n(.*?)\n```", cm.group(3), re.S | re.M):
+                out.append((scr, cm.group(1), cm.group(2), pm.group(1), pm.group(2)))
+    return out
+
+
+def no_comments(f):
+    return re.sub(r"(?m)^\s*//[^\n]*", "", f)
+
+
+def call_args(text, pos):
+    """Top-level arguments of the call whose '(' is at text[pos - 1]; returns (args, index of the closing bracket)."""
+    depth, i, cur, args, inq = 0, pos, "", [], False
+    while i < len(text):
+        ch = text[i]
+        if inq:
+            inq = ch != '"'
+            cur += ch
+        elif ch == '"':
+            inq, cur = True, cur + ch
+        elif ch in "({[":
+            depth, cur = depth + 1, cur + ch
+        elif ch in ")}]":
+            if depth == 0:
+                return ([a.strip() for a in args + [cur]] if (args or cur.strip()) else []), i
+            depth, cur = depth - 1, cur + ch
+        elif ch == "," and depth == 0:
+            args.append(cur)
+            cur = ""
+        else:
+            cur += ch
+        i += 1
+    return None, len(text)
+
+
+def app_flow_calls(formula):
+    f = no_comments(formula)
+    out = []
+    for m in re.finditer(r"\b(EELP[A-Za-z]+)\.Run\(", f):
+        args, end = call_args(f, m.end())
+        out.append(dict(flow=m.group(1), args=args, start=m.start(), end=end, text=f))
+    return out
+
+
+def flow_facts(defs):
+    """What the four Power Apps flows accept and return, read from the generated SharePoint definitions."""
+    facts = {}
+    for key, fn in APP_FLOW_FILES.items():
+        d = defs.get(fn)
+        if not d:
+            continue
+        aa = all_actions(d["actions"])
+        trig = list(d["triggers"].values())[0]
+        props = trig.get("inputs", {}).get("schema", {}).get("properties", {})
+        resp = [a["inputs"]["body"] for a in aa.values() if a.get("type") == "Response"]
+        cases = set()
+        for a in aa.values():
+            if a.get("type") == "Switch":
+                cases |= {c["case"] for c in a["cases"].values()}
+        facts[key] = dict(kind=trig.get("kind"), params=[("file" if v.get("type") == "object" else "text") for v in props.values()], keyset=set(resp[0]) if resp else set(),
+                          required=trig.get("inputs", {}).get("schema", {}).get("required", []), statuses={r.get("status") for r in resp},
+                          keys=[sorted(r) for r in resp], cases=cases, actions=set(aa))
+    return facts
+
+
+def list_of_table(name):
+    for l in S.LISTS:
+        if name in ("'%s'" % l["title"], "'%s'" % S.dv_table(l["title"]).strip("'")):
+            return l["title"]
+    return None
+
+
+def record_keys(rec):
+    """Top-level field names of a Power Fx record literal {a: ..., b: ...}."""
+    args, _ = call_args(rec.strip(), 1) if rec.strip().startswith("{") else (None, 0)
+    return {a.split(":", 1)[0].strip() for a in (args or [])}
+
+
+def if_branches(text, var):
+    """(failure branch, success branch) of every If whose condition is <var>.status = or <> "<status>"."""
+    out = []
+    for m in re.finditer(r"\bIf\(", text):
+        args, _ = call_args(text, m.end())
+        if not args or len(args) < 2:
+            continue
+        cm = re.match(r"^%s\.status (=|<>) \"\w+\"$" % var, args[0].strip())
+        if cm:
+            ok_, bad_ = (args[1], args[2] if len(args) > 2 else "") if cm.group(1) == "=" else (args[2] if len(args) > 2 else "", args[1])
+            out.append((bad_, ok_))
+    return out
+
+
+def check_wiring(tag, spec, defs):
+    """Child flow wiring rules for one specification. Returns (errors, calls)."""
+    e = []
+    facts = flow_facts(defs)
+    forms = spec_formulas(spec)
+    parent = {n: p for n, _, p in re.findall(r"^\| \d+ \| `(\w+)` \| ([^|]+) \| `(\w+)` \|", spec, re.M)}
+    onstart_text = next((f for s_, c_, _, p_, f in forms if c_ == "App" and p_ == "OnStart"), "")
+    coll_list = {}  # collection -> list it is loaded from (App.OnStart loader)
+    for cm_ in re.finditer(r"ClearCollect\((col\w+), ForAll\(Filter\(('[^']+')", onstart_text):
+        coll_list.setdefault(cm_.group(1), list_of_table(cm_.group(2)))
+    ctypes = {c: t for _, c, t, _, _ in forms}
+    by_ctl = {}
+    for scr, c, t, p, f in forms:
+        by_ctl.setdefault(c, {})[p] = f
+    screen_of = {c: scr for scr, c, _, _, _ in forms}
+    calls = []
+    for key, fx in facts.items():  # flow contracts
+        if fx["kind"] != "PowerAppV2":
+            e.append("%s: %s must use the Power Apps (V2) trigger." % (tag, APP_FLOW_FILES[key]))
+        if len({tuple(k) for k in fx["keys"]}) != 1:
+            e.append("%s: %s returns different response keys in different branches %s; the app reads one schema." % (tag, APP_FLOW_FILES[key], sorted({tuple(k) for k in fx["keys"]})))
+        if APP_FLOW_SUCCESS[key] not in fx["statuses"]:
+            e.append("%s: %s never returns its success status %s." % (tag, APP_FLOW_FILES[key], APP_FLOW_SUCCESS[key]))
+    for scr, ctl, ctype, prop, f in forms:
+        for c in app_flow_calls(f):
+            c.update(screen=scr, control=ctl, prop=prop, formula=f)
+            calls.append(c)
+            where = "%s %s.%s" % (tag, ctl, prop)
+            key, args, text = c["flow"], c["args"], c["text"]
+            if key not in facts:
+                e.append("%s calls unknown flow %s." % (where, key))
+                continue
+            fx = facts[key]
+            if args is None or len(args) != len(fx["params"]):
+                e.append("%s: %s takes %d parameter(s) (%s), the call passes %s." % (where, key, len(fx["params"]), ", ".join(fx["params"]) or "none", "an unbalanced list" if args is None else len(args)))
+                continue
+            for a, kind in zip(args, fx["params"]):
+                if kind == "file":
+                    fm = FILE_ARG.match(a)
+                    if not fm or fm.group(1) != fm.group(2):
+                        e.append("%s: the file parameter of %s must be {file: {contentBytes: First(<att>.Attachments).Value, name: First(<att>.Attachments).Name}} for one control, found %s." % (where, key, a[:90]))
+                    elif ctypes.get(fm.group(1)) != "Attachments (modern)" or screen_of.get(fm.group(1)) != scr:
+                        e.append("%s: %s passes %s, which is not an attachments control on %s." % (where, key, fm.group(1), scr))
+                elif a.startswith("{"):
+                    e.append("%s: %s expects a text parameter, found a record." % (where, key))
+            lit = lambda a: a[1:-1] if len(a) > 1 and a[0] == a[-1] == '"' else None
+            if key == "EELPRequestAction":
+                lst, act = lit(args[0]), lit(args[2])
+                if lst not in fx["cases"]:
+                    e.append("%s: EELP Request Action does not handle the request list %s." % (where, args[0]))
+                elif act not in ("Submit", "Cancel") or not any(n.startswith("Condition_%s_%s_From_" % (act, lst.replace(" ", ""))) for n in fx["actions"]):
+                    e.append("%s: EELP Request Action has no %s transition for %s." % (where, args[2], lst))
+                if args[1] not in ("varSavedId", "ThisItem.ItemId"):
+                    e.append("%s: the item identifier must be varSavedId or ThisItem.ItemId, found %s." % (where, args[1]))
+                elif args[1] == "varSavedId":
+                    created = {list_of_table(t) for t in re.findall(r"Defaults\(('[^']+')\)", text)}
+                    if lst not in created:
+                        e.append("%s: EELP Request Action targets %s, but the formula creates %s." % (where, args[0], sorted(x for x in created if x) or "nothing"))
+                else:
+                    gal, hops = parent.get(ctl), 0
+                    while gal and not gal.startswith("gal") and hops < 5:
+                        gal, hops = parent.get(gal), hops + 1
+                    items_ = by_ctl.get(gal or "", {}).get("Items", "")
+                    colls = [x for x in re.findall(r"\bcol\w+", items_) if x in coll_list]
+                    behind = coll_list.get(colls[0]) if colls else None
+                    if behind != lst:
+                        e.append("%s: EELP Request Action targets %s, but the button sits in %s, which lists %s." % (where, args[0], gal, behind))
+                    for um in re.findall(r"UpdateIf\((col\w+),", text):
+                        if coll_list.get(um) != lst:
+                            e.append("%s: the result is written to %s, which holds %s, not %s." % (where, um, coll_list.get(um), lst))
+            if key == "EELPAttachFile":
+                lst = lit(args[0])
+                if lst not in fx["cases"]:
+                    e.append("%s: EELP Attach File does not accept the list %s." % (where, args[0]))
+                created = {list_of_table(t) for t in re.findall(r"Defaults\(('[^']+')\)", text)}
+                if lst not in created:
+                    e.append("%s: EELP Attach File targets %s, but the formula creates %s." % (where, args[0], sorted(x for x in created if x) or "nothing"))
+                fm = FILE_ARG.match(args[2])
+                if fm and "CountRows(%s.Attachments) > 0" % fm.group(1) not in text:
+                    e.append("%s: EELP Attach File must run only when %s holds a file." % (where, fm.group(1)))
+                if fm and ('First(%s.Attachments).Name, "."' % fm.group(1)) not in text:
+                    e.append("%s: the file type of %s must be checked before the call." % (where, fm.group(1)))
+            if key in ("EELPAttachFile", "EELPSubmitDocument") and args[1 if key == "EELPAttachFile" else 0] != "varSavedId":
+                e.append("%s: %s must receive the identifier of the item the formula saved (varSavedId)." % (where, key))
+            # error handling and result check
+            before, after = text[:c["start"]], text[c["end"] + 1:]
+            vm = re.search(r"Set\((var\w+), IfError\($", before)
+            if not vm:
+                e.append("%s: %s must be called as Set(<result>, IfError(%s.Run(...), ...))." % (where, key, key))
+                continue
+            var = vm.group(1)
+            fallback = "Blank()" if key == "EELPGetUserContext" else '{status: "Error", message: FirstError.Message'
+            if not after.lstrip().startswith(", " + fallback) and not after.startswith(", " + fallback):
+                e.append("%s: the IfError fallback of %s must be %s." % (where, key, fallback + ("" if key == "EELPGetUserContext" else ", ...}")))
+            elif key != "EELPGetUserContext":
+                fb_args, _ = call_args(text, c["end"] + 1 + after.index("{") + 1)
+                fb = {a.split(":", 1)[0].strip() for a in (fb_args or [])}
+                if fb != fx["keyset"]:
+                    e.append("%s: the IfError fallback of %s has the keys %s; the flow returns %s." % (where, key, sorted(fb), sorted(fx["keyset"])))
+            for rec in re.findall(r"Set\(%s, (\{[^{}]*\})\)" % var, text):
+                if key != "EELPGetUserContext" and record_keys(rec) != fx["keyset"]:
+                    e.append("%s: %s is also set to %s, whose keys differ from the response of %s." % (where, var, rec, key))
+            if key != "EELPGetUserContext" and not if_branches(after, var):
+                e.append("%s: the result %s of %s is not tested in an If(%s.status = ...) with a success and a failure branch." % (where, var, key, var))
+            for bad_, ok_ in if_branches(after, var):
+                if re.search(r"\b(Reset|Navigate)\(", bad_):
+                    e.append("%s: the failure branch of %s resets the form or navigates away, so the user's entries are lost." % (where, key))
+            tested = re.findall(r"\b%s\.status (?:=|<>) \"(\w+)\"" % var, after)
+            if not tested:
+                e.append("%s: the result %s of %s is never tested." % (where, var, key))
+            for st in tested:
+                if st not in fx["statuses"]:
+                    e.append("%s: %s.status is compared with %s, which %s never returns." % (where, var, st, key))
+            if tested and APP_FLOW_SUCCESS[key] not in tested:
+                e.append("%s: %s must be tested for the success status %s." % (where, var, APP_FLOW_SUCCESS[key]))
+            if key != "EELPGetUserContext" and "%s.message" % var not in after:
+                e.append("%s: the failure path of %s must show %s.message." % (where, key, var))
+            if re.search(r"If\(\s*false\s*,", text):
+                e.append("%s: unreachable branch If(false, ...) in a formula with a flow call." % where)
+            # reachability: a hidden control must be selected by a visible one
+            props = by_ctl.get(ctl, {})
+            if ctl not in ("App",) and prop != "OnVisible" and props.get("Visible", "true").strip() == "false":
+                sel = [x for x, ps in by_ctl.items() if ps.get("OnSelect", "").strip() == "Select(%s)" % ctl and ps.get("Visible", "true").strip() != "false"]
+                if not sel:
+                    e.append("%s: %s is hidden and no visible control selects it, so its call of %s is dead code." % (where, ctl, key))
+            if prop not in ("OnSelect", "OnStart", "OnVisible", "OnChange"):
+                e.append("%s: flows are called from behaviour properties only, found %s." % (where, prop))
+    called = {c["flow"] for c in calls}
+    for key in APP_FLOW_FILES:
+        if key not in called:
+            e.append("%s: %s is defined but never called by the app." % (tag, key))
+    listed = re.search(r"^\| Power Automate \| (.+?) \(add", spec, re.M)
+    if not listed or set(re.findall(r"`(EELP\w+)`", listed.group(1))) != called:
+        e.append("%s: section 3 must list exactly the flows the app calls (%s)." % (tag, ", ".join(sorted(called))))
+    # Get User Context on start, result consumed
+    onstart_ = next((f for s_, c_, _, p_, f in forms if c_ == "App" and p_ == "OnStart"), "")
+    gm = re.search(r"Set\((var\w+), IfError\(EELPGetUserContext\.Run\(\), Blank\(\)\)\)", onstart_)
+    if not gm:
+        e.append("%s: App.OnStart must call EELPGetUserContext.Run() inside IfError." % tag)
+    else:
+        cv = gm.group(1)
+        okeys = facts.get("EELPGetUserContext", {}).get("keys", [[]])[0]
+        for k in okeys:
+            if "%s.%s" % (cv, k) not in onstart_:
+                e.append("%s: App.OnStart never reads %s.%s returned by EELP Get User Context." % (tag, cv, k))
+        derived, grew = {cv}, True
+        sets = re.findall(r"(?:Set\((var\w+)|ClearCollect\((col\w+)), ([^\n]*)", no_comments(onstart_))
+        while grew:
+            grew = False
+            for v1, v2, ex in sets:
+                v = v1 or v2
+                if v not in derived and any(re.search(r"\b%s\b" % d, ex) for d in derived):
+                    derived.add(v)
+                    grew = True
+        derived.discard(cv)
+        consumers = [f for s_, c_, _, p_, f in forms if c_ != "App" and "EELPGetUserContext.Run" not in f]
+        for v in sorted(derived):
+            if v in ("varThresholdText",):
+                continue  # parsed into colThresholds in App.OnStart
+            if not any(re.search(r"\b%s\b" % v, f) for f in consumers):
+                e.append("%s: %s is derived from EELP Get User Context but no screen uses it." % (tag, v))
+        home_err = [c_ for s_, c_, t_, p_, f in forms if s_ == "scrHome" and p_ == "Text" and f.strip() in ("varContextError",)]
+        if not home_err or "!IsBlank(varContextError)" not in by_ctl.get(home_err[0], {}).get("Visible", ""):
+            e.append("%s: Home must show the Get User Context error (a label with Text varContextError, visible when it is not blank)." % tag)
+        if "varContextLoaded" not in onstart_ or not re.search(r'varContextLoaded, [^\n]*\.status = "Loaded"', onstart_):
+            e.append("%s: varContextLoaded must require status Loaded from EELP Get User Context." % tag)
+    # submit and cancel controls, attachments, creation of requests
+    for scr, ctl, ctype, prop, f in forms:
+        if ctype != "Button" or prop != "Text":
+            continue
+        label = f.strip().strip('"')
+        osel = by_ctl.get(ctl, {}).get("OnSelect", "").strip()
+        named = re.match(r"^btn(\w*?)(Submit|Cancel)", ctl)
+        if named and not label.startswith(("Submit", "Cancel")):
+            label = named.group(2) + " (by name)"
+        if not label.startswith(("Submit", "Cancel")) or NAV_ONLY.match(osel):
+            continue
+        cs = app_flow_calls(osel)
+        if label.startswith("Cancel") and not any(c["flow"] == "EELPRequestAction" and c["args"] and c["args"][-1] == '"Cancel"' for c in cs):
+            e.append("%s: %s (%s) does not cancel through EELP Request Action." % (tag, ctl, label))
+        if label.startswith("Submit") and not any((c["flow"] == "EELPRequestAction" and c["args"] and c["args"][-1] == '"Submit"') or c["flow"] == "EELPSubmitDocument" for c in cs):
+            e.append("%s: %s (%s) does not submit through EELP Request Action or EELP Submit Document." % (tag, ctl, label))
+    for scr, ctl, ctype, prop, f in forms:
+        if ctype == "Attachments (modern)" and prop in ("MaxAttachments",):
+            used = [c for c in calls if c["screen"] == scr and c["flow"] in ("EELPAttachFile", "EELPSubmitDocument") and any("First(%s.Attachments).Value" % ctl in a for a in (c["args"] or []))]
+            if not used:
+                e.append("%s: attachments control %s on %s is not passed to EELP Attach File or EELP Submit Document." % (tag, ctl, scr))
+    submits = {l_ for l_ in facts.get("EELPRequestAction", {}).get("cases", set()) if any(n.startswith("Condition_Submit_%s_From_Draft" % l_.replace(" ", "")) for n in facts["EELPRequestAction"]["actions"])}
+    for scr, ctl, ctype, prop, f in forms:
+        for m in re.finditer(r"Patch\(('[^']+'), Defaults\(\1\), \{", no_comments(f)):
+            T = list_of_table(m.group(1))
+            if T not in REQUEST_LISTS:
+                continue
+            rec, _ = call_args(f, m.end())
+            body = no_comments(f)[m.end():]
+            st_field = next(l_["status"] for l_ in S.LISTS if l_["title"] == T)
+            sm = re.search(r'\b%s: \{Value: "(\w+)"\}' % st_field, body) or re.search(r"'%s': LookUp\(Choices\([^)]*\), Value = \"(\w+)\"\)" % re.escape(S.FIELDS[st_field]["d"]), body)
+            status = sm.group(1) if sm else None
+            after_ = no_comments(f)[m.end():]
+            ra_submit = 'EELPRequestAction.Run("%s", varSavedId, "Submit")' % T in after_
+            if T in submits or T == "Document Approvals":
+                if status != "Draft":
+                    e.append("%s %s: %s is created with status %s; the request must be saved as Draft and submitted by %s." % (tag, ctl, T, status, "EELP Submit Document" if T == "Document Approvals" else "EELP Request Action"))
+                if T == "Document Approvals" and "EELPSubmitDocument.Run(varSavedId" not in after_:
+                    e.append("%s %s: the Document Approvals draft is never submitted with EELP Submit Document." % (tag, ctl))
+                if T != "Document Approvals" and not ra_submit:
+                    e.append("%s %s: the %s draft is never submitted with EELP Request Action." % (tag, ctl, T))
+            elif ra_submit:
+                e.append("%s %s: EELP Request Action has no Submit transition for %s." % (tag, ctl, T))
+        for T in REQUEST_LISTS:
+            st_field = next(l_["status"] for l_ in S.LISTS if l_["title"] == T)
+            for m in re.finditer(r"\b(?:%s: \{Value: |'%s': LookUp\(Choices\([^)]*\), Value = )\"(Submitted|Cancelled|Approved|Rejected)\"" % (st_field, re.escape(S.FIELDS[st_field]["d"])), no_comments(f)):
+                if "Defaults(" not in no_comments(f)[max(0, m.start() - 4000):m.start()].split("Patch(")[-1]:
+                    e.append("%s %s: writes %s status %s directly; requesters change status only through EELP Request Action." % (tag, ctl, T, m.group(1)))
+    return e, calls
+
+
+def wiring_rows(calls):
+    rows = []
+    for c in calls:
+        var = re.search(r"Set\((var\w+), IfError\($", c["text"][:c["start"]])
+        ok = re.findall(r"\b%s\.status (?:=|<>) \"(\w+)\"" % var.group(1), c["text"][c["end"]:]) if var else []
+        loc = "App.OnStart" if c["control"] == "App" else "%s.%s" % (c["control"], c["prop"])
+        rows.append((c["screen"], c["flow"], c["control"], loc, ", ".join(c["args"] or []), "%s.status = \"%s\"" % (var.group(1) if var else "?", APP_FLOW_SUCCESS.get(c["flow"]) if APP_FLOW_SUCCESS.get(c["flow"]) in ok else (ok[0] if ok else "?"))))
+    return rows
+
+
+FLOW_DISPLAY = {"EELPGetUserContext": "EELP Get User Context", "EELPRequestAction": "EELP Request Action", "EELPAttachFile": "EELP Attach File", "EELPSubmitDocument": "EELP Submit Document"}
+
+
+def check_wiring_doc(doc, calls, screens_):
+    e = []
+    sec2 = re.search(r"^## 2\. Wiring matrix\n(.*?)(?=^## 3\.)", doc, re.S | re.M)
+    sec3 = re.search(r"^## 3\. Coverage[^\n]*\n(.*?)(?=^## 4\.)", doc, re.S | re.M)
+    if not sec2 or not sec3:
+        return ["docs/app-flow-wiring.md lacks the wiring matrix (section 2) or the coverage table (section 3)."]
+    inv = {v: k for k, v in FLOW_DISPLAY.items()}
+    doc_rows = []
+    for line in sec2.group(1).splitlines():
+        cells = [x.strip() for x in re.split(r"(?<!\\)\|", line)[1:-1]]
+        if len(cells) != 9 or not cells[0].isdigit():
+            continue
+        ctl = re.match(r"`?(\w+)`?", cells[3]).group(1)
+        doc_rows.append((cells[1], inv.get(cells[2], cells[2]), ctl, cells[4].strip("`"), "" if cells[5] == "none" else cells[5].strip("`").replace("\\|", "|"), cells[6].strip("`")))
+        if not cells[7] or not cells[8]:
+            e.append("docs/app-flow-wiring.md row %s has no success or failure behaviour." % cells[0])
+    spec_rows = wiring_rows(calls)
+    for r in sorted(set(spec_rows) - set(doc_rows)):
+        e.append("docs/app-flow-wiring.md wiring matrix lacks the call %s." % (r,))
+    for r in sorted(set(doc_rows) - set(spec_rows)):
+        e.append("docs/app-flow-wiring.md wiring matrix lists %s, which is not in the app specification." % (r,))
+    if len(doc_rows) != len(spec_rows):
+        e.append("docs/app-flow-wiring.md wiring matrix has %d rows; the specification has %d calls." % (len(doc_rows), len(spec_rows)))
+    head = re.search(r"^\| Screen \| (.+) \|$", sec3.group(1), re.M)
+    flows_ = [inv.get(x.strip()) for x in head.group(1).split(" | ")] if head else []
+    if set(flows_) != set(FLOW_DISPLAY):
+        e.append("docs/app-flow-wiring.md coverage table must have one column per child flow.")
+        return e
+    seen = set()
+    for line in sec3.group(1).splitlines():
+        m = re.match(r"^\| .*?\(`(\w+)`\) \| (.+) \|$", line)
+        if not m:
+            continue
+        scr = m.group(1)
+        seen.add(scr)
+        for key, cell in zip(flows_, m.group(2).split(" | ")):
+            have = {c["control"] for c in calls if c["screen"] == scr and c["flow"] == key}
+            if cell.startswith("Called: "):
+                listed_ = set(re.findall(r"`(\w+)`", cell))
+                if listed_ != have:
+                    e.append("docs/app-flow-wiring.md coverage %s x %s lists %s; the specification calls it from %s." % (scr, FLOW_DISPLAY[key], sorted(listed_), sorted(have) or "nowhere"))
+            elif cell.startswith("Not needed: ") and len(cell) > 20:
+                if have:
+                    e.append("docs/app-flow-wiring.md coverage %s x %s says not needed, but %s call it." % (scr, FLOW_DISPLAY[key], sorted(have)))
+            else:
+                e.append("docs/app-flow-wiring.md coverage %s x %s must be 'Called: ...' or 'Not needed: <reason>'." % (scr, FLOW_DISPLAY[key]))
+    if seen != set(screens_) | {"App"}:
+        e.append("docs/app-flow-wiring.md coverage table screens differ from the specification: %s" % sorted(seen ^ (set(screens_) | {"App"})))
+    return e
+
+
+wiring_calls = {}
+for mode, spec in specs.items():
+    errs_, calls_ = check_wiring("app/" + SPECS[mode], spec, flow_defs["dataverse"] if mode == "DV" else sp_defs)
+    for x in errs_:
+        err(x)
+    wiring_calls[mode] = calls_
+if len({tuple(wiring_rows(c)) for c in wiring_calls.values()}) > 1:
+    err("The three app specifications call the child flows differently; only the loader and the write formulas may differ.")
+if "SP" in specs:
+    stats["child flow calls checked per specification"] = len(wiring_calls["SP"])
+    if exists("docs", "app-flow-wiring.md"):
+        scr_ = re.findall(r"^### 8\.\d+ .+? \(`(scr\w+)`\)", specs["SP"], re.M)
+        for x in check_wiring_doc(read("docs", "app-flow-wiring.md"), wiring_calls["SP"], scr_):
+            err(x)
+    else:
+        err("docs/app-flow-wiring.md is missing.")
+    # mutation self-tests: each broken wiring must be reported
+    base_ = specs["SP"]
+    MUTATIONS = [  # (defect, text, replacement, part of the expected error)
+        ("Request Action removed from the new hire submission", 'EELPRequestAction.Run("New Hire Requests", varSavedId, "Submit")', 'Blank()', "never submitted with EELP Request Action"),
+        ("IfError removed around Attach File", 'Set(varAttachResult, IfError(EELPAttachFile.Run(', 'Set(varAttachResult, (EELPAttachFile.Run(', "must be called as Set(<result>, IfError(EELPAttachFile.Run"),
+        ("wrong list passed to Attach File", 'EELPAttachFile.Run("Leave Requests"', 'EELPAttachFile.Run("Leave Request"', "does not accept the list"),
+        ("Get User Context removed from App.OnStart", 'Set(varContext, IfError(EELPGetUserContext.Run(), Blank()));\nSet(varContextLoaded', 'Set(varContext, Blank());\nSet(varContextLoaded', "must call EELPGetUserContext.Run() inside IfError"),
+        ("result check changed to a status the flow never returns", 'varActionResult.status = "Completed"', 'varActionResult.status = "Done"', "which EELPRequestAction never returns"),
+        ("cancel action sent as Submit", 'EELPRequestAction.Run("Visitors", ThisItem.ItemId, "Cancel")', 'EELPRequestAction.Run("Visitors", ThisItem.ItemId, "Submit")', "has no \"Submit\" transition for Visitors"),
+        ("Submit Document called with a missing parameter", 'EELPSubmitDocument.Run(varSavedId, {file:', 'EELPSubmitDocument.Run({file:', "takes 2 parameter(s)"),
+        ("new hire created as Submitted", 'EelpRequestStatus: {Value: "Draft"}', 'EelpRequestStatus: {Value: "Submitted"}', "is created with status Submitted"),
+        ("Get User Context error hidden on Home", "**Visible**\n```powerfx\n!IsBlank(varContextError)\n```", "**Visible**\n```powerfx\nfalse\n```", "Home must show the Get User Context error"),
+        ("Cancel claim sends the leave list", 'EELPRequestAction.Run("Expense Claims", ThisItem.ItemId, "Cancel")', 'EELPRequestAction.Run("Leave Requests", ThisItem.ItemId, "Cancel")', "but the button sits in galExpense_Rq"),
+        ("fallback record without filename", '{status: "Error", message: FirstError.Message, filename: ""})),\n      Set(varAttachResult', '{status: "Error", message: FirstError.Message})),\n      Set(varAttachResult', "the IfError fallback of EELPAttachFile has the keys"),
+        ("failure branch clears the new hire form", 'Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "Draft"',
+         'Reset(txtNewHireName_Ob); Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "Draft"',
+         "resets the form or navigates away"),
+    ]
+    n_mut = 0
+    for what, a_, b_, expect_ in MUTATIONS:
+        if a_ not in base_:
+            err("Wiring self-test '%s' could not be applied (the specification text changed)." % what)
+            continue
+        got_ = check_wiring("self-test", base_.replace(a_, b_), sp_defs)[0]
+        if not any(expect_ in g for g in got_):
+            err("Wiring self-test: %s was not detected (expected an error containing '%s', got %s)." % (what, expect_, got_[:2]))
+        n_mut += 1
+    if exists("docs", "app-flow-wiring.md"):
+        doc_mut = read("docs", "app-flow-wiring.md").replace('`"Leave Requests", varSavedId, "Submit"`', '`"Leave Requests", varSavedId, "Cancel"`', 1)
+        if not check_wiring_doc(doc_mut, wiring_calls["SP"], re.findall(r"^### 8\.\d+ .+? \(`(scr\w+)`\)", specs["SP"], re.M)):
+            err("Wiring self-test: a wrong parameter in docs/app-flow-wiring.md was not detected.")
+        n_mut += 1
+    stats["child flow wiring self-tests"] = n_mut
+
+# scenarios of the child flows: the named end-to-end runs exist, follow the app's call order, assert after every app call,
+# and call the flows with parameters the app actually uses
+E2E_REQUIRED = {"E2E-OB-01": "onboarding full approval", "E2E-OPS-01": "operations maintenance success", "E2E-LV-01": "submit and cancel through Request Action"}
+FAILURE_PATHS = {"UC-03": "get-user-context.json", "RA-10": "request-action.json", "AT-06": "attach-file.json", "SD-05": "submit-document.json"}
+app_params = {(c["flow"], tuple((c["args"] or [])[i] for i in ((0, 2) if c["flow"] == "EELPRequestAction" else (0,) if c["flow"] == "EELPAttachFile" else ()))) for c in wiring_calls.get("SP", [])}
+by_file = {v: k for k, v in APP_FLOW_FILES.items()}
+for cid, fn in FAILURE_PATHS.items():
+    c_ = by_id.get(cid)
+    if not c_ or not c_.get("failures") or not any(st.get("run") == fn and "inputs" in st for st in c_["steps"]) \
+            or not any(ex.get("response", {}).get("status") == "Error" for ex in c_["expect"]):
+        err("Flow scenario %s must inject a failure into %s and expect status Error in the response to the app." % (cid, fn))
+def check_e2e(cid, c_):
+    """The end-to-end scenario follows the app: Get User Context first, an assert after every app call, app parameters only."""
+    out = []
+    steps_ = c_["steps"]
+    pa = [(n, st) for n, st in enumerate(steps_) if "inputs" in st]
+    if not pa or pa[0][1]["run"] != "get-user-context.json" or any("run" in st or "create" in st for st in steps_[:pa[0][0]]):
+        out.append("Flow scenario %s must start with EELP Get User Context, as App.OnStart does." % cid)
+    need = {"get-user-context.json", "request-action.json", "attach-file.json", "submit-document.json"} if cid != "E2E-LV-01" else {"get-user-context.json", "request-action.json", "attach-file.json"}
+    if not need <= {st["run"] for _, st in pa}:
+        out.append("Flow scenario %s must call %s." % (cid, ", ".join(sorted(need - {st["run"] for _, st in pa}))))
+    for n, st in pa:
+        nxt = steps_[n + 1] if n + 1 < len(steps_) else {}
+        if "assert" not in nxt or not any("response" in ex for ex in nxt["assert"]):
+            out.append("Flow scenario %s step %d (%s) is not followed by an assert of the response." % (cid, n + 1, st["run"]))
+            continue
+        status_ = next(ex["response"].get("status") for ex in nxt["assert"] if "response" in ex)
+        key_ = by_file[st["run"]]
+        inp = st["inputs"]
+        sig = (key_, tuple('"%s"' % inp[k] for k in (("text", "text_2") if key_ == "EELPRequestAction" else ("text",) if key_ == "EELPAttachFile" else ())))
+        if status_ == APP_FLOW_SUCCESS[key_] and sig not in app_params:
+            out.append("Flow scenario %s step %d calls %s with %s, which no control of the app does." % (cid, n + 1, key_, sig[1]))
+    for n, st in enumerate(steps_):
+        if ("run" in st and "inputs" not in st and not st.get("schedule")) or "poll" in st:
+            later = steps_[n + 1:]
+            if later and not any("assert" in x for x in later[:3]) and any("assert" in x for x in later):
+                out.append("Flow scenario %s step %d (%s) has no assert within the next steps." % (cid, n + 1, st.get("run") or st.get("poll")))
+    return out
+
+
+for cid, what in E2E_REQUIRED.items():
+    if cid not in by_id:
+        err("Flow scenario %s (%s) is missing." % (cid, what))
+        continue
+    for e_ in check_e2e(cid, by_id[cid]):
+        err(e_)
+if "E2E-OB-01" in by_id:  # self-test: a scenario call with a list that no control of the app uses must be reported
+    mut_ = _copy.deepcopy(by_id["E2E-OB-01"])
+    for st in mut_["steps"]:
+        if st.get("run") == "request-action.json":
+            st["inputs"]["text"] = "Visitors"
+    if not check_e2e("self-test E2E-OB-01", mut_):
+        err("Scenario self-test: a Request Action call with parameters no control uses was not detected.")
+    stats["child flow wiring self-tests"] = stats.get("child flow wiring self-tests", 0) + 1
+
+# items created by scenario steps are seed data too
+for c_ in cases:
+    rows_ = [(st["create"][0], "step %d (Title %r)" % (n, st["create"][1].get("Title")), st["create"][1]) for n, st in enumerate(c_["steps"], 1) if "create" in st]
+    for e_ in seed_row_errors("flow/test-cases.json %s" % c_["id"], rows_):
+        err(e_)
 
 # ================================================================== 6. icons
 import build_app_spec  # noqa: E402

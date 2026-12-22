@@ -3,6 +3,14 @@ import app_context as appctx
 from app_controls import *
 
 
+# when a requester may cancel; the same expression drives the button visibility and the guard in the formula.
+# EELP Request Action enforces the same transitions on the server (tools/flows_app.py REQUEST_ACTIONS).
+CANCEL_LEAVE_WHEN = 'ThisItem.Status = "Draft" || ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)'
+CANCEL_CLAIM_WHEN = 'ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"'
+CANCEL_NEWHIRE_WHEN = 'ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"'
+CANCEL_VISIT_WHEN = 'ThisItem.RegisteredBy = varUserEmail && (ThisItem.Status = "Submitted" || ThisItem.Status = "Expected")'
+
+
 def leave_submit():
     pairs = lambda status: [("Title", "varRef", "v"), ("EelpEmployeeEmail", "varUserEmail", "v"), ("EelpLeaveType", "ddLeaveType_Lv.Selected.Value", "c"),
                             ("EelpLeaveStart", "dpLeaveStart_Lv.SelectedDate", "v"), ("EelpLeaveEnd", "dpLeaveEnd_Lv.SelectedDate", "v"), ("EelpDays", "varLeaveDays", "v"),
@@ -12,11 +20,16 @@ def leave_submit():
     create = per_source(lambda s: lines(
         "If(%s, Set(varRef, varRef & \"-\" & Text(RandBetween(10, 99))));" % Src(T, s).ref_taken("varRef"),
         "Set(varSavedId, %s)" % Src(T, s).saved_id(Src(T, s).new(pairs('"Draft"')))))
-    after_ok = lines('Set(varActionResult, EELPRequestAction.Run("Leave Requests", varSavedId, "Submit"));',
-                     'If(varActionResult.status <> "Completed", Notify("Leave request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message, NotificationType.Warning),',
-                     'Collect(colLeaveRequests, {ItemId: varSavedId, Ref: varRef, LeaveType: ddLeaveType_Lv.Selected.Value, StartDate: dpLeaveStart_Lv.SelectedDate, EndDate: dpLeaveEnd_Lv.SelectedDate, Days: varLeaveDays, Reason: Trim(txtLeaveReason_Lv.Text), Status: "Submitted", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", DecisionBy: "", AuditNote: "", ModifiedOn: Now()});',
-                     'Notify("Leave request " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);',
-                     "Navigate(scrMyRequests, ScreenTransition.None))")
+    row = lambda status: ('{ItemId: varSavedId, Ref: varRef, LeaveType: ddLeaveType_Lv.Selected.Value, StartDate: dpLeaveStart_Lv.SelectedDate, EndDate: dpLeaveEnd_Lv.SelectedDate, Days: varLeaveDays, '
+                          'Reason: Trim(txtLeaveReason_Lv.Text), Status: "%s", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", DecisionBy: "", AuditNote: "", ModifiedOn: Now()}' % status)
+    keep_draft = "Collect(colLeaveRequests, %s)" % row("Draft")
+    after_ok = lines(request_action(T, "varSavedId", "Submit") + ";",
+                     'If(varActionResult.status <> "Completed",',
+                     "  " + keep_draft + ";",
+                     '  Notify("Leave request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Open My requests and select Submit draft to try again.", NotificationType.Warning),',
+                     "  Collect(colLeaveRequests, %s);" % row("Submitted"),
+                     '  Notify("Leave request " & varRef & " was sent to " & varManagerName & " for approval." & If(IsBlank(varAttachResult.filename), "", " Attached file: " & varAttachResult.filename & "."), NotificationType.Success);',
+                     "  Navigate(scrMyRequests, ScreenTransition.None))")
     return lines(
         "Select(btnLeaveRecalc_Lv);",
         "Set(varLeaveError, If(",
@@ -26,7 +39,7 @@ def leave_submit():
         '  dpLeaveEnd_Lv.SelectedDate < dpLeaveStart_Lv.SelectedDate, "The end date must not be earlier than the start date.",',
         '  dpLeaveStart_Lv.SelectedDate < varToday, "The start date must not be in the past.",',
         '  varLeaveDays < 1, "The selected period contains no working days.",',
-        '  varLeaveOverlap, "The selected period overlaps another leave request that is submitted or approved.",',
+        '  varLeaveOverlap, "The selected period overlaps another leave request that is a draft, submitted or approved. Submit or cancel an unsent draft under My requests.",',
         '  ddLeaveType_Lv.Selected.Value <> "Unpaid" && varLeaveDays > varLeaveAvailable, "Your available balance is " & Text(varLeaveAvailable) & " working days. Shorten the period or choose another leave type.",',
         '  CountRows(attLeave_Lv.Attachments) > 0 && !(' + TYPE_OK % "attLeave_Lv" + '), "Attach a PDF, JPG or PNG file.",',
         '  ""));',
@@ -37,7 +50,7 @@ def leave_submit():
         '  Set(varRef, "LV-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));',
         "  IfError(",
         "    " + indent(create, 4) + ";",
-        "    " + indent(attach_and_submit(T, "attLeave_Lv", "varSavedId", after_ok, "Leave request"), 4) + ",",
+        "    " + indent(attach_and_submit(T, "attLeave_Lv", "varSavedId", after_ok, "Leave request", keep_draft), 4) + ",",
         '    Notify("The leave request could not be saved. " & ' + ERR_TAIL + ', NotificationType.Error)',
         "  );",
         "  Set(varSubmitting, false)",
@@ -53,11 +66,16 @@ def expense_submit():
     create = per_source(lambda s: lines(
         "If(%s, Set(varRef, varRef & \"-\" & Text(RandBetween(10, 99))));" % Src(T, s).ref_taken("varRef"),
         "Set(varSavedId, %s)" % Src(T, s).saved_id(Src(T, s).new(pairs('"Draft"')))))
-    after_ok = lines('Set(varActionResult, EELPRequestAction.Run("Expense Claims", varSavedId, "Submit"));',
-                     'If(varActionResult.status <> "Completed", Notify("Expense claim " & varRef & " was saved as a draft but not submitted: " & varActionResult.message, NotificationType.Warning),',
-                     'Collect(colExpenseClaims, {ItemId: varSavedId, Ref: varRef, Category: ddExpenseCategory_Ex.Selected.Value, Amount: Value(txtExpenseAmount_Ex.Text), CurrencyCode: ddExpenseCurrency_Ex.Selected.Value, ExpenseDate: dpExpenseDate_Ex.SelectedDate, Notes: Trim(txtExpenseNotes_Ex.Text), Status: "Submitted", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", AuditNote: "", ModifiedOn: Now()});',
-                     'Notify("Expense claim " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);',
-                     "Navigate(scrMyRequests, ScreenTransition.None))")
+    row = lambda status: ('{ItemId: varSavedId, Ref: varRef, Category: ddExpenseCategory_Ex.Selected.Value, Amount: Value(txtExpenseAmount_Ex.Text), CurrencyCode: ddExpenseCurrency_Ex.Selected.Value, '
+                          'ExpenseDate: dpExpenseDate_Ex.SelectedDate, Notes: Trim(txtExpenseNotes_Ex.Text), Status: "%s", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", AuditNote: "", ModifiedOn: Now()}' % status)
+    keep_draft = "Collect(colExpenseClaims, %s)" % row("Draft")
+    after_ok = lines(request_action(T, "varSavedId", "Submit") + ";",
+                     'If(varActionResult.status <> "Completed",',
+                     "  " + keep_draft + ";",
+                     '  Notify("Expense claim " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Open My requests and select Submit draft to try again.", NotificationType.Warning),',
+                     "  Collect(colExpenseClaims, %s);" % row("Submitted"),
+                     '  Notify("Expense claim " & varRef & " was sent to " & varManagerName & " for approval." & If(IsBlank(varAttachResult.filename), "", " Attached receipt: " & varAttachResult.filename & "."), NotificationType.Success);',
+                     "  Navigate(scrMyRequests, ScreenTransition.None))")
     return lines(
         "Set(varExpenseError, If(",
         "  !varHasManager, " + NO_MANAGER + ",",
@@ -71,7 +89,7 @@ def expense_submit():
         '  Len(Trim(txtExpenseNotes_Ex.Text)) < 10, "Describe the business purpose in at least 10 characters.",',
         '  Value(txtExpenseAmount_Ex.Text) > LookUp(colThresholds, Code = ddExpenseCurrency_Ex.Selected.Value).Receipt && CountRows(attReceipt_Ex.Attachments) = 0, "A receipt is required for claims above " & Text(LookUp(colThresholds, Code = ddExpenseCurrency_Ex.Selected.Value).Receipt, If(ddExpenseCurrency_Ex.Selected.Value = "IDR", "#,##0", "#,##0.00")) & " " & ddExpenseCurrency_Ex.Selected.Value & ". Attach a PDF, JPG or PNG file.",',
         '  CountRows(attReceipt_Ex.Attachments) > 0 && !(' + TYPE_OK % "attReceipt_Ex" + '), "Attach the receipt as a PDF, JPG or PNG file.",',
-        '  CountRows(Filter(colExpenseClaims, Category = ddExpenseCategory_Ex.Selected.Value && Amount = Value(txtExpenseAmount_Ex.Text) && ExpenseDate = dpExpenseDate_Ex.SelectedDate && Status <> "Rejected" && Status <> "Cancelled")) > 0, "A claim with the same category, amount and date already exists.",',
+        '  CountRows(Filter(colExpenseClaims, Category = ddExpenseCategory_Ex.Selected.Value && Amount = Value(txtExpenseAmount_Ex.Text) && ExpenseDate = dpExpenseDate_Ex.SelectedDate && Status <> "Rejected" && Status <> "Cancelled")) > 0, "A claim with the same category, amount and date already exists. If it is an unsent draft, submit or cancel it under My requests.",',
         '  ""));',
         "If(",
         "  !IsBlank(varExpenseError),",
@@ -80,26 +98,59 @@ def expense_submit():
         '  Set(varRef, "EX-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));',
         "  IfError(",
         "    " + indent(create, 4) + ";",
-        "    " + indent(attach_and_submit(T, "attReceipt_Ex", "varSavedId", after_ok, "Expense claim"), 4) + ",",
+        "    " + indent(attach_and_submit(T, "attReceipt_Ex", "varSavedId", after_ok, "Expense claim", keep_draft), 4) + ",",
         '    Notify("The expense claim could not be saved. " & ' + ERR_TAIL + ', NotificationType.Error)',
         "  );",
         "  Set(varSubmitting, false)",
         ")")
 
 
-def cancel(T, field, allowed_expr, coll, label, approved_note=""):
+def cancel(T, allowed_expr, coll, label, approved_note="", upd='{Status: "Cancelled", ModifiedOn: Now()}', subject=None):
     """Requesters cannot edit their items; the EELP Request Action flow checks ownership and the transition."""
     return lines(
         "If(",
         "  !(%s)," % allowed_expr,
         '  Notify("This %s can no longer be cancelled. Current status: " & ThisItem.Status & ".", NotificationType.Warning),' % label,
-        '  Set(varActionResult, IfError(EELPRequestAction.Run("%s", ThisItem.ItemId, "Cancel"), {status: "Error", message: FirstError.Message}));' % T,
+        "  Set(varSubmitting, true);",
+        "  " + request_action(T, "ThisItem.ItemId", "Cancel") + ";",
         "  If(",
         '    varActionResult.status = "Completed",',
-        '    UpdateIf(%s, ItemId = ThisItem.ItemId, {Status: "Cancelled", ModifiedOn: Now()});' % coll,
-        '    Notify("%s " & ThisItem.Ref & " was cancelled.%s", NotificationType.Success),' % (label[0].upper() + label[1:], approved_note),
+        "    UpdateIf(%s, ItemId = ThisItem.ItemId, %s);" % (coll, upd),
+        '    Notify(%s & " was cancelled.%s", NotificationType.Success),' % (subject or '"%s " & ThisItem.Ref' % (label[0].upper() + label[1:]), approved_note),
         '    Notify("The %s was not cancelled: " & varActionResult.message, NotificationType.Warning)' % label,
-        "  )",
+        "  );",
+        "  Set(varSubmitting, false)",
+        ")")
+
+
+DRAFT_CHECKS = {  # checks of the form that still apply when a saved draft is submitted again (the flows check the rest)
+    "Leave Requests": [('ThisItem.StartDate < varToday', '"The start date of this draft is in the past. Cancel the draft and enter a new request."'),
+                       ('CountRows(Filter(colLeaveRequests, ItemId <> ThisItem.ItemId && (Status = "Submitted" || Status = "Approved") && StartDate <= ThisItem.EndDate && EndDate >= ThisItem.StartDate)) > 0',
+                        '"This draft overlaps another leave request that is submitted or approved. Cancel the draft or the other request."')],
+    "Expense Claims": [('ThisItem.ExpenseDate < DateAdd(varToday, -90, TimeUnit.Days)', '"Claims older than 90 days cannot be submitted. Contact Finance for an exception."')],
+    "New Hire Requests": [('ThisItem.StartDate < DateAdd(varToday, 5, TimeUnit.Days)', '"The start date of this draft is less than 5 days ahead. Cancel the draft and enter a new request with a later start date."')],
+}
+
+
+def submit_draft(T, coll, label, upd):
+    """A draft whose submission failed is submitted again from its list, without retyping. Repeats the form checks that
+    still apply; the approval flows repeat the manager, balance, receipt and reference checks on the server."""
+    return lines(
+        "If(",
+        '  ThisItem.Status <> "Draft",',
+        '  Notify("Only a draft %s can be submitted. Current status: " & ThisItem.Status & ".", NotificationType.Warning),' % label,
+        "  !varHasManager,",
+        "  Notify(" + NO_MANAGER + ", NotificationType.Warning),",
+        *["  %s,\n  Notify(%s, NotificationType.Warning)," % (c, m) for c, m in DRAFT_CHECKS[T]],
+        "  Set(varSubmitting, true);",
+        "  " + request_action(T, "ThisItem.ItemId", "Submit") + ";",
+        "  If(",
+        '    varActionResult.status = "Completed",',
+        "    UpdateIf(%s, ItemId = ThisItem.ItemId, %s);" % (coll, upd),
+        '    Notify("%s " & ThisItem.Ref & " was sent to " & varManagerName & " for approval.", NotificationType.Success),' % (label[0].upper() + label[1:]),
+        '    Notify("%s " & ThisItem.Ref & " was not submitted and stays a draft: " & varActionResult.message, NotificationType.Warning)' % (label[0].upper() + label[1:]),
+        "  );",
+        "  Set(varSubmitting, false)",
         ")")
 
 
@@ -107,8 +158,10 @@ def newhire_submit():
     T = "New Hire Requests"
     pairs = [("Title", "varRef", "v"), ("EelpEmployeeName", "Trim(txtNewHireName_Ob.Text)", "v"), ("EelpNewHireEmail", "Lower(Trim(txtNewHireEmail_Ob.Text))", "v"),
              ("EelpJobTitle", "Trim(txtJobTitle_Ob.Text)", "v"), ("EelpDepartment", "ddDepartment_Ob.Selected.Value", "c"), ("EelpHireStartDate", "dpHireStart_Ob.SelectedDate", "v"),
-             ("EelpManagerEmail", "varUserEmail", "v"), ("EelpApproverEmail", "varManagerEmail", "v"), ("EelpRequestStatus", '"Submitted"', "c"), ("EelpFlowStage", '"Not Started"', "c")]
+             ("EelpManagerEmail", "varUserEmail", "v"), ("EelpApproverEmail", "varManagerEmail", "v"), ("EelpRequestStatus", '"Draft"', "c"), ("EelpFlowStage", '"Not Started"', "c")]
     create = per_source(lambda s: lines("If(%s, Set(varRef, varRef & \"-\" & Text(RandBetween(10, 99))));" % Src(T, s).ref_taken("varRef"), "Set(varSavedId, %s)" % Src(T, s).saved_id(Src(T, s).new(pairs))))
+    row = lambda status: ('{ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, '
+                          'StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "%s", DecisionComment: "", ModifiedOn: Now()}' % status)
     return lines(
         "Set(varNewHireError, If(",
         "  !varHasManager, " + NO_MANAGER + ",",
@@ -117,6 +170,7 @@ def newhire_submit():
         '  Len(Trim(txtJobTitle_Ob.Text)) < 2, "Enter the job title.",',
         '  IsBlank(ddDepartment_Ob.Selected.Value), "Select the department.",',
         '  dpHireStart_Ob.SelectedDate < DateAdd(varToday, 5, TimeUnit.Days), "The start date must be at least 5 days ahead so that IT, Human Resources and Facilities can prepare.",',
+        '  CountRows(Filter(colNewHires, Status = "Draft" && Lower(EmployeeName) = Lower(Trim(txtNewHireName_Ob.Text)))) > 0, "An unsent draft for this employee exists. Submit or cancel it under My new hire requests.",',
         '  ""));',
         "If(",
         "  !IsBlank(varNewHireError),",
@@ -125,9 +179,15 @@ def newhire_submit():
         '  Set(varRef, "NH-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));',
         "  IfError(",
         "    " + indent(create, 4) + ";",
-        '    Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "Submitted", DecisionComment: "", ModifiedOn: Now()});',
-        '    Notify("New hire request " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);',
-        "    Reset(txtNewHireName_Ob); Reset(txtNewHireEmail_Ob); Reset(txtJobTitle_Ob); Reset(ddDepartment_Ob); Reset(dpHireStart_Ob),",
+        "    " + request_action(T, "varSavedId", "Submit") + ";",
+        "    If(",
+        '      varActionResult.status = "Completed",',
+        "      Collect(colNewHires, %s);" % row("Submitted"),
+        '      Notify("New hire request " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);',
+        "      Reset(txtNewHireName_Ob); Reset(txtNewHireEmail_Ob); Reset(txtJobTitle_Ob); Reset(ddDepartment_Ob); Reset(dpHireStart_Ob),",
+        "      Collect(colNewHires, %s);" % row("Draft"),
+        '      Notify("New hire request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Select Submit draft under My new hire requests to try again.", NotificationType.Warning)',
+        "    ),",
         '    Notify("The new hire request could not be saved. " & ' + ERR_TAIL + ', NotificationType.Error)',
         "  );",
         "  Set(varSubmitting, false)",
@@ -195,7 +255,7 @@ def register_visitor():
         "  Set(varSubmitting, true);",
         "  IfError(",
         "    " + indent(create, 4) + ";",
-        '    Collect(colVisitors, {ItemId: varSavedId, VisitorName: Trim(txtVisitorName_Vs.Text), Company: Trim(txtVisitorCompany_Vs.Text), HostEmail: Lower(cmbVisitorHost_Vs.Selected.Mail), VisitDate: dpVisitDate_Vs.SelectedDate, Purpose: Trim(txtVisitPurpose_Vs.Text), Status: "Submitted", BadgeNumber: "", ArrivalTime: Blank(), DepartureTime: Blank()});',
+        '    Collect(colVisitors, {ItemId: varSavedId, VisitorName: Trim(txtVisitorName_Vs.Text), Company: Trim(txtVisitorCompany_Vs.Text), HostEmail: Lower(cmbVisitorHost_Vs.Selected.Mail), VisitDate: dpVisitDate_Vs.SelectedDate, Purpose: Trim(txtVisitPurpose_Vs.Text), Status: "Submitted", BadgeNumber: "", ArrivalTime: Blank(), DepartureTime: Blank(), RegisteredBy: varUserEmail});',
         '    Notify(If(Lower(cmbVisitorHost_Vs.Selected.Mail) = varUserEmail, "The visit is registered and confirmed.", "The visit is registered. " & cmbVisitorHost_Vs.Selected.DisplayName & " has been asked to confirm the visit."), NotificationType.Success);',
         "    Reset(txtVisitorName_Vs); Reset(txtVisitorCompany_Vs); Reset(txtVisitPurpose_Vs); Reset(chkPrivacy_Vs),",
         '    Notify("The visit could not be registered. " & ' + ERR_TAIL + ', NotificationType.Error)',
@@ -246,13 +306,13 @@ def doc_submit():
         '  Set(varRef, "DA-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));',
         "  IfError(",
         "    " + indent(create, 4) + ";",
-        "    Set(varDocResult, EELPSubmitDocument.Run(varSavedId, {file: {contentBytes: First(attDocument_Dc.Attachments).Value, name: First(attDocument_Dc.Attachments).Name}}));",
+        "    " + run_flow("varDocResult", "EELPSubmitDocument.Run(varSavedId, {file: {contentBytes: First(attDocument_Dc.Attachments).Value, name: First(attDocument_Dc.Attachments).Name}})", ', filename: ""') + ";",
         "    If(",
         '      varDocResult.status = "Submitted",',
         '      Collect(colDocuments, {ItemId: varSavedId, Title: Trim(txtDocTitle_Dc.Text), Ref: varRef, DocumentType: ddDocType_Dc.Selected.Value, Department: ddDocDepartment_Dc.Selected.Value, Version: Trim(txtDocVersion_Dc.Text), ExpiryDate: dpDocExpiry_Dc.SelectedDate, ApproverEmail: varDocApprover, Status: "Submitted", DecisionComment: "", ModifiedOn: Now()});',
-        '      Notify("The document was stored in the " & ddDocDepartment_Dc.Selected.Value & " folder and sent to " & varDocApprover & " for approval.", NotificationType.Success);',
+        '      Notify("The document was stored in the " & ddDocDepartment_Dc.Selected.Value & " folder as " & varDocResult.filename & " and sent to " & varDocApprover & " for approval.", NotificationType.Success);',
         "      Reset(txtDocTitle_Dc); Reset(ddDocType_Dc); Reset(ddDocDepartment_Dc); Reset(txtDocVersion_Dc); Reset(dpDocExpiry_Dc); Reset(attDocument_Dc); Set(varDocApprover, \"\"),",
-        '      Notify("The document was saved as a draft and not sent: " & varDocResult.message, NotificationType.Warning)',
+        '      Notify("The document was saved as a draft and not sent: " & varDocResult.message & " Your entries are kept; correct them and submit again.", NotificationType.Warning)',
         "    ),",
         '    Notify("The document could not be submitted. " & ' + ERR_TAIL + ', NotificationType.Error)',
         "  );",
@@ -260,8 +320,41 @@ def doc_submit():
         ")")
 
 
-def onstart():
+def nav_table():
     nav = ",\n".join('  {Key: "%s", Label: "%s", Icon: %s, Primary: %s, Show: %s}' % (k, l, M(ic), "true" if p else "false", v) for k, l, ic, _, v, p in NAV)
+    return "ClearCollect(colNavItems, Filter(Table(\n%s\n), Show))" % nav
+
+
+CONTEXT_ERROR = ('"EELP could not confirm your group membership, so the screens for managers, Human Resources, Finance and administrators are hidden and default settings are in use. '
+                 'Select Refresh to try again. If the problem continues, contact the EELP Administrators group and quote this detail: " & '
+                 'Coalesce(varContext.message, "EELP Get User Context did not respond.")')
+
+
+def context_block():
+    """EELP Get User Context: configuration and EELP group membership. Run by App.OnStart and, while the roles are
+    unconfirmed, by Refresh. On an error or an empty result no role is granted and Home shows varContextError."""
+    return lines(
+        "Set(varContext, IfError(EELPGetUserContext.Run(), Blank()));",
+        'Set(varContextLoaded, !IsBlank(varContext) && varContext.status = "Loaded");',
+        'Set(varContextError, If(varContextLoaded, "", %s));' % CONTEXT_ERROR,
+        'Set(varHrMailbox, Coalesce(varContext.hrmailbox, "the Human Resources service desk"));',
+        'Set(varApprovalsUrl, Coalesce(varContext.approvalscenterurl, "https://make.powerautomate.com/approvals/received"));',
+        'Set(varThresholdText, Coalesce(varContext.expensethresholds, "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"));',
+        'ClearCollect(colThresholds, ForAll(Split(varThresholdText, ";") As t, With({p: Split(t.Value, ":")}, {Code: Index(p, 1).Value, Receipt: Value(Index(p, 2).Value), Finance: Value(Index(p, 3).Value)})));',
+        'Set(varMaxAttachmentMb, Value(Coalesce(varContext.maxattachmentmegabytes, "10")));',
+        'Set(varIsHr, varContextLoaded && varContext.ishr = "true");', 'Set(varIsFinance, varContextLoaded && varContext.isfinance = "true");',
+        'Set(varIsAdministrator, varContextLoaded && varContext.isadministrator = "true");', 'Set(varIsManager, varContextLoaded && (varContext.ismanager = "true" || varIsHr));',
+        "Set(varCanViewOperations, varIsHr || varIsFinance || varIsAdministrator)")
+
+
+def reload_formula():
+    """Refresh: retries EELP Get User Context while the roles are unconfirmed, rebuilds the navigation, then reloads the collections."""
+    return lines("If(", "  !varContextLoaded,", "  " + indent(context_block(), 2) + ";", "  " + indent(nav_table(), 2), ");",
+                 load_block() + ";",
+                 'If(IsBlank(varLoadError), Notify(If(varContextLoaded, "Your data is up to date.", "Your data is up to date, but your EELP roles are still unconfirmed."), If(varContextLoaded, NotificationType.Success, NotificationType.Warning)))')
+
+
+def onstart():
     first = ['// 1. Data source switch. Single configuration point: "SharePoint" (default) or "Dataverse".', 'Set(varDataSource, "SharePoint");'] if appctx.MODE == "ALL" else \
             ["// 1. Data source: %s. This build has no data source switch." % sel("", "SharePoint Online", "Microsoft Dataverse")]
     return lines(*first,
@@ -276,20 +369,12 @@ def onstart():
                  'Set(varManagerName, Coalesce(varManager.displayName, varManagerEmail));',
                  "Set(varHasManager, !IsBlank(varManagerEmail) && varManagerEmail <> varUserEmail);",
                  "// 5. Configuration and group membership from the EELP Get User Context flow (environment variables, EELP groups).",
-                 'Set(varContext, IfError(EELPGetUserContext.Run(), Blank()));',
-                 "Set(varContextLoaded, !IsBlank(varContext));",
-                 'Set(varHrMailbox, Coalesce(varContext.hrmailbox, "the Human Resources service desk"));',
-                 'Set(varApprovalsUrl, Coalesce(varContext.approvalscenterurl, "https://make.powerautomate.com/approvals/received"));',
-                 'Set(varThresholdText, Coalesce(varContext.expensethresholds, "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"));',
-                 'ClearCollect(colThresholds, ForAll(Split(varThresholdText, ";") As t, With({p: Split(t.Value, ":")}, {Code: Index(p, 1).Value, Receipt: Value(Index(p, 2).Value), Finance: Value(Index(p, 3).Value)})));',
-                 'Set(varMaxAttachmentMb, Value(Coalesce(varContext.maxattachmentmegabytes, "10")));',
+                 "//    An error or an empty result grants no role; Home shows varContextError and Refresh retries the flow.",
+                 context_block() + ";",
                  "Set(varVisitorRetentionDays, 30);",
-                 'Set(varIsHr, varContext.ishr = "true");', 'Set(varIsFinance, varContext.isfinance = "true");',
-                 'Set(varIsAdministrator, varContext.isadministrator = "true");', 'Set(varIsManager, varContext.ismanager = "true" || varIsHr);',
-                 "Set(varCanViewOperations, varIsHr || varIsFinance || varIsAdministrator);",
                  'Set(varActiveScreen, "Home");', "Set(varSubmitting, false);",
                  'Set(varLeaveError, ""); Set(varExpenseError, ""); Set(varNewHireError, ""); Set(varAssetError, ""); Set(varVisitorError, ""); Set(varDocError, "");',
                  "// 6. Navigation: screens a user may not use are not listed.",
-                 "ClearCollect(colNavItems, Filter(Table(\n%s\n), Show));" % nav,
+                 nav_table() + ";",
                  "// 7. Load collections (identical to the Refresh action).",
                  load_block())

@@ -4,7 +4,7 @@
   "properties": {
     "displayName": "EELP Submit Document",
     "state": "Stopped",
-    "description": "Called by EELP. Stores the document in the department folder, restricts contract files to Human Resources, links the file to the Document Approvals item and submits it for approval. Dataverse variant.",
+    "description": "Called by EELP. Stores the document in the department folder, restricts contract files to Human Resources, links the file to the Document Approvals item, submits it for approval and returns the stored file name. Dataverse variant.",
     "connectionReferences": {
       "shared_commondataserviceforapps": {
         "runtimeSource": "embedded",
@@ -490,7 +490,8 @@
                         "statusCode": 200,
                         "body": {
                           "status": "Submitted",
-                          "message": "The document was stored and sent for approval."
+                          "message": "The document was stored and sent for approval.",
+                          "filename": "@concat(body('Get_Request')?['eelp_requestref'], '-', triggerBody()?['file']?['name'])"
                         },
                         "schema": {
                           "type": "object",
@@ -502,6 +503,11 @@
                             },
                             "message": {
                               "title": "message",
+                              "x-ms-dynamically-added": true,
+                              "type": "string"
+                            },
+                            "filename": {
+                              "title": "filename",
                               "x-ms-dynamically-added": true,
                               "type": "string"
                             }
@@ -524,7 +530,8 @@
                           "statusCode": 200,
                           "body": {
                             "status": "Denied",
-                            "message": "Only the submitter can send a draft document for approval."
+                            "message": "Only the submitter can send a draft document for approval.",
+                            "filename": ""
                           },
                           "schema": {
                             "type": "object",
@@ -536,6 +543,11 @@
                               },
                               "message": {
                                 "title": "message",
+                                "x-ms-dynamically-added": true,
+                                "type": "string"
+                              },
+                              "filename": {
+                                "title": "filename",
                                 "x-ms-dynamically-added": true,
                                 "type": "string"
                               }
@@ -561,7 +573,8 @@
                       "statusCode": 200,
                       "body": {
                         "status": "Rejected",
-                        "message": "Only PDF, DOCX, XLSX and PPTX documents are accepted."
+                        "message": "Only PDF, DOCX, XLSX and PPTX documents are accepted.",
+                        "filename": ""
                       },
                       "schema": {
                         "type": "object",
@@ -573,6 +586,11 @@
                           },
                           "message": {
                             "title": "message",
+                            "x-ms-dynamically-added": true,
+                            "type": "string"
+                          },
+                          "filename": {
+                            "title": "filename",
                             "x-ms-dynamically-added": true,
                             "type": "string"
                           }
@@ -631,7 +649,8 @@
                 "statusCode": 200,
                 "body": {
                   "status": "Error",
-                  "message": "The document could not be stored. Try again or contact the EELP Administrators group."
+                  "message": "The document could not be stored. Try again or contact the EELP Administrators group.",
+                  "filename": ""
                 },
                 "schema": {
                   "type": "object",
@@ -643,6 +662,11 @@
                     },
                     "message": {
                       "title": "message",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "filename": {
+                      "title": "filename",
                       "x-ms-dynamically-added": true,
                       "type": "string"
                     }

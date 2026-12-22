@@ -15,11 +15,15 @@ from app_theme import _lum  # noqa: F401  (kept importable as before)
 
 
 def resolve(formula):
-    reload = load_block() + ';\nIf(IsBlank(varLoadError), Notify("Your data is up to date.", NotificationType.Success))'
-    table = {"@RELOAD": reload, "@LEAVE_SUBMIT": leave_submit(), "@EXPENSE_SUBMIT": expense_submit(),
-             "@CANCEL_LEAVE": cancel("Leave Requests", "EelpLeaveStatus", 'ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)', "colLeaveRequests", "leave request",
+    table = {"@RELOAD": reload_formula(), "@LEAVE_SUBMIT": leave_submit(), "@EXPENSE_SUBMIT": expense_submit(),
+             "@CANCEL_LEAVE": cancel("Leave Requests", CANCEL_LEAVE_WHEN, "colLeaveRequests", "leave request",
                                      '" & If(ThisItem.Status = "Approved", " Your balance will be restored within a few minutes.", "") & "'),
-             "@CANCEL_CLAIM": cancel("Expense Claims", "EelpExpenseStatus", 'ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"', "colExpenseClaims", "expense claim"),
+             "@CANCEL_CLAIM": cancel("Expense Claims", CANCEL_CLAIM_WHEN, "colExpenseClaims", "expense claim"),
+             "@CANCEL_NEWHIRE": cancel("New Hire Requests", CANCEL_NEWHIRE_WHEN, "colNewHires", "new hire request"),
+             "@CANCEL_VISIT": cancel("Visitors", CANCEL_VISIT_WHEN, "colVisitors", "visit", upd='{Status: "Cancelled"}', subject='"The visit of " & ThisItem.VisitorName'),
+             "@SUBMIT_DRAFT_LEAVE": submit_draft("Leave Requests", "colLeaveRequests", "leave request", '{Status: "Submitted", Stage: "Not Started", ModifiedOn: Now()}'),
+             "@SUBMIT_DRAFT_CLAIM": submit_draft("Expense Claims", "colExpenseClaims", "expense claim", '{Status: "Submitted", Stage: "Not Started", ModifiedOn: Now()}'),
+             "@SUBMIT_DRAFT_NEWHIRE": submit_draft("New Hire Requests", "colNewHires", "new hire request", '{Status: "Submitted", ModifiedOn: Now()}'),
              "@NEWHIRE_SUBMIT": newhire_submit(), "@SAVE_TASK": save_task(), "@ASSIGN_ASSET": assign_asset(),
              "@RETURN_ASSET": close_assignment("Returned", '"Returned on " & Text(varToday, "yyyy-mm-dd") & ". Condition: " & Coalesce(Trim(txtReturnNote_As.Text), "not stated")', "returned", "return"),
              "@LOST_ASSET": close_assignment("Lost", '"Reported lost by " & varUserEmail & " on " & Text(varToday, "yyyy-mm-dd")', "lost", "loss"),
@@ -172,7 +176,7 @@ def generate():
                     ("colMyAssets", "ItemId, AssetTag, AssetName, Category, SerialNumber, AssignedDate, ReturnDate, Status"),
                     ("colAvailableAssets", "AssetTag, AssetName, Category (administrators only)"),
                     ("colActiveAssignments", "ItemId, Ref, AssetTag, AssigneeEmail, AssignedDate (administrators only)"),
-                    ("colVisitors", "ItemId, VisitorName, Company, HostEmail, VisitDate, Purpose, Status, BadgeNumber, ArrivalTime, DepartureTime"),
+                    ("colVisitors", "ItemId, VisitorName, Company, HostEmail, VisitDate, Purpose, Status, BadgeNumber, ArrivalTime, DepartureTime, RegisteredBy (item author, the owner checked by EELP Request Action)"),
                     ("colNewHires", "ItemId, Ref, EmployeeName, JobTitle, Department, StartDate, ApproverEmail, Status, DecisionComment, ModifiedOn"),
                     ("colTasks", "ItemId, TaskName, RequestRef, Category, Status, DueDate"),
                     ("colDocuments", "ItemId, Title, Ref, DocumentType, Department, Version, ExpiryDate, ApproverEmail, Status, DecisionComment, ModifiedOn"),
@@ -192,6 +196,9 @@ def generate():
       "Each approval flow re-reads the manager with Get manager (V2) and stops a request whose recorded approver differs, with status Error and an audit note.")
     w()
     w("Operations overview gate: `varCanViewOperations` is set in `App.OnStart` from EELP group membership returned by `EELPGetUserContext`. The gate only hides navigation; the Operations Counters data is readable only by EELP HR, EELP Finance and EELP Administrators.")
+    w()
+    w("User context failure: when `EELPGetUserContext` fails, returns nothing or returns status Error, `varContextLoaded` is false, no role is granted, configuration falls back to the defaults in `App.OnStart`, "
+      "Home shows `varContextError` (`lblContextError_Hm`), and Refresh (`btnReload_Hm`) runs the flow again and rebuilds the navigation.")
     w()
     w("## 7. Data source")
     w()
@@ -294,6 +301,10 @@ def generate():
         ("Submit a document whose type and department have no matrix rule.", "A warning asks Human Resources to add a rule; nothing is saved."),
         ("Record an asset return as an administrator.", "The assignment is Returned; within minutes the asset is Available."),
         ("Disconnect the data source and select Refresh.", "An error notification asks the user to retry and names the EELP Administrators group; Administration shows the error text."),
+        ("Turn off the EELP Get User Context flow and open EELP as a member of EELP HR.", "Home states that the group membership could not be confirmed; Onboarding, Operations overview and Administration are not listed. Turn the flow on and select Refresh: the screens appear."),
+        ("Turn off the EELP Request Action flow and submit a valid leave request.", "A warning says the request was saved as a draft but not submitted; the form keeps every entry. My requests lists the draft with Submit draft; after the flow is turned on, Submit draft sends it for approval."),
+        ("Register a visitor for another host, then select Cancel visit.", "Status Cancelled. A user who did not register the visit sees no Cancel visit button, and EELP Request Action refuses the change."),
+        ("Save a new hire request while EELP Request Action is turned off, then cancel the draft.", "The draft is listed under My new hire requests with Submit draft and Cancel request; Cancel request sets it to Cancelled."),
     ]
     if appctx.MODE == "ALL":
         tests.append(("Switch `varDataSource` to `\"Dataverse\"` after migration and repeat tests 1 to 15.", "Identical behaviour."))
@@ -309,11 +320,81 @@ def generate():
     w()
     w("- Delegation: collections load at most the data row limit (2000 rows) per source for the signed-in user.")
     w("- Working days exclude weekends but not public holidays.")
-    w("- Requesters create items but cannot edit them. Submission and cancellation go through the `EELPRequestAction` flow, which checks ownership and the allowed status change.")
+    w("- Requesters create items but cannot edit them. Leave requests, expense claims and new hire requests are saved as Draft and submitted through the `EELPRequestAction` flow; documents are submitted through `EELPSubmitDocument`; "
+      "a visitor registration is created as Submitted because Visitor Status has no Draft value. Every cancellation goes through `EELPRequestAction`, which checks ownership and the allowed status change. "
+      "Every flow call and its success and failure path is listed in `docs/app-flow-wiring.md`.")
+    w("- A Document Approvals draft left by a refused or failed submission has no submit or cancel action in the app; the user submits the corrected document again, which creates a new item.")
     w("- The modern Attachments control limits the number of files (`MaxAttachments`). Its size-limit and file-type property names were not confirmed; the app checks the file extension and the `EELP Attach File` flow enforces type and size on the server.")
     w("- Formulas have been checked by `tests/validate.py` for names, brackets and structure, not executed in Power Apps Studio.")
     w("")
     return "\n".join(out)
+
+
+# ------------------------------------------------------------------ flow calls (source of docs/app-flow-wiring.md)
+APP_FLOWS = {"EELPGetUserContext": "EELP Get User Context", "EELPRequestAction": "EELP Request Action",
+             "EELPAttachFile": "EELP Attach File", "EELPSubmitDocument": "EELP Submit Document"}
+RUN_RE = re.compile(r"\b(EELP[A-Za-z]+)\.Run\(")
+
+
+def split_args(text, start):
+    """Arguments of the call whose opening bracket is at text[start - 1]; returns (args, end index)."""
+    depth, i, cur, args, inq = 0, start, "", [], False
+    while i < len(text):
+        ch = text[i]
+        if inq:
+            cur += ch
+            if ch == '"':
+                inq = False
+        elif ch == '"':
+            inq, cur = True, cur + ch
+        elif ch in "({[":
+            depth += 1
+            cur += ch
+        elif ch in ")}]":
+            if depth == 0:
+                if cur.strip():
+                    args.append(cur.strip())
+                return args, i
+            depth -= 1
+            cur += ch
+        elif ch == "," and depth == 0:
+            args.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+        i += 1
+    raise ValueError("unbalanced call in %s" % text[:80])
+
+
+def calls_in(formula):
+    """(flow, args, result variable, success status) for every flow call in one formula."""
+    out = []
+    for m in RUN_RE.finditer(formula):
+        args, _ = split_args(formula, m.end())
+        before = formula[:m.start()]
+        v = re.search(r"Set\((var\w+), IfError\($", before)
+        var = v.group(1) if v else None
+        ok = re.search(r"%s\.status (?:=|<>) \"(\w+)\"" % var, formula[m.end():]) if var else None
+        out.append((m.group(1), args, var, ok.group(1) if ok else None))
+    return out
+
+
+def flow_calls():
+    """Every flow call of the app: App.OnStart, screen OnVisible and control properties, after the formulas are resolved."""
+    build_screens()
+    rows = [dict(screen="App", title="App", control="App", prop="OnStart", triggers=[], flow=f, args=a, var=v, ok=o) for f, a, v, o in calls_in(onstart())]
+    for sc in SCREENS:
+        props = {c.name: [(p, resolve(f)) for p, f in c.props] for c in sc["controls"]}
+        for f, a, v, o in calls_in(sc["onvisible"]):
+            rows.append(dict(screen=sc["name"], title=sc["title"], control=sc["name"], prop="OnVisible", triggers=[], flow=f, args=a, var=v, ok=o))
+        for c in sc["controls"]:
+            for pn, pf in props[c.name]:
+                for f, a, v, o in calls_in(pf):
+                    triggers = [x.name for s2 in SCREENS for x in s2["controls"] if dict(x.props).get("OnSelect") == "Select(%s)" % c.name]
+                    triggers += [y.name for s2 in SCREENS for y in s2["controls"] if any(dict(y.props).get("OnSelect") == "Select(%s)" % t for t in triggers) and y.name not in triggers]
+                    rows.append(dict(screen=sc["name"], title=sc["title"], control=c.name, prop=pn, triggers=triggers, flow=f, args=a, var=v, ok=o,
+                                     visible=dict(c.props).get("Visible", "true")))
+    return rows
 
 
 def build_all(out):

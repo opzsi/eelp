@@ -24,6 +24,10 @@ class Src:
     def id(self):
         return "Text(%s.ID)" % self.a if self.s == "SP" else "Text(%s.%s)" % (self.a, dv_id(self.t))
 
+    def created_by(self):
+        """Registrant (the item author), the owner checked by EELP Request Action."""
+        return "Lower(%s.'Created By'.Email)" % self.a if self.s == "SP" else "Lower(%s.'Created By'.'Primary Email')" % self.a
+
     def modified(self):
         return "%s.Modified" % self.a if self.s == "SP" else "%s.'Modified On'" % self.a
 
@@ -93,9 +97,9 @@ def loaders(src):
         s.table(), s.c("EelpAssigneeEmail"), a.table(), a.c("Title"), s.c("EelpAssetTag"), s.id(), s.r("EelpAssetTag"), a.r("EelpAssetName"), s.r("EelpAssetTag"),
         a.ch("EelpAssetCategory"), a.r("EelpSerialNumber"), s.r("EelpAssignedDate"), s.r("EelpReturnDate"), s.ch("EelpAssignmentStatus")))
     s = S("Visitors")
-    out.append("ClearCollect(colVisitors, ForAll(Filter(%s, %s >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: %s, VisitorName: %s, Company: %s, HostEmail: %s, VisitDate: %s, Purpose: %s, Status: %s, BadgeNumber: %s, ArrivalTime: %s, DepartureTime: %s}))" % (
+    out.append("ClearCollect(colVisitors, ForAll(Filter(%s, %s >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: %s, VisitorName: %s, Company: %s, HostEmail: %s, VisitDate: %s, Purpose: %s, Status: %s, BadgeNumber: %s, ArrivalTime: %s, DepartureTime: %s, RegisteredBy: %s}))" % (
         s.table(), s.c("EelpVisitDate"), s.id(), s.r("Title"), s.r("EelpVisitorCompany"), s.r("EelpHostEmail"), s.r("EelpVisitDate"), s.r("EelpVisitPurpose"),
-        s.ch("EelpVisitorStatus"), s.r("EelpBadgeNumber"), s.r("EelpArrivalTime"), s.r("EelpDepartureTime")))
+        s.ch("EelpVisitorStatus"), s.r("EelpBadgeNumber"), s.r("EelpArrivalTime"), s.r("EelpDepartureTime"), s.created_by()))
     s = S("New Hire Requests")
     out.append("ClearCollect(colNewHires, ForAll(Filter(%s, %s = varUserEmail) As r, {ItemId: %s, Ref: %s, EmployeeName: %s, JobTitle: %s, Department: %s, StartDate: %s, ApproverEmail: %s, Status: %s, DecisionComment: %s, ModifiedOn: %s}))" % (
         s.table(), s.c("EelpManagerEmail"), s.id(), s.r("Title"), s.r("EelpEmployeeName"), s.r("EelpJobTitle"), s.ch("EelpDepartment"), s.r("EelpHireStartDate"),

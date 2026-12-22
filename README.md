@@ -53,10 +53,10 @@ One source, `tools/schema.py`, generates the PnP template, the deployment and se
 | `tools/` | `schema.py` (single source), generators, `flow_tests.py` (scenario definitions) |
 | `template/` | `eelp.pnp.xml` (PnP template, SITEPAGEPUBLISHING#0), `eelp-plan.json` (plan read by the scripts) |
 | `scripts/` | `Update-EELPRelease.ps1`, `Deploy-EELP.ps1`, `Set-EELPSecurity.ps1`, `Import-SampleData.ps1` (all `-SiteUrl -ClientId -DryRun`) |
-| `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (89 scenarios) |
+| `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (105 scenarios) |
 | `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `media/` (18 icons, `NOTICE.md`) |
 | `dataverse/` | `tables.json`, `mapping.csv`, `security-roles.json`, `solution/` (pack-ready source), `migration-guide.md` |
-| `docs/` | `security-model.md`, `naming-conventions.md`, `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
+| `docs/` | `security-model.md`, `naming-conventions.md`, `app-flow-wiring.md` (generated), `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
 | `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `ps_syntax.mjs` (PowerShell syntax check) |
 | `MANUAL.md` | User and administrator manual in Bahasa Indonesia |
 
@@ -73,6 +73,39 @@ Screens, controls, collections and validation are identical in all three builds;
 ## Security
 
 Five SharePoint groups (EELP Employees, Managers, HR, Finance, Administrators), two custom permission levels (requesters may create and read their own items but not edit them), broken inheritance on every list with a per-list matrix, own-item settings on personal lists, unique item grants for approvers and assignees, and unique permissions on department folders. Dataverse uses five security roles with a privilege matrix. Approvers are never typed by users: the directory manager comes from Office 365 Users and is re-checked by each flow; document approvers come from the Approval Matrix. Details and scale limits: `docs/security-model.md`.
+
+## App flow wiring (child flows)
+
+The canvas app calls four Power Automate flows with the Power Apps trigger. `docs/app-flow-wiring.md` is generated from the app model and lists every call site (screen, flow, trigger control, formula location, parameters, result check, success and failure behaviour) and, for every screen, which flows it calls and why it does not need the others.
+
+| Flow | Called from | What the app does with the result |
+|---|---|---|
+| EELP Get User Context | `App.OnStart`; Refresh (`btnReload_Hm`) while the roles are unconfirmed | Sets the role variables that show or hide Onboarding, Operations overview, Administration and the reception actions, and the configuration (HR mailbox, approvals link, expense thresholds, attachment size). On an error or status Error no role is granted and Home shows the reason. |
+| EELP Request Action | Submit on New leave request, Expense claim and Onboarding; Submit draft and Cancel on My requests and Onboarding; Cancel visit on Visitors; Cancel of the new draft when its file is refused | Changes Draft to Submitted or a request to Cancelled after the server checks ownership and the transition. On a refusal or error the draft is kept, listed with Submit draft, and the form keeps its entries. Submit draft repeats the form checks that still apply (start date, overlap, 90 day limit). |
+| EELP Attach File | Submit on New leave request and Expense claim, when a file is attached | Stores the file on the caller's draft and returns the stored file name. When the file is refused, the new draft is cancelled through Request Action, nothing is submitted, and the form keeps its entries. |
+| EELP Submit Document | Submit for approval on Documents | Stores the document in the department folder, links it, and changes Draft to Submitted. On a refusal or error the item stays Draft and the form keeps its entries. |
+
+Every call is wrapped in `IfError` and its `status` is tested. The validator (section 5b of `tests/validate.py`) parses the three app specifications and fails on a missing, unwrapped, unreachable or wrongly parameterised call, on a Submit or Cancel button or an attachments control without its flow, on a request created in a status other than Draft where a flow submits it, and on any difference between the specifications and `docs/app-flow-wiring.md`. Mutation self-tests in the same section break the wiring on purpose (call removed, `IfError` removed, unknown list, list that does not match the gallery, wrong action, missing parameter, fallback record without a response key, status changed, request created as Submitted, failure branch that clears the form, error label hidden, matrix row changed, scenario parameter changed) and fail the run unless the expected error appears.
+
+Onboarding files: New Hire Requests has no attachments, so EELP Attach File refuses it (scenario AT-07). The documents an onboarding needs, for example the employment contract, are submitted on Documents through EELP Submit Document into the department folder of Onboarding Documents.
+
+Run the checks locally (Python 3.11, no tenant access needed):
+
+```
+python3 tools/build.py                   # regenerate every generated file after a change in tools/
+python3 tests/run_flow_scenarios.py      # simulator: every scenario in flow/test-cases.json
+python3 tests/validate.py                # full validation, ends with PASSED
+```
+
+Named end-to-end scenarios (state asserted after every step):
+
+| Scenario | Steps |
+|---|---|
+| E2E-OB-01 Onboarding full approval | Get User Context (hiring manager, `ismanager` true); new hire request saved as Draft (the approval does not start); Request Action Submit (Submitted); Attach File on the new hire request is refused (Denied, no attachment); Onboarding Approval approved by the directory manager (Approved, five tasks); the employment contract saved as a Draft document and sent with Submit Document (stored in the Finance folder with HR-only permissions, Submitted); Document Approval approved (request and library file Approved); Operations Maintenance leaves the request Approved while a task is open and sets Completed when every task is closed |
+| E2E-OPS-01 Operations maintenance success | Get User Context (employee); expense claim saved as Draft; Attach File stores the receipt as evidence (Stored, still Draft); Request Action Submit (Submitted); a policy document sent with Submit Document (Submitted); Operations Maintenance counts one claim and one document awaiting decision and completes an onboarding request whose tasks are closed; Get User Context (HR, Operations overview allowed); expense and document approved; Operations Maintenance counts zero awaiting decision and one claim awaiting payment, flags nothing, and every run succeeds |
+| E2E-LV-01 Leave submit and cancel | Get User Context; leave saved as Draft; Attach File; Request Action Submit; approval and ledger deduction; Request Action Cancel; one reversal restores the balance |
+
+There is no maintenance request entity in EELP: EELP Operations Maintenance is the scheduled flow that counts, verifies and completes the work the app submits, which is what E2E-OPS-01 exercises. Failure paths per flow: UC-03 (Get User Context), RA-10 (Request Action), AT-06 (Attach File), SD-05 (Submit Document); refused file followed by the cancellation of the new draft: AT-08; cancellation: RA-03, RA-06, RA-08, RA-09, RA-11, E2E-LV-01, and OB-09 and VS-06 (cancelled while the approval is open, so the decision is not applied).
 
 ## Deployment
 
@@ -97,7 +130,8 @@ Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app r
 | Security | Matrix in `docs/security-model.md` equals the template for all 13 lists and the library; no own-item list declares a unique column | `docs/security-model.md` |
 | Dataverse | Parity with the lists, option values, alternate keys including the ledger key, file columns, well-formed solution XML, root components, role XML against the privilege matrix | `dataverse/` |
 | Flows | Approval action with P7D timeout, no retry and no reassignment, 3 day reminder, escalation, queue and approver grant, audit fields, server-side manager and matrix checks, receipt checks, ledger guards, concurrency 1, retry policy, environment variables, SharePoint and Dataverse parity; unique action names; Title and every required column on each SharePoint Create item and Update item, never copied blindly from another list's trigger item; approval actions of type `OpenApiConnectionWebhook` with the `WebhookApprovalCreationInput/` prefix; no `createArray()`; no mailbox literal outside `example.com`; operations counters generated from one table | `flow/` |
-| Flow behaviour | 89 scenarios executed by `tests/flowsim.py` against the generated definitions, plus four mutation self-tests | `flow/test-cases.json` |
+| Flow behaviour | 105 scenarios executed by `tests/flowsim.py` against the generated definitions, including the end-to-end scenarios E2E-OB-01, E2E-OPS-01 and E2E-LV-01 with an assert after every step and a failure path per Power Apps flow, plus four mutation self-tests | `flow/test-cases.json` |
+| App flow wiring | Get User Context on start with every response key read and every derived variable used; parameters, `IfError` and result check of every call against the flow definitions; no dead calls; Submit and Cancel buttons and attachments controls wired to their flows; requests created as Draft where a flow submits them; wiring matrix and coverage table equal to the specifications; end-to-end scenarios call the flows with the app's parameters; mutation self-tests for each rule | `app/`, `docs/app-flow-wiring.md` |
 | App | Zero Dataverse references in the SharePoint build and zero SharePoint references in the Dataverse build, screens bind collections, no editable manager or approver input, no-manager block with the HR mailbox, attachment rules, create and decision path per module, Operations overview gate, labels, currency rule, contrast ratios, accessibility tables | `app/` |
 | Icons | 18 valid 24 x 24 SVG files matching the registry, not-official statement, MIT notice | `app/media/` |
 | Wording | No retired status values, retired display names, technical view names or retired labels in any deliverable (list in `docs/naming-conventions.md` section 1); no banned literal terms in the manual; glossary use; manual UI labels exist in the app | `MANUAL.md`, `docs/` |

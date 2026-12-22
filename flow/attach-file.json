@@ -4,7 +4,7 @@
   "properties": {
     "displayName": "EELP Attach File",
     "state": "Stopped",
-    "description": "Called by EELP. Accepts one PDF, JPG or PNG file within the size limit and stores it on a draft request owned by the caller.",
+    "description": "Called by EELP. Accepts one PDF, JPG or PNG file within the size limit and stores it on a draft request owned by the caller; returns the stored file name.",
     "connectionReferences": {
       "shared_sharepointonline": {
         "runtimeSource": "embedded",
@@ -521,7 +521,8 @@
                                 "statusCode": 200,
                                 "body": {
                                   "status": "Stored",
-                                  "message": "The file was attached."
+                                  "message": "The file was attached.",
+                                  "filename": "@triggerBody()?['file']?['name']"
                                 },
                                 "schema": {
                                   "type": "object",
@@ -533,6 +534,11 @@
                                     },
                                     "message": {
                                       "title": "message",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    },
+                                    "filename": {
+                                      "title": "filename",
                                       "x-ms-dynamically-added": true,
                                       "type": "string"
                                     }
@@ -555,7 +561,8 @@
                                   "statusCode": 200,
                                   "body": {
                                     "status": "Denied",
-                                    "message": "Files can be added only to your own draft requests."
+                                    "message": "Files can be added only to your own draft requests.",
+                                    "filename": ""
                                   },
                                   "schema": {
                                     "type": "object",
@@ -567,6 +574,11 @@
                                       },
                                       "message": {
                                         "title": "message",
+                                        "x-ms-dynamically-added": true,
+                                        "type": "string"
+                                      },
+                                      "filename": {
+                                        "title": "filename",
                                         "x-ms-dynamically-added": true,
                                         "type": "string"
                                       }
@@ -648,7 +660,8 @@
                                 "statusCode": 200,
                                 "body": {
                                   "status": "Stored",
-                                  "message": "The file was attached."
+                                  "message": "The file was attached.",
+                                  "filename": "@triggerBody()?['file']?['name']"
                                 },
                                 "schema": {
                                   "type": "object",
@@ -660,6 +673,11 @@
                                     },
                                     "message": {
                                       "title": "message",
+                                      "x-ms-dynamically-added": true,
+                                      "type": "string"
+                                    },
+                                    "filename": {
+                                      "title": "filename",
                                       "x-ms-dynamically-added": true,
                                       "type": "string"
                                     }
@@ -682,7 +700,8 @@
                                   "statusCode": 200,
                                   "body": {
                                     "status": "Denied",
-                                    "message": "Files can be added only to your own draft requests."
+                                    "message": "Files can be added only to your own draft requests.",
+                                    "filename": ""
                                   },
                                   "schema": {
                                     "type": "object",
@@ -694,6 +713,11 @@
                                       },
                                       "message": {
                                         "title": "message",
+                                        "x-ms-dynamically-added": true,
+                                        "type": "string"
+                                      },
+                                      "filename": {
+                                        "title": "filename",
                                         "x-ms-dynamically-added": true,
                                         "type": "string"
                                       }
@@ -721,7 +745,8 @@
                           "statusCode": 200,
                           "body": {
                             "status": "Denied",
-                            "message": "The request type is not supported."
+                            "message": "Files can be attached only to leave requests and expense claims.",
+                            "filename": ""
                           },
                           "schema": {
                             "type": "object",
@@ -733,6 +758,11 @@
                               },
                               "message": {
                                 "title": "message",
+                                "x-ms-dynamically-added": true,
+                                "type": "string"
+                              },
+                              "filename": {
+                                "title": "filename",
                                 "x-ms-dynamically-added": true,
                                 "type": "string"
                               }
@@ -753,7 +783,8 @@
                       "statusCode": 200,
                       "body": {
                         "status": "Rejected",
-                        "message": "Only PDF, JPG and PNG files up to @{parameters('EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)')} MB are accepted."
+                        "message": "Only PDF, JPG and PNG files up to @{parameters('EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)')} MB are accepted.",
+                        "filename": ""
                       },
                       "schema": {
                         "type": "object",
@@ -765,6 +796,11 @@
                           },
                           "message": {
                             "title": "message",
+                            "x-ms-dynamically-added": true,
+                            "type": "string"
+                          },
+                          "filename": {
+                            "title": "filename",
                             "x-ms-dynamically-added": true,
                             "type": "string"
                           }
@@ -823,7 +859,8 @@
                 "statusCode": 200,
                 "body": {
                   "status": "Error",
-                  "message": "The file could not be stored. Try again or contact the EELP Administrators group."
+                  "message": "The file could not be stored. Try again or contact the EELP Administrators group.",
+                  "filename": ""
                 },
                 "schema": {
                   "type": "object",
@@ -835,6 +872,11 @@
                     },
                     "message": {
                       "title": "message",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "filename": {
+                      "title": "filename",
                       "x-ms-dynamically-added": true,
                       "type": "string"
                     }

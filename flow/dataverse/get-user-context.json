@@ -4,7 +4,7 @@
   "properties": {
     "displayName": "EELP Get User Context",
     "state": "Stopped",
-    "description": "Called by EELP at start. Returns configuration from environment variables and the caller's EELP group membership. The app uses the result only to show or hide screens; data access is enforced by list permissions and security roles. Dataverse variant.",
+    "description": "Called by EELP at start and by Refresh while the roles are unconfirmed. Returns configuration from environment variables, the caller's EELP group membership and status Loaded, or status Error with no role when the membership could not be read. The app uses the result only to show or hide screens; data access is enforced by list permissions and security roles. Dataverse variant.",
     "connectionReferences": {
       "shared_commondataserviceforapps": {
         "runtimeSource": "embedded",
@@ -418,7 +418,9 @@
                   "ishr": "@if(greater(length(coalesce(first(body('Check_Is_HR')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')",
                   "isfinance": "@if(greater(length(coalesce(first(body('Check_Is_Finance')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')",
                   "isadministrator": "@if(greater(length(coalesce(first(body('Check_Is_Administrator')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')",
-                  "ismanager": "@if(greater(length(coalesce(first(body('Check_Is_Manager')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')"
+                  "ismanager": "@if(greater(length(coalesce(first(body('Check_Is_Manager')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')",
+                  "status": "Loaded",
+                  "message": ""
                 },
                 "schema": {
                   "type": "object",
@@ -460,6 +462,16 @@
                     },
                     "ismanager": {
                       "title": "ismanager",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "title": "status",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "message": {
+                      "title": "message",
                       "x-ms-dynamically-added": true,
                       "type": "string"
                     }
@@ -526,7 +538,9 @@
                   "ishr": "false",
                   "isfinance": "false",
                   "isadministrator": "false",
-                  "ismanager": "false"
+                  "ismanager": "false",
+                  "status": "Error",
+                  "message": "The EELP group membership could not be read."
                 },
                 "schema": {
                   "type": "object",
@@ -568,6 +582,16 @@
                     },
                     "ismanager": {
                       "title": "ismanager",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "status": {
+                      "title": "status",
+                      "x-ms-dynamically-added": true,
+                      "type": "string"
+                    },
+                    "message": {
+                      "title": "message",
                       "x-ms-dynamically-added": true,
                       "type": "string"
                     }

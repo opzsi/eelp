@@ -9,6 +9,7 @@ def build_screens():
     hm = [Ctl("lblGreeting_Hm", "Label", "conContent_Hm", "Label.Heading", "Full width", "", [("Text", '"Good " & If(Hour(Now()) < 12, "morning", Hour(Now()) < 17, "afternoon", "evening") & ", " & varUserName')]),
           Ctl("lblWorkloadIntro_Hm", "Label", "conContent_Hm", "Label.Body", "Full width", "", [("Text", '"My workload shows what needs your attention today. Operations figures for Human Resources, Finance and administrators are on the Operations overview screen."')]),
           err_label("lblLoadError_Hm", "conContent_Hm", "varLoadError"),
+          err_label("lblContextError_Hm", "conContent_Hm", "varContextError"),
           Ctl("lblNoManager_Hm", "Label", "conContent_Hm", "Label.Error", "Full width", "Warning", [("Text", NO_MANAGER), ("Visible", "!varHasManager")]),
           Ctl("conKpi_Hm", "Horizontal container", "conContent_Hm", "Wrap", "LayoutWrap true, gap 16")]
     KPI = [("Requests", "DocumentBulletList", "My requests in progress", 'CountRows(Filter(colLeaveRequests, Status = "Submitted")) + CountRows(Filter(colExpenseClaims, Status = "Submitted")) + CountRows(Filter(colDocuments, Status = "Submitted"))', "scrMyRequests"),
@@ -83,7 +84,7 @@ def build_screens():
     lv.append(Ctl("btnLeaveRecalc_Lv", "Button", "conForm_Lv", "Hidden", "Visible false; recalculates the live summary", "", [("Visible", "false"), ("OnSelect", lines(
         "Set(varLeaveDays, CountRows(Filter(ForAll(Sequence(Max(0, DateDiff(dpLeaveStart_Lv.SelectedDate, dpLeaveEnd_Lv.SelectedDate, TimeUnit.Days) + 1), 0) As sq, {D: DateAdd(dpLeaveStart_Lv.SelectedDate, sq.Value, TimeUnit.Days)}), Weekday(D, StartOfWeek.Monday) <= 5)));",
         'Set(varLeaveAvailable, Coalesce(LookUp(colLeaveBalances, LeaveType = ddLeaveType_Lv.Selected.Value && BalanceYear = Year(dpLeaveStart_Lv.SelectedDate)).Remaining, 0) - Sum(Filter(colLeaveRequests, LeaveType = ddLeaveType_Lv.Selected.Value && Status = "Submitted" && Year(StartDate) = Year(dpLeaveStart_Lv.SelectedDate)), Days));',
-        'Set(varLeaveOverlap, CountRows(Filter(colLeaveRequests, (Status = "Submitted" || Status = "Approved") && StartDate <= dpLeaveEnd_Lv.SelectedDate && EndDate >= dpLeaveStart_Lv.SelectedDate)) > 0)'))]))
+        'Set(varLeaveOverlap, CountRows(Filter(colLeaveRequests, (Status = "Draft" || Status = "Submitted" || Status = "Approved") && StartDate <= dpLeaveEnd_Lv.SelectedDate && EndDate >= dpLeaveStart_Lv.SelectedDate)) > 0)'))]))
     screen(3, "scrNewLeave", "New leave request", "Lv", "CalendarAdd", "Leave request with working-day calculation, balance and overlap checks, read-only directory approver, optional supporting document, and submission through the approval flow.",
            lines('Set(varActiveScreen, "NewLeave");', "Set(varToday, Today());", 'Set(varLeaveError, "");', "Reset(ddLeaveType_Lv);", "Reset(dpLeaveStart_Lv);", "Reset(dpLeaveEnd_Lv);",
                  "Reset(txtLeaveReason_Lv);", "Reset(attLeave_Lv);", "Select(btnLeaveRecalc_Lv)"),
@@ -97,7 +98,8 @@ def build_screens():
           Ctl("lblLeaveDetail_Rq", "Label", "galLeave_Rq", "Label.Caption", "template child", "", [("Text", 'Text(ThisItem.StartDate, %s) & " to " & Text(ThisItem.EndDate, %s) & " | " & Text(ThisItem.Days) & " working days"' % (DATE, DATE))]),
           Ctl("lblLeaveStatus_Rq", "Label", "galLeave_Rq", "Label.Status", "template child", "", [("Text", "ThisItem.Status"), ("Color", STATUS_COLOR)]),
           Ctl("lblLeaveComment_Rq", "Label", "galLeave_Rq", "Label.Caption", "template child", "", [("Text", 'If(IsBlank(ThisItem.DecisionComment), If(IsBlank(ThisItem.AuditNote), "", ThisItem.AuditNote), "Decision Comment: " & ThisItem.DecisionComment)')])]
-    rq += action("CancelLeave", "Rq", "CalendarCancel", "Cancel request", "@CANCEL_LEAVE", "galLeave_Rq", "Button.Secondary", vis='ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)')
+    rq += action("SubmitDraftLeave", "Rq", "Send", "Submit draft", "@SUBMIT_DRAFT_LEAVE", "galLeave_Rq", "Button.Primary", extra=[("DisplayMode", "If(varSubmitting || !varHasManager, DisplayMode.Disabled, DisplayMode.Edit)")], vis='ThisItem.Status = "Draft"')
+    rq += action("CancelLeave", "Rq", "CalendarCancel", "Cancel request", "@CANCEL_LEAVE", "galLeave_Rq", "Button.Secondary", extra=[("DisplayMode", "If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)")], vis=CANCEL_LEAVE_WHEN)
     rq += [empty_label("lblLeaveEmpty_Rq", "conLeave_Rq", "You have no leave requests.", "CountRows(colLeaveRequests) = 0"),
            card("conExpense_Rq", "conContent_Rq", None, "", 'rdoType_Rq.Selected.Value = "Expense claims"'), heading("lblExpenseTitle_Rq", "conExpense_Rq", '"Expense claims"'),
            Ctl("galExpense_Rq", "Gallery (vertical)", "conExpense_Rq", "Gallery.List", "Height 440", "", [("Items", 'SortByColumns(colExpenseClaims, "ExpenseDate", SortOrder.Descending)'), ("TemplateSize", "112"), ("WrapCount", WRAP2)]),
@@ -105,14 +107,15 @@ def build_screens():
            Ctl("lblExpenseDetail_Rq", "Label", "galExpense_Rq", "Label.Caption", "template child", "", [("Text", money("ThisItem.Amount", "ThisItem.CurrencyCode") + ' & " | " & Text(ThisItem.ExpenseDate, %s)' % DATE)]),
            Ctl("lblExpenseStatus_Rq", "Label", "galExpense_Rq", "Label.Status", "template child", "", [("Text", 'ThisItem.Status & If(ThisItem.Stage = "Finance Review", " (Finance Review)", "")'), ("Color", STATUS_COLOR)]),
            Ctl("lblExpenseComment_Rq", "Label", "galExpense_Rq", "Label.Caption", "template child", "", [("Text", 'If(IsBlank(ThisItem.DecisionComment), If(IsBlank(ThisItem.AuditNote), "", ThisItem.AuditNote), "Decision Comment: " & ThisItem.DecisionComment)')])]
-    rq += action("CancelClaim", "Rq", "DismissCircle", "Cancel claim", "@CANCEL_CLAIM", "galExpense_Rq", "Button.Secondary", vis='ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"')
+    rq += action("SubmitDraftClaim", "Rq", "Send", "Submit draft", "@SUBMIT_DRAFT_CLAIM", "galExpense_Rq", "Button.Primary", extra=[("DisplayMode", "If(varSubmitting || !varHasManager, DisplayMode.Disabled, DisplayMode.Edit)")], vis='ThisItem.Status = "Draft"')
+    rq += action("CancelClaim", "Rq", "DismissCircle", "Cancel claim", "@CANCEL_CLAIM", "galExpense_Rq", "Button.Secondary", extra=[("DisplayMode", "If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)")], vis=CANCEL_CLAIM_WHEN)
     rq += [empty_label("lblExpenseEmpty_Rq", "conExpense_Rq", "You have no expense claims.", "CountRows(colExpenseClaims) = 0"),
            card("conDocuments_Rq", "conContent_Rq", None, "", 'rdoType_Rq.Selected.Value = "Documents"'), heading("lblDocumentsTitle_Rq", "conDocuments_Rq", '"Documents"'),
            Ctl("galDocuments_Rq", "Gallery (vertical)", "conDocuments_Rq", "Gallery.List", "Height 440", "", [("Items", 'SortByColumns(colDocuments, "ModifiedOn", SortOrder.Descending)'), ("TemplateSize", "88"), ("WrapCount", WRAP2)]),
            Ctl("lblDocumentRef_Rq", "Label", "galDocuments_Rq", "Label.Body", "template child", "", [("Text", 'ThisItem.Title & ", version " & ThisItem.Version')]),
            Ctl("lblDocumentStatus_Rq", "Label", "galDocuments_Rq", "Label.Status", "template child", "", [("Text", "ThisItem.Status"), ("Color", STATUS_COLOR)]),
            empty_label("lblDocumentsEmpty_Rq", "conDocuments_Rq", "You have not submitted any documents.", "CountRows(colDocuments) = 0")]
-    screen(4, "scrMyRequests", "My requests", "Rq", "DocumentBulletList", "The user's own leave requests, expense claims and documents with status, decision comment or audit note; cancellation of leave and claims where the lifecycle allows it.",
+    screen(4, "scrMyRequests", "My requests", "Rq", "DocumentBulletList", "The user's own leave requests, expense claims and documents with status, decision comment or audit note; submission of drafts and cancellation of leave and claims through the EELP Request Action flow where the lifecycle allows it.",
            'Set(varActiveScreen, "MyRequests")', "Request type options stacked; one gallery column.", "One gallery column; options inline.", "Two gallery columns; options inline.",
            shell("Rq", "My requests", "DocumentBulletList", rq))
 
@@ -165,9 +168,12 @@ def build_screens():
     ob += [err_label("lblNewHireError_Ob", "conForm_Ob", "varNewHireError"), Ctl("conButtons_Ob", "Horizontal container", "conForm_Ob", "Row", "LayoutWrap true, gap 8")]
     ob += action("NewHireSubmit", "Ob", "Send", "Submit request", "@NEWHIRE_SUBMIT", "conButtons_Ob", extra=[("DisplayMode", "If(varSubmitting || !varHasManager, DisplayMode.Disabled, DisplayMode.Edit)")])
     ob += [card("conRequests_Ob", "conContent_Ob", None, "", "varIsManager"), heading("lblRequestsTitle_Ob", "conRequests_Ob", '"My new hire requests"'),
-           Ctl("galNewHires_Ob", "Gallery (vertical)", "conRequests_Ob", "Gallery.List", "Height 280", "", [("Items", 'SortByColumns(colNewHires, "StartDate", SortOrder.Descending)'), ("TemplateSize", "72"), ("WrapCount", WRAP2)]),
+           Ctl("galNewHires_Ob", "Gallery (vertical)", "conRequests_Ob", "Gallery.List", "Height 360", "", [("Items", 'SortByColumns(colNewHires, "StartDate", SortOrder.Descending)'), ("TemplateSize", "112"), ("WrapCount", WRAP2)]),
            Ctl("lblNewHireRef_Ob", "Label", "galNewHires_Ob", "Label.Body", "template child", "", [("Text", 'ThisItem.Ref & " | " & ThisItem.EmployeeName & ", " & ThisItem.JobTitle')]),
-           Ctl("lblNewHireStatus_Ob", "Label", "galNewHires_Ob", "Label.Status", "template child", "", [("Text", "ThisItem.Status"), ("Color", STATUS_COLOR)]),
+           Ctl("lblNewHireStatus_Ob", "Label", "galNewHires_Ob", "Label.Status", "template child", "", [("Text", "ThisItem.Status"), ("Color", STATUS_COLOR)])]
+    ob += action("SubmitDraftNewHire", "Ob", "Send", "Submit draft", "@SUBMIT_DRAFT_NEWHIRE", "galNewHires_Ob", "Button.Primary", extra=[("DisplayMode", "If(varSubmitting || !varHasManager, DisplayMode.Disabled, DisplayMode.Edit)")], vis='ThisItem.Status = "Draft"')
+    ob += action("CancelNewHire", "Ob", "DismissCircle", "Cancel request", "@CANCEL_NEWHIRE", "galNewHires_Ob", "Button.Secondary", extra=[("DisplayMode", "If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)")], vis=CANCEL_NEWHIRE_WHEN)
+    ob += [empty_label("lblNewHiresEmpty_Ob", "conRequests_Ob", "You have no new hire requests.", "CountRows(colNewHires) = 0"),
            card("conTasks_Ob", "conContent_Ob"), heading("lblTasksTitle_Ob", "conTasks_Ob", '"Onboarding tasks assigned to you"'),
            Ctl("galTasks_Ob", "Gallery (vertical)", "conTasks_Ob", "Gallery.List", "Height 360", "", [("Items", 'SortByColumns(Filter(colTasks, Status <> "Completed" && Status <> "Cancelled"), "DueDate", SortOrder.Ascending)'), ("TemplateSize", "120"), ("WrapCount", WRAP2)]),
            Ctl("lblTaskName_Ob", "Label", "galTasks_Ob", "Label.Body", "template child", "", [("Text", 'ThisItem.TaskName & " | " & ThisItem.RequestRef')]),
@@ -175,7 +181,7 @@ def build_screens():
            Ctl("ddTaskStatus_Ob", "Dropdown", "galTasks_Ob", "Input", "template child", "", [("Items", '["Not Started", "In Progress", "Blocked", "Completed"]'), ("Default", "ThisItem.Status")])]
     ob += action("SaveTask", "Ob", "Checkmark", "Save status", "@SAVE_TASK", "galTasks_Ob", "Button.Secondary")
     ob.append(empty_label("lblTasksEmpty_Ob", "conTasks_Ob", "No onboarding tasks are assigned to you.", 'CountRows(Filter(colTasks, Status <> "Completed" && Status <> "Cancelled")) = 0'))
-    screen(7, "scrOnboarding", "Onboarding", "Ob", "PersonAdd", "New hire request by the hiring manager (approved by the hiring manager's directory manager) and status updates on onboarding tasks assigned to the user.",
+    screen(7, "scrOnboarding", "Onboarding", "Ob", "PersonAdd", "New hire request by the hiring manager (saved as a draft, submitted through the EELP Request Action flow, approved by the hiring manager's directory manager), submission of drafts and cancellation of own requests, and status updates on onboarding tasks assigned to the user.",
            lines('Set(varActiveScreen, "Onboarding");', 'Set(varNewHireError, "")'), "Form fields and galleries stack.", "Fields and galleries in two columns.", "Fields and galleries in two columns.",
            shell("Ob", "Onboarding", "PersonAdd", ob))
 
@@ -212,15 +218,16 @@ def build_screens():
     vs += [Ctl("chkPrivacy_Vs", "Check box", "conForm_Vs", "Input.Check", "Full width", "", [("Text", '"The visitor has received the visitor privacy notice. Personal data is redacted " & Text(varVisitorRetentionDays) & " days after the visit."'), ("Default", "false")]),
            err_label("lblVisitorError_Vs", "conForm_Vs", "varVisitorError"), Ctl("conButtons_Vs", "Horizontal container", "conForm_Vs", "Row", "LayoutWrap true, gap 8")]
     vs += action("RegisterVisitor", "Vs", "Send", "Register visitor", "@REGISTER_VISITOR", "conButtons_Vs", extra=[("DisplayMode", "If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)")])
-    vs += [card("conList_Vs", "conContent_Vs"), heading("lblListTitle_Vs", "conList_Vs", 'If(varIsHr || varIsAdministrator, "Visitors today", "Your visitor registrations")'),
-           Ctl("galVisitors_Vs", "Gallery (vertical)", "conList_Vs", "Gallery.List", "Height 400", "", [("Items", 'SortByColumns(If(varIsHr || varIsAdministrator, Filter(colVisitors, VisitDate = varToday), colVisitors), "VisitDate", SortOrder.Descending)'), ("TemplateSize", "136"), ("WrapCount", WRAP2)]),
+    vs += [card("conList_Vs", "conContent_Vs"), heading("lblListTitle_Vs", "conList_Vs", 'If(varIsHr || varIsAdministrator, "Visitors today and your registrations", "Your visitor registrations")'),
+           Ctl("galVisitors_Vs", "Gallery (vertical)", "conList_Vs", "Gallery.List", "Height 400", "", [("Items", 'SortByColumns(If(varIsHr || varIsAdministrator, Filter(colVisitors, VisitDate = varToday || RegisteredBy = varUserEmail), colVisitors), "VisitDate", SortOrder.Descending)'), ("TemplateSize", "136"), ("WrapCount", WRAP2)]),
            Ctl("lblVisitorName_Vs", "Label", "galVisitors_Vs", "Label.Body", "template child", "", [("Text", 'ThisItem.VisitorName & ", " & ThisItem.Company')]),
            Ctl("lblVisitorDetail_Vs", "Label", "galVisitors_Vs", "Label.Caption", "template child", "", [("Text", 'Text(ThisItem.VisitDate, %s) & " | Host " & ThisItem.HostEmail & " | " & ThisItem.Status' % DATE)]),
            Ctl("txtBadge_Vs", "Text input", "galVisitors_Vs", "Input", "template child, reception only", "", [("HintText", '"Badge number"'), ("MaxLength", "20"), ("Visible", '(varIsHr || varIsAdministrator) && ThisItem.Status = "Expected"')])]
     vs += action("Arrive", "Vs", "Checkmark", "Record arrival", "@VISITOR_ARRIVE", "galVisitors_Vs", "Button.Secondary", vis='(varIsHr || varIsAdministrator) && ThisItem.Status = "Expected"')
     vs += action("Depart", "Vs", "ArrowReset", "Record departure", "@VISITOR_DEPART", "galVisitors_Vs", "Button.Secondary", vis='(varIsHr || varIsAdministrator) && ThisItem.Status = "Checked In"')
+    vs += action("CancelVisit", "Vs", "DismissCircle", "Cancel visit", "@CANCEL_VISIT", "galVisitors_Vs", "Button.Secondary", extra=[("DisplayMode", "If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)")], vis=CANCEL_VISIT_WHEN)
     vs.append(empty_label("lblVisitorsEmpty_Vs", "conList_Vs", "No visitors to show.", "CountRows(colVisitors) = 0"))
-    screen(9, "scrVisitors", "Visitors", "Vs", "People", "Visitor registration with privacy acknowledgement and host confirmation through the EELP Visitor Host Approval flow; for reception (EELP HR and EELP Administrators), arrival with badge number and departure.",
+    screen(9, "scrVisitors", "Visitors", "Vs", "People", "Visitor registration with privacy acknowledgement and host confirmation through the EELP Visitor Host Approval flow; cancellation of the user's own registrations through the EELP Request Action flow; for reception (EELP HR and EELP Administrators), arrival with badge number and departure.",
            lines('Set(varActiveScreen, "Visitors");', 'Set(varVisitorError, "")'), "Form and list stack.", "Fields in two columns.", "Fields and list in two columns.", shell("Vs", "Visitors", "People", vs))
 
     # ================================================================== Documents

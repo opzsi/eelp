@@ -1025,136 +1025,7 @@
                           ]
                         }
                       },
-                      "Condition_Host_Approved": {
-                        "type": "If",
-                        "expression": {
-                          "equals": [
-                            "@variables('varOutcome')",
-                            "Approve"
-                          ]
-                        },
-                        "actions": {
-                          "Update_Visit_Expected": {
-                            "type": "OpenApiConnection",
-                            "inputs": {
-                              "retryPolicy": {
-                                "type": "exponential",
-                                "count": 4,
-                                "interval": "PT10S",
-                                "minimumInterval": "PT5S",
-                                "maximumInterval": "PT1H"
-                              },
-                              "host": {
-                                "connectionName": "shared_sharepointonline",
-                                "operationId": "PatchItem",
-                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                              },
-                              "parameters": {
-                                "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
-                                "id": "@triggerOutputs()?['body/ID']",
-                                "item/EelpVisitorStatus/Value": "Expected",
-                                "item/EelpFlowStage/Value": "Finalized",
-                                "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
-                                "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
-                                "item/EelpAuditNote": "@{variables('varAuditNote')}",
-                                "item/Title": "@triggerOutputs()?['body/Title']",
-                                "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
-                                "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
-                                "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
-                              },
-                              "authentication": "@parameters('$authentication')"
-                            }
-                          }
-                        },
-                        "else": {
-                          "actions": {
-                            "Condition_Host_Rejected": {
-                              "type": "If",
-                              "expression": {
-                                "equals": [
-                                  "@variables('varOutcome')",
-                                  "Reject"
-                                ]
-                              },
-                              "actions": {
-                                "Update_Visit_Rejected": {
-                                  "type": "OpenApiConnection",
-                                  "inputs": {
-                                    "retryPolicy": {
-                                      "type": "exponential",
-                                      "count": 4,
-                                      "interval": "PT10S",
-                                      "minimumInterval": "PT5S",
-                                      "maximumInterval": "PT1H"
-                                    },
-                                    "host": {
-                                      "connectionName": "shared_sharepointonline",
-                                      "operationId": "PatchItem",
-                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                                    },
-                                    "parameters": {
-                                      "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                      "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
-                                      "id": "@triggerOutputs()?['body/ID']",
-                                      "item/EelpVisitorStatus/Value": "Rejected",
-                                      "item/EelpFlowStage/Value": "Finalized",
-                                      "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
-                                      "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
-                                      "item/EelpAuditNote": "@{variables('varAuditNote')}",
-                                      "item/Title": "@triggerOutputs()?['body/Title']",
-                                      "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
-                                      "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
-                                      "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
-                                    },
-                                    "authentication": "@parameters('$authentication')"
-                                  }
-                                }
-                              },
-                              "else": {
-                                "actions": {
-                                  "Update_Visit_Cancelled": {
-                                    "type": "OpenApiConnection",
-                                    "inputs": {
-                                      "retryPolicy": {
-                                        "type": "exponential",
-                                        "count": 4,
-                                        "interval": "PT10S",
-                                        "minimumInterval": "PT5S",
-                                        "maximumInterval": "PT1H"
-                                      },
-                                      "host": {
-                                        "connectionName": "shared_sharepointonline",
-                                        "operationId": "PatchItem",
-                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                                      },
-                                      "parameters": {
-                                        "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                        "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
-                                        "id": "@triggerOutputs()?['body/ID']",
-                                        "item/EelpVisitorStatus/Value": "Cancelled",
-                                        "item/EelpFlowStage/Value": "Finalized",
-                                        "item/EelpAuditNote": "@{variables('varAuditNote')}The host did not confirm the visit within 7 days.",
-                                        "item/Title": "@triggerOutputs()?['body/Title']",
-                                        "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
-                                        "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
-                                        "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
-                                      },
-                                      "authentication": "@parameters('$authentication')"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "runAfter": {
-                          "Stage_Host": [
-                            "Succeeded"
-                          ]
-                        }
-                      },
-                      "Notify_Registrant": {
+                      "Get_Current_Visit": {
                         "type": "OpenApiConnection",
                         "inputs": {
                           "retryPolicy": {
@@ -1165,20 +1036,218 @@
                             "maximumInterval": "PT1H"
                           },
                           "host": {
-                            "connectionName": "shared_office365",
-                            "operationId": "SendEmailV2",
-                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                            "connectionName": "shared_sharepointonline",
+                            "operationId": "GetItem",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                           },
                           "parameters": {
-                            "emailMessage/To": "@{triggerOutputs()?['body/Author/Email']}",
-                            "emailMessage/Subject": "Visitor registration @{triggerOutputs()?['body/Title']}: @{variables('varOutcome')}",
-                            "emailMessage/Body": "<p>The host decision on the visit by @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']} is recorded in EELP.</p>",
-                            "emailMessage/Importance": "Normal"
+                            "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                            "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
+                            "id": "@triggerOutputs()?['body/ID']"
                           },
                           "authentication": "@parameters('$authentication')"
                         },
                         "runAfter": {
-                          "Condition_Host_Approved": [
+                          "Stage_Host": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Condition_Visit_Still_Submitted": {
+                        "type": "If",
+                        "expression": "@equals(body('Get_Current_Visit')?['EelpVisitorStatus']?['Value'], 'Submitted')",
+                        "actions": {
+                          "Condition_Host_Approved": {
+                            "type": "If",
+                            "expression": {
+                              "equals": [
+                                "@variables('varOutcome')",
+                                "Approve"
+                              ]
+                            },
+                            "actions": {
+                              "Update_Visit_Expected": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "retryPolicy": {
+                                    "type": "exponential",
+                                    "count": 4,
+                                    "interval": "PT10S",
+                                    "minimumInterval": "PT5S",
+                                    "maximumInterval": "PT1H"
+                                  },
+                                  "host": {
+                                    "connectionName": "shared_sharepointonline",
+                                    "operationId": "PatchItem",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                  },
+                                  "parameters": {
+                                    "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                    "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
+                                    "id": "@triggerOutputs()?['body/ID']",
+                                    "item/EelpVisitorStatus/Value": "Expected",
+                                    "item/EelpFlowStage/Value": "Finalized",
+                                    "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
+                                    "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
+                                    "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                    "item/Title": "@body('Get_Current_Visit')?['Title']",
+                                    "item/EelpHostEmail": "@body('Get_Current_Visit')?['EelpHostEmail']",
+                                    "item/EelpVisitDate": "@body('Get_Current_Visit')?['EelpVisitDate']",
+                                    "item/EelpPrivacyConsent": "@body('Get_Current_Visit')?['EelpPrivacyConsent']"
+                                  },
+                                  "authentication": "@parameters('$authentication')"
+                                }
+                              }
+                            },
+                            "else": {
+                              "actions": {
+                                "Condition_Host_Rejected": {
+                                  "type": "If",
+                                  "expression": {
+                                    "equals": [
+                                      "@variables('varOutcome')",
+                                      "Reject"
+                                    ]
+                                  },
+                                  "actions": {
+                                    "Update_Visit_Rejected": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_sharepointonline",
+                                          "operationId": "PatchItem",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                        },
+                                        "parameters": {
+                                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                          "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
+                                          "id": "@triggerOutputs()?['body/ID']",
+                                          "item/EelpVisitorStatus/Value": "Rejected",
+                                          "item/EelpFlowStage/Value": "Finalized",
+                                          "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
+                                          "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
+                                          "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                          "item/Title": "@body('Get_Current_Visit')?['Title']",
+                                          "item/EelpHostEmail": "@body('Get_Current_Visit')?['EelpHostEmail']",
+                                          "item/EelpVisitDate": "@body('Get_Current_Visit')?['EelpVisitDate']",
+                                          "item/EelpPrivacyConsent": "@body('Get_Current_Visit')?['EelpPrivacyConsent']"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "actions": {
+                                      "Update_Visit_Cancelled": {
+                                        "type": "OpenApiConnection",
+                                        "inputs": {
+                                          "retryPolicy": {
+                                            "type": "exponential",
+                                            "count": 4,
+                                            "interval": "PT10S",
+                                            "minimumInterval": "PT5S",
+                                            "maximumInterval": "PT1H"
+                                          },
+                                          "host": {
+                                            "connectionName": "shared_sharepointonline",
+                                            "operationId": "PatchItem",
+                                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                          },
+                                          "parameters": {
+                                            "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                            "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
+                                            "id": "@triggerOutputs()?['body/ID']",
+                                            "item/EelpVisitorStatus/Value": "Cancelled",
+                                            "item/EelpFlowStage/Value": "Finalized",
+                                            "item/EelpAuditNote": "@{variables('varAuditNote')}The host did not confirm the visit within 7 days.",
+                                            "item/Title": "@body('Get_Current_Visit')?['Title']",
+                                            "item/EelpHostEmail": "@body('Get_Current_Visit')?['EelpHostEmail']",
+                                            "item/EelpVisitDate": "@body('Get_Current_Visit')?['EelpVisitDate']",
+                                            "item/EelpPrivacyConsent": "@body('Get_Current_Visit')?['EelpPrivacyConsent']"
+                                          },
+                                          "authentication": "@parameters('$authentication')"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "runAfter": {}
+                          },
+                          "Notify_Registrant": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_office365",
+                                "operationId": "SendEmailV2",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                              },
+                              "parameters": {
+                                "emailMessage/To": "@{triggerOutputs()?['body/Author/Email']}",
+                                "emailMessage/Subject": "Visitor registration @{triggerOutputs()?['body/Title']}: @{variables('varOutcome')}",
+                                "emailMessage/Body": "<p>The host decision on the visit by @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']} is recorded in EELP.</p>",
+                                "emailMessage/Importance": "Normal"
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {
+                              "Condition_Host_Approved": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "Close_Withdrawn_Visit": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_sharepointonline",
+                                  "operationId": "PatchItem",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                },
+                                "parameters": {
+                                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                  "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
+                                  "id": "@triggerOutputs()?['body/ID']",
+                                  "item/EelpFlowStage/Value": "Closed",
+                                  "item/EelpAuditNote": "@{variables('varAuditNote')}The registrant cancelled the visit before the host decision was applied.",
+                                  "item/Title": "@body('Get_Current_Visit')?['Title']",
+                                  "item/EelpHostEmail": "@body('Get_Current_Visit')?['EelpHostEmail']",
+                                  "item/EelpVisitDate": "@body('Get_Current_Visit')?['EelpVisitDate']",
+                                  "item/EelpVisitorStatus/Value": "@{body('Get_Current_Visit')?['EelpVisitorStatus']?['Value']}",
+                                  "item/EelpPrivacyConsent": "@body('Get_Current_Visit')?['EelpPrivacyConsent']"
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Get_Current_Visit": [
                             "Succeeded"
                           ]
                         }

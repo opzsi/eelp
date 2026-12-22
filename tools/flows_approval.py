@@ -197,7 +197,7 @@ def build_onboarding(A):
                               ("EelpDecisionOn", "v", i("variables('varDecisionOn')")), ("EelpApprovalComment", "v", i("variables('varDecisionComment')")),
                               ("EelpAuditNote", "v", i("variables('varAuditNote')"))]
     approved = chain([
-        ("Update_Request_Approved", A.update(T, ID, decided("Approved"))),
+        ("Update_Request_Approved", A.update(T, ID, decided("Approved"), src_action("Get_Current_Request"))),
         ("Get_Existing_Tasks", A.get_items("Onboarding Tasks", [("EelpRequestRef", "s", REF)])),
         ("Condition_Tasks_Missing", cond({"equals": ["@length(%s)" % A.items("Get_Existing_Tasks"), 0]}, chain([
             ("Compose_Task_Templates", comp), ("Apply_to_each_Task", foreach)]))),
@@ -205,13 +205,13 @@ def build_onboarding(A):
             "<p>%s is approved by %s.</p><p>Five onboarding tasks are assigned to IT, Human Resources, Facilities and the hiring manager.</p>" % (summary, i("variables('varDecisionBy')")))),
     ])
     rejected = chain([
-        ("Update_Request_Rejected", A.update(T, ID, decided("Rejected"))),
+        ("Update_Request_Rejected", A.update(T, ID, decided("Rejected"), src_action("Get_Current_Request"))),
         ("Send_Rejected_Notification", mail("%s;%s" % (i(HM), i(P("eelp_HumanResourcesMailbox"))), "Onboarding not approved: %s" % i(A.t("EelpEmployeeName")),
             "<p>%s was not approved by %s.</p><p>Decision comment: %s</p>" % (summary, i("variables('varDecisionBy')"), i("variables('varDecisionComment')")))),
     ])
     expired = chain([
         ("Update_Request_Error", A.update(T, ID, [("EelpRequestStatus", "c", "Error"), ("EelpFlowStage", "c", "Finalized"),
-                                                   ("EelpAuditNote", "v", "%sNo decision within 14 days." % i("variables('varAuditNote')"))])),
+                                                   ("EelpAuditNote", "v", "%sNo decision within 14 days." % i("variables('varAuditNote')"))], src_action("Get_Current_Request"))),
         ("Notify_HR_Expired", mail(at(P("eelp_HumanResourcesMailbox")), "EELP: onboarding request %s has no decision" % i(REF), "<p>%s received no decision within 14 days.</p>" % summary)),
     ])
     submission = chain([("Mark_In_Review", A.update(T, ID, [("EelpFlowStage", "c", "In Review"), ("EelpCorrelationId", "v", i(RUN))]))]
@@ -220,8 +220,17 @@ def build_onboarding(A):
     submission["Condition_Manager_Matches"] = after(mc_cond, {"Get_Directory_Manager": ["Succeeded"]})
     submission["Stage_Manager"] = after(approval_stage(A, "Manager", "Onboarding", "Manager", details[0], details[1], REF, HM, summary, app_link(REF)), {"Condition_Manager_Matches": ["Succeeded"]})
     submission["Condition_Escalate"] = after(escalation(A, "Onboarding", T, details, REF, HM, summary, app_link(REF), "EelpFlowStage", ID), {"Stage_Manager": ["Succeeded"]})
-    submission["Condition_Outcome_Approved"] = after(cond({"equals": ["@variables('varOutcome')", "Approve"]}, approved, {
-        "Condition_Outcome_Rejected": cond({"equals": ["@variables('varOutcome')", "Reject"]}, rejected, expired)}), {"Condition_Escalate": ["Succeeded"]})
+    # re-read after the wait: a request the hiring manager cancelled meanwhile (EELP Request Action) keeps its status and gets no tasks
+    still = A.is_(A.oc("Get_Current_Request", "EelpRequestStatus"), "EelpRequestStatus", "Submitted")
+    withdrawn = {"Close_Withdrawn_Request": A.update(T, ID, [("EelpFlowStage", "c", "Closed"),
+                                                              ("EelpAuditNote", "v", "%sThe hiring manager cancelled the request before the decision was applied; the decision was not applied." % i("variables('varAuditNote')"))],
+                                                     src_action("Get_Current_Request"))}
+    submission["Apply_Outcome"] = after(scope(chain([
+        ("Get_Current_Request", A.get_item(T, ID)),
+        ("Condition_Still_Submitted", cond("@" + still, {
+            "Condition_Outcome_Approved": cond({"equals": ["@variables('varOutcome')", "Approve"]}, approved, {
+                "Condition_Outcome_Rejected": cond({"equals": ["@variables('varOutcome')", "Reject"]}, rejected, expired)})}, withdrawn)),
+    ])), {"Condition_Escalate": ["Succeeded"]})
     main = {"Process_Submission": dict(scope(submission), runAfter={})}
     return wrap(A, "EELP Onboarding Approval", "Approval of a new hire request by the hiring manager's directory manager (7 day timeout, 3 day reminder, escalation), "
                 "then idempotent creation of onboarding tasks assigned to the IT, Human Resources and Facilities mailboxes and to the hiring manager.",
@@ -243,14 +252,21 @@ def build_visitor(A):
         ("Set_Host_Approver", setvar("varApprover", at("toLower(%s)" % HOST))),
         ("Set_Host_Login", setvar("varApproverLogin", at("toLower(%s)" % HOST))),
         ("Stage_Host", approval_stage(A, "Host", "Visitor", "Host", details[0], details[1], ref, A.author_email(T), summary, app_link(ref))),
-        ("Condition_Host_Approved", cond({"equals": ["@variables('varOutcome')", "Approve"]},
-            {"Update_Visit_Expected": A.update(T, ID, decided("Expected", i("variables('varAuditNote')")))},
-            {"Condition_Host_Rejected": cond({"equals": ["@variables('varOutcome')", "Reject"]},
-                {"Update_Visit_Rejected": A.update(T, ID, decided("Rejected", i("variables('varAuditNote')")))},
-                {"Update_Visit_Cancelled": A.update(T, ID, [("EelpVisitorStatus", "c", "Cancelled"), ("EelpFlowStage", "c", "Finalized"),
-                                                            ("EelpAuditNote", "v", "%sThe host did not confirm the visit within 7 days." % i("variables('varAuditNote')"))])})})),
-        ("Notify_Registrant", mail(i(A.author_email(T)), "Visitor registration %s: %s" % (i(A.t("Title")), i("variables('varOutcome')")),
-            "<p>The host decision on the visit by %s on %s is recorded in EELP.</p>" % (i(A.t("Title")), i(A.t("EelpVisitDate"))))),
+        # re-read after the wait: a visit the registrant cancelled meanwhile (EELP Request Action) keeps its status
+        ("Get_Current_Visit", A.get_item(T, ID)),
+        ("Condition_Visit_Still_Submitted", cond("@" + A.is_(A.oc("Get_Current_Visit", "EelpVisitorStatus"), "EelpVisitorStatus", "Submitted"), chain([
+            ("Condition_Host_Approved", cond({"equals": ["@variables('varOutcome')", "Approve"]},
+                {"Update_Visit_Expected": A.update(T, ID, decided("Expected", i("variables('varAuditNote')")), src_action("Get_Current_Visit"))},
+                {"Condition_Host_Rejected": cond({"equals": ["@variables('varOutcome')", "Reject"]},
+                    {"Update_Visit_Rejected": A.update(T, ID, decided("Rejected", i("variables('varAuditNote')")), src_action("Get_Current_Visit"))},
+                    {"Update_Visit_Cancelled": A.update(T, ID, [("EelpVisitorStatus", "c", "Cancelled"), ("EelpFlowStage", "c", "Finalized"),
+                                                                ("EelpAuditNote", "v", "%sThe host did not confirm the visit within 7 days." % i("variables('varAuditNote')"))],
+                                                        src_action("Get_Current_Visit"))})})),
+            ("Notify_Registrant", mail(i(A.author_email(T)), "Visitor registration %s: %s" % (i(A.t("Title")), i("variables('varOutcome')")),
+                "<p>The host decision on the visit by %s on %s is recorded in EELP.</p>" % (i(A.t("Title")), i(A.t("EelpVisitDate"))))),
+        ]), {"Close_Withdrawn_Visit": A.update(T, ID, [("EelpFlowStage", "c", "Closed"),
+                                                        ("EelpAuditNote", "v", "%sThe registrant cancelled the visit before the host decision was applied." % i("variables('varAuditNote')"))],
+                                               src_action("Get_Current_Visit"))})),
     ])
     self_reg = chain([
         ("Set_Self_Decision_By", setvar("varDecisionBy", at("toLower(%s)" % HOST))),

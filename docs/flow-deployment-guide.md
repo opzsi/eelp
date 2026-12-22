@@ -23,9 +23,9 @@ Applies to the thirteen cloud flows in `flow/` (SharePoint variant, default) and
 | EELP Document Approval | `document-approval.json` | Document Approvals; Submitted with stage Not Started | Approver from the Approval Matrix, approval, library file status |
 | EELP Visitor Host Approval | `visitor-host-approval.json` | Visitors; Submitted with stage Not Started | Privacy check, retention date, host confirmation |
 | EELP Asset Status Sync | `asset-status-sync.json` | Asset Assignments created or modified | Asset register status, double-assignment block, assignee read grant |
-| EELP Get User Context | `get-user-context.json` | Called by EELP (Power Apps) | Configuration values and EELP group membership |
-| EELP Attach File | `attach-file.json` | Called by EELP | Type and size check, stores one file on the caller's draft |
-| EELP Submit Document | `submit-document.json` | Called by EELP | Stores the document in the department folder and submits it |
+| EELP Get User Context | `get-user-context.json` | Called by EELP (Power Apps) at start and by Refresh | Configuration values, EELP group membership and status Loaded; status Error without roles when the membership cannot be read |
+| EELP Attach File | `attach-file.json` | Called by EELP | Type and size check, stores one file on the caller's draft, returns the stored file name |
+| EELP Submit Document | `submit-document.json` | Called by EELP | Stores the document in the department folder, submits it, returns the stored file name |
 | EELP Request Action | `request-action.json` | Called by EELP | Submits or cancels the caller's own request after checking ownership and the allowed transition |
 | EELP Leave Balance Access | `leave-balance-access.json` | Leave Balances created | Gives the employee Read on their new balance row |
 | EELP Operations Maintenance | `operations-maintenance.json` | Every 30 minutes | 3 day approval reminders, integrity check for approvals set outside the flows, operations counters, onboarding completion, visitor redaction, queue clean-up |
@@ -68,7 +68,7 @@ Thresholds apply in the currency of the claim; amounts are never converted.
 4. Confirm the connector operation identifiers in your environment: `GetOnChangedItems`, `GetOnNewItems`, `GetItems`, `GetItem`, `PostItem`, `PatchItem`, `DeleteItem`, `GetItemAttachments`, `CreateAttachment`, `HttpRequest`, `GetFileItems`, `PatchFileItem`, `CreateFile`, `SendEmailV2`, `Manager_V2`, `StartAndWaitForAnApproval` (action type `OpenApiConnectionWebhook`, parameters prefixed `WebhookApprovalCreationInput/`, as Power Automate exports it); for Dataverse `SubscribeWebhookTrigger`, `ListRecords`, `GetItem`, `CreateRecord`, `UpdateRecord`, `DeleteRecord`, `UpdateEntityFileImageFieldContent`, `PerformUnboundAction` (GrantAccess on the document row; confirm the parameter shape).
 5. Confirm the trigger conditions under Settings, Trigger conditions.
 6. Turn the flows on in this order: Leave Balance Posting, Leave Balance Access, Asset Status Sync, Get User Context, Attach File, Request Action, Submit Document, the five approval flows, Operations Maintenance.
-7. Add the three Power Apps flows to EELP and run the acceptance tests in the app specification.
+7. Add the four Power Apps flows (`EELPGetUserContext`, `EELPRequestAction`, `EELPAttachFile`, `EELPSubmitDocument`) to EELP and run the acceptance tests in the app specification. Every call site and its success and failure path is listed in `docs/app-flow-wiring.md`. If these flows were added to an earlier version of the app, remove each of the four from the app and add it again (or refresh it in the Power Automate pane): the app keeps the response schema of the flow version it was added with, and release 1.2 adds the response fields `status` and `message` (Get User Context) and `filename` (Attach File, Submit Document).
 
 ## 6. Approvals
 
@@ -95,7 +95,7 @@ Approvers find every open task on the Approvals screen of EELP; they decide in O
 | New hire author | The author of a new hire request must be the hiring manager recorded on it. |
 | Document approver | The recorded approver must equal the active Approval Matrix rule and differ from the submitter. |
 | Receipt | Above the receipt threshold of its currency a claim without an attachment returns to Draft with an audit note. Before the Finance stage the attachment is checked again. |
-| Status changes | Requesters cannot edit their items. EELP Request Action allows Draft to Submitted, and cancellation of Submitted requests, approved leave that has not started, and expected visits. Any other change is refused. |
+| Status changes | Requesters cannot edit their items. The onboarding, leave, expense and visitor approval flows re-read the item before they apply a decision, so a cancellation made while the approval is open is kept (LV-17, LV-22, OB-09, VS-06). EELP Request Action allows Draft to Submitted (leave, expense, new hire), cancellation of drafts (leave, expense, new hire) and Submitted requests, approved leave that has not started, and submitted or expected visits by their registrant. Any other change is refused. |
 | Integrity | EELP Operations Maintenance sets Error on every Approved request without a recorded decision and notifies EELP Administrators. |
 | Balance | Pre-check at submission; final check at posting. Insufficient balance at posting rejects the ledger entry, sets the leave request to Error and notifies Human Resources. |
 | Attachments | EELP Attach File accepts PDF, JPG and PNG up to `eelp_MaxAttachmentMegabytes`, only on a Draft owned by the caller. |
@@ -123,17 +123,18 @@ Recovery: fix the cause, then set the item status back to Submitted and Processi
 
 ## 10. Test cases
 
-`flow/test-cases.json` holds 89 synthetic scenarios (generated from `tools/flow_tests.py`). `tests/validate.py` executes every scenario against the generated SharePoint definitions with `tests/flowsim.py`, which interprets the workflow definition (runAfter, scopes, conditions, loops, variables, expressions, timeouts) against in-memory SharePoint, directory, Approvals and Outlook mocks with simulated time. The simulator rejects a SharePoint write without Title or a required column, an update in a list-triggered flow that changes the Title of an item in another list, and an approval action that is not a webhook with the `WebhookApprovalCreationInput/` prefix. The validator also mutates four guards (applied-key check, approval timeout, receipt rule, asset Title source) and confirms that the scenarios then fail.
+`flow/test-cases.json` holds 105 synthetic scenarios (generated from `tools/flow_tests.py`). `tests/validate.py` executes every scenario against the generated SharePoint definitions with `tests/flowsim.py`, which interprets the workflow definition (runAfter, scopes, conditions, loops, variables, expressions, timeouts) against in-memory SharePoint, directory, Approvals and Outlook mocks with simulated time. The simulator rejects a SharePoint write without Title or a required column, an update in a list-triggered flow that changes the Title of an item in another list, and an approval action that is not a webhook with the `WebhookApprovalCreationInput/` prefix. The validator also mutates four guards (applied-key check, approval timeout, receipt rule, asset Title source) and confirms that the scenarios then fail. A scenario step can call a Power Apps flow (`inputs`, `caller`), create an item as the app does (`create`, checked for required columns), or assert expectations at that point (`assert`; a failure names the step).
 
 | Area | Scenarios |
 |---|---|
 | Leave and ledger | LV-01 to LV-22, LP-01 to LP-03, BA-01: approve, reject, double run, failure after the ledger write, failure after the balance update, insufficient balance at submission and at posting, reversal and repeated reversal, unpaid leave, manager mismatch, missing manager, decision applied without waiting, escalation at 168 hours, expiry, cancellation during approval, loop guard, failure path, adjustment, missing balance, duplicate key, balance read grant, duplicate request reference, cancellation while the manager decision is outstanding (LV-22) |
 | Expense | EX-01 to EX-14: below and above thresholds, per-currency thresholds (IDR), missing receipt, Finance approval and rejection, receipt removed before Finance, escalation, mismatch, failure, duplicate claim reference |
-| Request action | RA-01 to RA-07: own submission, another user's request, cancellation rules per status and date, no skipping of the approval |
+| Request action | RA-01 to RA-11: own submission, another user's request, cancellation rules per status and date, no skipping of the approval, new hire cancellation, leave draft cancellation without an approval run, SharePoint failure returned as status Error, visit cancelled only by its registrant |
 | Document | DA-01 to DA-06: matrix approver, mismatch, self-approval, no rule, rejection, expiry |
-| Onboarding | OB-01 to OB-08: tasks to mailboxes, manager task grant, rejection, idempotent resubmission, author check, duplicate request reference |
-| Visitor, asset | VS-01 to VS-05, AS-01 to AS-07 |
-| Power Apps flows | UC-01, UC-02, AT-01 to AT-05, SD-01 to SD-03 |
+| Onboarding | OB-01 to OB-09: tasks to mailboxes, manager task grant, rejection, idempotent resubmission, author check, duplicate request reference, cancellation while the approval is open |
+| Visitor, asset | VS-01 to VS-06 (VS-06: cancellation while the host confirmation is open), AS-01 to AS-07 |
+| Power Apps flows | UC-01 to UC-04, AT-01 to AT-08, SD-01 to SD-05: roles and configuration, group lookup failure, file type, size, owner and status checks, storage failures, New Hire Requests refused as an attachment target, refused receipt followed by the cancellation of the new draft (AT-08), document type check |
+| End to end | E2E-OB-01 onboarding full approval, E2E-OPS-01 operations maintenance success, E2E-LV-01 leave submitted, approved and cancelled: each starts with Get User Context, calls the flows with the parameters the app uses, and asserts the state after every step (`assert` steps; `create` steps add the items the app saves). Details in `docs/app-flow-wiring.md` section 5 and `README.md` |
 | Maintenance | MT-01 to MT-06: counters, onboarding completion, visitor redaction, queue clean-up, reminder after 3 days sent once, integrity check |
 
 Live closing test: import into a test environment and repeat LV-01, LV-03, LV-08, LV-15 (approval left unanswered), EX-04 and DA-01 with real accounts; compare the list items with the expectations in the file.
@@ -148,7 +149,7 @@ Status: **Dataverse variant: experimental, excluded from release claims until a 
 
 - Operations counters count at most 5,000 items per status (one `GetItems` page). Above that, replace the count with a REST call that returns `ItemCount` for a filtered view.
 - Operations counters are twelve statically bound action sets (`Count_Pending_Leave`, `Get_Pending_Leave_Counter`, `Condition_Pending_Leave_Counter_Exists`, `Update_Pending_Leave_Counter`, `Create_Pending_Leave_Counter`, and so on), generated from the `COUNTERS` table in `tools/build_flows.py`. A single Apply to each over the table would need the list and the filter as run-time values; the SharePoint and Dataverse connectors then cannot resolve the list schema at design time and the choice comparison differs per list, which is a run-time risk this release does not take. The validator proves the repetition is generated: the `Count_` actions must equal the `COUNTERS` keys, each must count the list, column and value of its row, and each write must carry the counter name of its row; numbered names such as `C01` fail.
-- Group membership is read from the SharePoint group's direct members (see `docs/security-model.md` section 8).
+- Group membership is read from the SharePoint group's direct members (see `docs/security-model.md` section 8). While the group lookup fails, every start of EELP and every Refresh by an affected user runs EELP Get User Context again and sends one failure mail to `eelp_AdministratorEmail`.
 - Permission level names are the English names; deploy to an English-language site.
 
 ## 13. Rollback

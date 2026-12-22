@@ -17,10 +17,10 @@ The 18 SVG files in this folder are **EELP equivalents** of icons from the Micro
 | `ic_money_24_regular.svg` | Money (Expense claim) |
 | `ic_checkmark_circle_24_regular.svg` | CheckmarkCircle (Approvals) |
 | `ic_arrow_sync_24_regular.svg` | ArrowSync (Refresh data) |
-| `ic_send_24_regular.svg` | Send (Submit actions) |
+| `ic_send_24_regular.svg` | Send (Submit actions and Submit draft) |
 | `ic_arrow_reset_24_regular.svg` | ArrowReset (Reset form) |
 | `ic_settings_24_regular.svg` | Settings (Administration diagnostics) |
-| `ic_dismiss_circle_24_regular.svg` | DismissCircle (Cancel a claim, report an asset lost) |
+| `ic_dismiss_circle_24_regular.svg` | DismissCircle (Cancel a claim, a new hire request or a visit; report an asset lost) |
 | `ic_calendar_cancel_24_regular.svg` | CalendarCancel (Cancel a leave request) |
 | `ic_laptop_24_regular.svg` | Laptop (Assets) |
 | `ic_people_24_regular.svg` | People (Visitors) |

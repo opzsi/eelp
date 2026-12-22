@@ -34,15 +34,17 @@ def build_context(A):
         if A.kind == "sharepoint":
             return "if(greater(length(body('Check_%s')?['value']), 0), 'true', 'false')" % n
         return "if(greater(length(coalesce(first(body('Check_%s')?['value'])?['systemuserroles_association'], %s)), 0), 'true', 'false')" % (n, EMPTY_ARRAY)
-    body = {"hrmailbox": at(P("eelp_HumanResourcesMailbox")), "approvalscenterurl": at(P("eelp_ApprovalsCenterUrl")),
-            "expensethresholds": at(P("eelp_ExpenseThresholds")),
-            "maxattachmentmegabytes": at("string(%s)" % P("eelp_MaxAttachmentMegabytes")),
-            "ishr": at(member("Is_HR")), "isfinance": at(member("Is_Finance")), "isadministrator": at(member("Is_Administrator")), "ismanager": at(member("Is_Manager"))}
+    config = {"hrmailbox": at(P("eelp_HumanResourcesMailbox")), "approvalscenterurl": at(P("eelp_ApprovalsCenterUrl")),
+              "expensethresholds": at(P("eelp_ExpenseThresholds")),
+              "maxattachmentmegabytes": at("string(%s)" % P("eelp_MaxAttachmentMegabytes"))}
+    body = dict(config, ishr=at(member("Is_HR")), isfinance=at(member("Is_Finance")), isadministrator=at(member("Is_Administrator")), ismanager=at(member("Is_Manager")),
+                status="Loaded", message="")
     main = chain(acts + [("Respond_Context", respond(body))])
-    fail = respond({"hrmailbox": at(P("eelp_HumanResourcesMailbox")), "approvalscenterurl": at(P("eelp_ApprovalsCenterUrl")), "expensethresholds": at(P("eelp_ExpenseThresholds")),
-                    "maxattachmentmegabytes": at("string(%s)" % P("eelp_MaxAttachmentMegabytes")),
-                    "ishr": "false", "isfinance": "false", "isadministrator": "false", "ismanager": "false"})
-    return wrap(A, "EELP Get User Context", "Called by EELP at start. Returns configuration from environment variables and the caller's EELP group membership. "
+    # failure response: same keys; no role is granted and the app shows that the roles could not be confirmed
+    fail = respond(dict(config, ishr="false", isfinance="false", isadministrator="false", ismanager="false", status="Error",
+                        message="The EELP group membership could not be read."))
+    return wrap(A, "EELP Get User Context", "Called by EELP at start and by Refresh while the roles are unconfirmed. Returns configuration from environment variables, the caller's EELP group membership "
+                "and status Loaded, or status Error with no role when the membership could not be read. "
                 "The app uses the result only to show or hide screens; data access is enforced by list permissions and security roles.",
                 pa_trigger([], []), main, response_failure=fail, trigger_name="manual")
 
@@ -70,17 +72,17 @@ def build_attach(A):
                          item=at("base64ToBinary(%s)" % content), **{"x-ms-file-name": i(name)})
         branches[T] = chain([
             ("Get_%s_Item" % key, A.get_item(T, rid)),
-            ("Condition_%s_Owner" % key, cond("@" + owner_ok, chain([("Store_%s_File" % key, store), ("Respond_%s_Stored" % key, respond({"status": "Stored", "message": "The file was attached."}))]),
-                                              {"Respond_%s_Denied" % key: respond({"status": "Denied", "message": "Files can be added only to your own draft requests."})})),
+            ("Condition_%s_Owner" % key, cond("@" + owner_ok, chain([("Store_%s_File" % key, store), ("Respond_%s_Stored" % key, respond({"status": "Stored", "message": "The file was attached.", "filename": at(name)}))]),
+                                              {"Respond_%s_Denied" % key: respond({"status": "Denied", "message": "Files can be added only to your own draft requests.", "filename": ""})})),
         ])
     sw = {"type": "Switch", "expression": "@" + target, "cases": {T.replace(" ", ""): {"case": T, "actions": acts} for T, acts in branches.items()},
-          "default": {"actions": {"Respond_Unknown_Target": respond({"status": "Denied", "message": "The request type is not supported."})}}}
+          "default": {"actions": {"Respond_Unknown_Target": respond({"status": "Denied", "message": "Files can be attached only to leave requests and expense claims.", "filename": ""})}}}
     main = {"Condition_File_Valid": {"type": "If", "runAfter": {}, "expression": "@and(%s, lessOrEquals(%s, float(%s)))" % (ok_type, size_mb, P("eelp_MaxAttachmentMegabytes")),
                                      "actions": {"Switch_Target": sw},
-                                     "else": {"actions": {"Respond_Invalid_File": respond({"status": "Rejected", "message": "Only PDF, JPG and PNG files up to %s MB are accepted." % i(P("eelp_MaxAttachmentMegabytes"))})}}}}
-    return wrap(A, "EELP Attach File", "Called by EELP. Accepts one PDF, JPG or PNG file within the size limit and stores it on a draft request owned by the caller.",
+                                     "else": {"actions": {"Respond_Invalid_File": respond({"status": "Rejected", "message": "Only PDF, JPG and PNG files up to %s MB are accepted." % i(P("eelp_MaxAttachmentMegabytes")), "filename": ""})}}}}
+    return wrap(A, "EELP Attach File", "Called by EELP. Accepts one PDF, JPG or PNG file within the size limit and stores it on a draft request owned by the caller; returns the stored file name.",
                 pa_trigger([("text", "text", "Target list: Leave Requests or Expense Claims"), ("text_1", "text", "Item identifier"), ("file", "file", "File to attach")], ["text", "text_1", "file"]),
-                main, response_failure=respond({"status": "Error", "message": "The file could not be stored. Try again or contact the EELP Administrators group."}), trigger_name="manual")
+                main, response_failure=respond({"status": "Error", "message": "The file could not be stored. Try again or contact the EELP Administrators group.", "filename": ""}), trigger_name="manual")
 
 
 def build_submit_document(A):
@@ -124,17 +126,17 @@ def build_submit_document(A):
         (item, A.get_item(T, rid)),
         ("Condition_Caller_Owns_Draft", cond("@" + owner_ok, chain(store + [
             ("Submit_Request", A.update(T, rid, [("EelpApprovalStatus", "c", "Submitted"), ("EelpFlowStage", "c", "Not Started")], src_action(item))),
-            ("Respond_Submitted", respond({"status": "Submitted", "message": "The document was stored and sent for approval."}))]),
-            {"Respond_Not_Owner": respond({"status": "Denied", "message": "Only the submitter can send a draft document for approval."})})),
-    ]), "else": {"actions": {"Respond_Invalid_File": respond({"status": "Rejected", "message": "Only PDF, DOCX, XLSX and PPTX documents are accepted."})}}}}
+            ("Respond_Submitted", respond({"status": "Submitted", "message": "The document was stored and sent for approval.", "filename": at(fname)}))]),
+            {"Respond_Not_Owner": respond({"status": "Denied", "message": "Only the submitter can send a draft document for approval.", "filename": ""})})),
+    ]), "else": {"actions": {"Respond_Invalid_File": respond({"status": "Rejected", "message": "Only PDF, DOCX, XLSX and PPTX documents are accepted.", "filename": ""})}}}}
     return wrap(A, "EELP Submit Document", "Called by EELP. Stores the document in the department folder, restricts contract files to Human Resources, "
-                "links the file to the Document Approvals item and submits it for approval.",
+                "links the file to the Document Approvals item, submits it for approval and returns the stored file name.",
                 pa_trigger([("text", "text", "Document Approvals item identifier"), ("file", "file", "Document file")], ["text", "file"]), main,
-                response_failure=respond({"status": "Error", "message": "The document could not be stored. Try again or contact the EELP Administrators group."}), trigger_name="manual")
+                response_failure=respond({"status": "Error", "message": "The document could not be stored. Try again or contact the EELP Administrators group.", "filename": ""}), trigger_name="manual")
 
 
 REQUEST_ACTIONS = {  # list -> (owner column, status column, allowed transitions action -> [(from, to)])
-    "Leave Requests": ("EelpEmployeeEmail", "EelpLeaveStatus", {"Submit": [("Draft", "Submitted")], "Cancel": [("Submitted", "Cancelled"), ("Approved", "Cancelled")]}),
+    "Leave Requests": ("EelpEmployeeEmail", "EelpLeaveStatus", {"Submit": [("Draft", "Submitted")], "Cancel": [("Draft", "Cancelled"), ("Submitted", "Cancelled"), ("Approved", "Cancelled")]}),
     "Expense Claims": ("EelpEmployeeEmail", "EelpExpenseStatus", {"Submit": [("Draft", "Submitted")], "Cancel": [("Draft", "Cancelled"), ("Submitted", "Cancelled")]}),
     "New Hire Requests": ("EelpManagerEmail", "EelpRequestStatus", {"Submit": [("Draft", "Submitted")], "Cancel": [("Draft", "Cancelled"), ("Submitted", "Cancelled")]}),
     "Visitors": ("Author", "EelpVisitorStatus", {"Submit": [], "Cancel": [("Submitted", "Cancelled"), ("Expected", "Cancelled")]}),

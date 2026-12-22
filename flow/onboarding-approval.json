@@ -1796,16 +1796,10 @@
                     ]
                   }
                 },
-                "Condition_Outcome_Approved": {
-                  "type": "If",
-                  "expression": {
-                    "equals": [
-                      "@variables('varOutcome')",
-                      "Approve"
-                    ]
-                  },
+                "Apply_Outcome": {
+                  "type": "Scope",
                   "actions": {
-                    "Update_Request_Approved": {
+                    "Get_Current_Request": {
                       "type": "OpenApiConnection",
                       "inputs": {
                         "retryPolicy": {
@@ -1817,383 +1811,32 @@
                         },
                         "host": {
                           "connectionName": "shared_sharepointonline",
-                          "operationId": "PatchItem",
+                          "operationId": "GetItem",
                           "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
                         },
                         "parameters": {
                           "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                           "table": "@parameters('EELP List New Hire Requests (eelp_ListNewHireRequests)')",
-                          "id": "@triggerOutputs()?['body/ID']",
-                          "item/EelpRequestStatus/Value": "Approved",
-                          "item/EelpFlowStage/Value": "Finalized",
-                          "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
-                          "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
-                          "item/EelpApprovalComment": "@{variables('varDecisionComment')}",
-                          "item/EelpAuditNote": "@{variables('varAuditNote')}",
-                          "item/Title": "@triggerOutputs()?['body/Title']",
-                          "item/EelpEmployeeName": "@triggerOutputs()?['body/EelpEmployeeName']",
-                          "item/EelpJobTitle": "@triggerOutputs()?['body/EelpJobTitle']",
-                          "item/EelpDepartment/Value": "@{triggerOutputs()?['body/EelpDepartment/Value']}",
-                          "item/EelpHireStartDate": "@triggerOutputs()?['body/EelpHireStartDate']",
-                          "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']",
-                          "item/EelpApproverEmail": "@triggerOutputs()?['body/EelpApproverEmail']"
+                          "id": "@triggerOutputs()?['body/ID']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
                       "runAfter": {}
                     },
-                    "Get_Existing_Tasks": {
-                      "type": "OpenApiConnection",
-                      "inputs": {
-                        "retryPolicy": {
-                          "type": "exponential",
-                          "count": 4,
-                          "interval": "PT10S",
-                          "minimumInterval": "PT5S",
-                          "maximumInterval": "PT1H"
-                        },
-                        "host": {
-                          "connectionName": "shared_sharepointonline",
-                          "operationId": "GetItems",
-                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                        },
-                        "parameters": {
-                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                          "table": "@parameters('EELP List Onboarding Tasks (eelp_ListOnboardingTasks)')",
-                          "$filter": "EelpRequestRef eq '@{triggerOutputs()?['body/Title']}'",
-                          "$top": 1
-                        },
-                        "authentication": "@parameters('$authentication')"
-                      },
-                      "runAfter": {
-                        "Update_Request_Approved": [
-                          "Succeeded"
-                        ]
-                      }
-                    },
-                    "Condition_Tasks_Missing": {
+                    "Condition_Still_Submitted": {
                       "type": "If",
-                      "expression": {
-                        "equals": [
-                          "@length(body('Get_Existing_Tasks')?['value'])",
-                          0
-                        ]
-                      },
+                      "expression": "@equals(body('Get_Current_Request')?['EelpRequestStatus']?['Value'], 'Submitted')",
                       "actions": {
-                        "Compose_Task_Templates": {
-                          "type": "Compose",
-                          "inputs": [
-                            {
-                              "title": "Identity and access provisioning",
-                              "category": "IT",
-                              "assignee": "@{toLower(parameters('EELP IT Service Mailbox (eelp_ItServiceMailbox)'))}",
-                              "offsetDays": 0
-                            },
-                            {
-                              "title": "Workstation and equipment preparation",
-                              "category": "IT",
-                              "assignee": "@{toLower(parameters('EELP IT Service Mailbox (eelp_ItServiceMailbox)'))}",
-                              "offsetDays": 0
-                            },
-                            {
-                              "title": "Employment contract and payroll registration",
-                              "category": "HR",
-                              "assignee": "@{toLower(parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)'))}",
-                              "offsetDays": -2
-                            },
-                            {
-                              "title": "Workspace and building access",
-                              "category": "Facilities",
-                              "assignee": "@{toLower(parameters('EELP Facilities Mailbox (eelp_FacilitiesMailbox)'))}",
-                              "offsetDays": -2
-                            },
-                            {
-                              "title": "Role orientation plan",
-                              "category": "Manager",
-                              "assignee": "@{toLower(triggerOutputs()?['body/EelpManagerEmail'])}",
-                              "offsetDays": 5
-                            }
-                          ],
-                          "runAfter": {}
-                        },
-                        "Apply_to_each_Task": {
-                          "type": "Foreach",
-                          "foreach": "@outputs('Compose_Task_Templates')",
-                          "runtimeConfiguration": {
-                            "concurrency": {
-                              "repetitions": 1
-                            }
-                          },
-                          "actions": {
-                            "Create_Onboarding_Task": {
-                              "type": "OpenApiConnection",
-                              "inputs": {
-                                "retryPolicy": {
-                                  "type": "exponential",
-                                  "count": 4,
-                                  "interval": "PT10S",
-                                  "minimumInterval": "PT5S",
-                                  "maximumInterval": "PT1H"
-                                },
-                                "host": {
-                                  "connectionName": "shared_sharepointonline",
-                                  "operationId": "PostItem",
-                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                                },
-                                "parameters": {
-                                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                  "table": "@parameters('EELP List Onboarding Tasks (eelp_ListOnboardingTasks)')",
-                                  "item/Title": "@{items('Apply_to_each_Task')?['title']}",
-                                  "item/EelpRequestRef": "@{triggerOutputs()?['body/Title']}",
-                                  "item/EelpTaskCategory/Value": "@{items('Apply_to_each_Task')?['category']}",
-                                  "item/EelpAssignedToEmail": "@{items('Apply_to_each_Task')?['assignee']}",
-                                  "item/EelpTaskState/Value": "Not Started",
-                                  "item/EelpDueDate": "@{addDays(triggerOutputs()?['body/EelpHireStartDate'], int(items('Apply_to_each_Task')?['offsetDays']), 'yyyy-MM-dd')}"
-                                },
-                                "authentication": "@parameters('$authentication')"
-                              },
-                              "runAfter": {}
-                            },
-                            "Condition_Manager_Task": {
-                              "type": "If",
-                              "expression": {
-                                "equals": [
-                                  "@items('Apply_to_each_Task')?['category']",
-                                  "Manager"
-                                ]
-                              },
-                              "actions": {
-                                "Ensure_Manager_Task_User": {
-                                  "type": "OpenApiConnection",
-                                  "inputs": {
-                                    "retryPolicy": {
-                                      "type": "exponential",
-                                      "count": 4,
-                                      "interval": "PT10S",
-                                      "minimumInterval": "PT5S",
-                                      "maximumInterval": "PT1H"
-                                    },
-                                    "host": {
-                                      "connectionName": "shared_sharepointonline",
-                                      "operationId": "HttpRequest",
-                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                                    },
-                                    "parameters": {
-                                      "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                      "parameters/method": "POST",
-                                      "parameters/uri": "_api/web/ensureuser",
-                                      "parameters/headers": {
-                                        "Accept": "application/json;odata=nometadata",
-                                        "Content-Type": "application/json;odata=nometadata"
-                                      },
-                                      "parameters/body": "{\"logonName\": \"i:0#.f|membership|@{triggerOutputs()?['body/EelpManagerEmail']}\"}"
-                                    },
-                                    "authentication": "@parameters('$authentication')"
-                                  },
-                                  "runAfter": {}
-                                },
-                                "Break_Manager_Task_Inheritance": {
-                                  "type": "OpenApiConnection",
-                                  "inputs": {
-                                    "retryPolicy": {
-                                      "type": "exponential",
-                                      "count": 4,
-                                      "interval": "PT10S",
-                                      "minimumInterval": "PT5S",
-                                      "maximumInterval": "PT1H"
-                                    },
-                                    "host": {
-                                      "connectionName": "shared_sharepointonline",
-                                      "operationId": "HttpRequest",
-                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                                    },
-                                    "parameters": {
-                                      "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                      "parameters/method": "POST",
-                                      "parameters/uri": "_api/web/lists/getbytitle('@{parameters('EELP List Onboarding Tasks (eelp_ListOnboardingTasks)')}')/items(@{body('Create_Onboarding_Task')?['ID']})/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)",
-                                      "parameters/headers": {
-                                        "Accept": "application/json;odata=nometadata",
-                                        "Content-Type": "application/json;odata=nometadata"
-                                      }
-                                    },
-                                    "authentication": "@parameters('$authentication')"
-                                  },
-                                  "runAfter": {
-                                    "Ensure_Manager_Task_User": [
-                                      "Succeeded"
-                                    ]
-                                  }
-                                },
-                                "Grant_Manager_Task_Access": {
-                                  "type": "OpenApiConnection",
-                                  "inputs": {
-                                    "retryPolicy": {
-                                      "type": "exponential",
-                                      "count": 4,
-                                      "interval": "PT10S",
-                                      "minimumInterval": "PT5S",
-                                      "maximumInterval": "PT1H"
-                                    },
-                                    "host": {
-                                      "connectionName": "shared_sharepointonline",
-                                      "operationId": "HttpRequest",
-                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                                    },
-                                    "parameters": {
-                                      "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                      "parameters/method": "POST",
-                                      "parameters/uri": "_api/web/lists/getbytitle('@{parameters('EELP List Onboarding Tasks (eelp_ListOnboardingTasks)')}')/items(@{body('Create_Onboarding_Task')?['ID']})/roleassignments/addroleassignment(principalid=@{body('Ensure_Manager_Task_User')?['Id']},roledefid=1073741827)",
-                                      "parameters/headers": {
-                                        "Accept": "application/json;odata=nometadata",
-                                        "Content-Type": "application/json;odata=nometadata"
-                                      }
-                                    },
-                                    "authentication": "@parameters('$authentication')"
-                                  },
-                                  "runAfter": {
-                                    "Break_Manager_Task_Inheritance": [
-                                      "Succeeded"
-                                    ]
-                                  }
-                                }
-                              },
-                              "else": {
-                                "actions": {}
-                              },
-                              "runAfter": {
-                                "Create_Onboarding_Task": [
-                                  "Succeeded"
-                                ]
-                              }
-                            }
-                          },
-                          "runAfter": {
-                            "Compose_Task_Templates": [
-                              "Succeeded"
+                        "Condition_Outcome_Approved": {
+                          "type": "If",
+                          "expression": {
+                            "equals": [
+                              "@variables('varOutcome')",
+                              "Approve"
                             ]
-                          }
-                        }
-                      },
-                      "else": {
-                        "actions": {}
-                      },
-                      "runAfter": {
-                        "Get_Existing_Tasks": [
-                          "Succeeded"
-                        ]
-                      }
-                    },
-                    "Send_Approved_Notification": {
-                      "type": "OpenApiConnection",
-                      "inputs": {
-                        "retryPolicy": {
-                          "type": "exponential",
-                          "count": 4,
-                          "interval": "PT10S",
-                          "minimumInterval": "PT5S",
-                          "maximumInterval": "PT1H"
-                        },
-                        "host": {
-                          "connectionName": "shared_office365",
-                          "operationId": "SendEmailV2",
-                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
-                        },
-                        "parameters": {
-                          "emailMessage/To": "@{triggerOutputs()?['body/EelpManagerEmail']};@{parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')}",
-                          "emailMessage/Subject": "Onboarding approved: @{triggerOutputs()?['body/EelpEmployeeName']}",
-                          "emailMessage/Body": "<p>Onboarding of @{triggerOutputs()?['body/EelpEmployeeName']}, @{triggerOutputs()?['body/EelpJobTitle']}, @{triggerOutputs()?['body/EelpDepartment/Value']} department, starting @{triggerOutputs()?['body/EelpHireStartDate']} is approved by @{variables('varDecisionBy')}.</p><p>Five onboarding tasks are assigned to IT, Human Resources, Facilities and the hiring manager.</p>",
-                          "emailMessage/Importance": "Normal"
-                        },
-                        "authentication": "@parameters('$authentication')"
-                      },
-                      "runAfter": {
-                        "Condition_Tasks_Missing": [
-                          "Succeeded"
-                        ]
-                      }
-                    }
-                  },
-                  "else": {
-                    "actions": {
-                      "Condition_Outcome_Rejected": {
-                        "type": "If",
-                        "expression": {
-                          "equals": [
-                            "@variables('varOutcome')",
-                            "Reject"
-                          ]
-                        },
-                        "actions": {
-                          "Update_Request_Rejected": {
-                            "type": "OpenApiConnection",
-                            "inputs": {
-                              "retryPolicy": {
-                                "type": "exponential",
-                                "count": 4,
-                                "interval": "PT10S",
-                                "minimumInterval": "PT5S",
-                                "maximumInterval": "PT1H"
-                              },
-                              "host": {
-                                "connectionName": "shared_sharepointonline",
-                                "operationId": "PatchItem",
-                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
-                              },
-                              "parameters": {
-                                "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                "table": "@parameters('EELP List New Hire Requests (eelp_ListNewHireRequests)')",
-                                "id": "@triggerOutputs()?['body/ID']",
-                                "item/EelpRequestStatus/Value": "Rejected",
-                                "item/EelpFlowStage/Value": "Finalized",
-                                "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
-                                "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
-                                "item/EelpApprovalComment": "@{variables('varDecisionComment')}",
-                                "item/EelpAuditNote": "@{variables('varAuditNote')}",
-                                "item/Title": "@triggerOutputs()?['body/Title']",
-                                "item/EelpEmployeeName": "@triggerOutputs()?['body/EelpEmployeeName']",
-                                "item/EelpJobTitle": "@triggerOutputs()?['body/EelpJobTitle']",
-                                "item/EelpDepartment/Value": "@{triggerOutputs()?['body/EelpDepartment/Value']}",
-                                "item/EelpHireStartDate": "@triggerOutputs()?['body/EelpHireStartDate']",
-                                "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']",
-                                "item/EelpApproverEmail": "@triggerOutputs()?['body/EelpApproverEmail']"
-                              },
-                              "authentication": "@parameters('$authentication')"
-                            },
-                            "runAfter": {}
                           },
-                          "Send_Rejected_Notification": {
-                            "type": "OpenApiConnection",
-                            "inputs": {
-                              "retryPolicy": {
-                                "type": "exponential",
-                                "count": 4,
-                                "interval": "PT10S",
-                                "minimumInterval": "PT5S",
-                                "maximumInterval": "PT1H"
-                              },
-                              "host": {
-                                "connectionName": "shared_office365",
-                                "operationId": "SendEmailV2",
-                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
-                              },
-                              "parameters": {
-                                "emailMessage/To": "@{triggerOutputs()?['body/EelpManagerEmail']};@{parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')}",
-                                "emailMessage/Subject": "Onboarding not approved: @{triggerOutputs()?['body/EelpEmployeeName']}",
-                                "emailMessage/Body": "<p>Onboarding of @{triggerOutputs()?['body/EelpEmployeeName']}, @{triggerOutputs()?['body/EelpJobTitle']}, @{triggerOutputs()?['body/EelpDepartment/Value']} department, starting @{triggerOutputs()?['body/EelpHireStartDate']} was not approved by @{variables('varDecisionBy')}.</p><p>Decision comment: @{variables('varDecisionComment')}</p>",
-                                "emailMessage/Importance": "Normal"
-                              },
-                              "authentication": "@parameters('$authentication')"
-                            },
-                            "runAfter": {
-                              "Update_Request_Rejected": [
-                                "Succeeded"
-                              ]
-                            }
-                          }
-                        },
-                        "else": {
                           "actions": {
-                            "Update_Request_Error": {
+                            "Update_Request_Approved": {
                               "type": "OpenApiConnection",
                               "inputs": {
                                 "retryPolicy": {
@@ -2212,22 +1855,266 @@
                                   "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                   "table": "@parameters('EELP List New Hire Requests (eelp_ListNewHireRequests)')",
                                   "id": "@triggerOutputs()?['body/ID']",
-                                  "item/EelpRequestStatus/Value": "Error",
+                                  "item/EelpRequestStatus/Value": "Approved",
                                   "item/EelpFlowStage/Value": "Finalized",
-                                  "item/EelpAuditNote": "@{variables('varAuditNote')}No decision within 14 days.",
-                                  "item/Title": "@triggerOutputs()?['body/Title']",
-                                  "item/EelpEmployeeName": "@triggerOutputs()?['body/EelpEmployeeName']",
-                                  "item/EelpJobTitle": "@triggerOutputs()?['body/EelpJobTitle']",
-                                  "item/EelpDepartment/Value": "@{triggerOutputs()?['body/EelpDepartment/Value']}",
-                                  "item/EelpHireStartDate": "@triggerOutputs()?['body/EelpHireStartDate']",
-                                  "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']",
-                                  "item/EelpApproverEmail": "@triggerOutputs()?['body/EelpApproverEmail']"
+                                  "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
+                                  "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
+                                  "item/EelpApprovalComment": "@{variables('varDecisionComment')}",
+                                  "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                  "item/Title": "@body('Get_Current_Request')?['Title']",
+                                  "item/EelpEmployeeName": "@body('Get_Current_Request')?['EelpEmployeeName']",
+                                  "item/EelpJobTitle": "@body('Get_Current_Request')?['EelpJobTitle']",
+                                  "item/EelpDepartment/Value": "@{body('Get_Current_Request')?['EelpDepartment']?['Value']}",
+                                  "item/EelpHireStartDate": "@body('Get_Current_Request')?['EelpHireStartDate']",
+                                  "item/EelpManagerEmail": "@body('Get_Current_Request')?['EelpManagerEmail']",
+                                  "item/EelpApproverEmail": "@body('Get_Current_Request')?['EelpApproverEmail']"
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
                               "runAfter": {}
                             },
-                            "Notify_HR_Expired": {
+                            "Get_Existing_Tasks": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_sharepointonline",
+                                  "operationId": "GetItems",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                },
+                                "parameters": {
+                                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                  "table": "@parameters('EELP List Onboarding Tasks (eelp_ListOnboardingTasks)')",
+                                  "$filter": "EelpRequestRef eq '@{triggerOutputs()?['body/Title']}'",
+                                  "$top": 1
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              },
+                              "runAfter": {
+                                "Update_Request_Approved": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Condition_Tasks_Missing": {
+                              "type": "If",
+                              "expression": {
+                                "equals": [
+                                  "@length(body('Get_Existing_Tasks')?['value'])",
+                                  0
+                                ]
+                              },
+                              "actions": {
+                                "Compose_Task_Templates": {
+                                  "type": "Compose",
+                                  "inputs": [
+                                    {
+                                      "title": "Identity and access provisioning",
+                                      "category": "IT",
+                                      "assignee": "@{toLower(parameters('EELP IT Service Mailbox (eelp_ItServiceMailbox)'))}",
+                                      "offsetDays": 0
+                                    },
+                                    {
+                                      "title": "Workstation and equipment preparation",
+                                      "category": "IT",
+                                      "assignee": "@{toLower(parameters('EELP IT Service Mailbox (eelp_ItServiceMailbox)'))}",
+                                      "offsetDays": 0
+                                    },
+                                    {
+                                      "title": "Employment contract and payroll registration",
+                                      "category": "HR",
+                                      "assignee": "@{toLower(parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)'))}",
+                                      "offsetDays": -2
+                                    },
+                                    {
+                                      "title": "Workspace and building access",
+                                      "category": "Facilities",
+                                      "assignee": "@{toLower(parameters('EELP Facilities Mailbox (eelp_FacilitiesMailbox)'))}",
+                                      "offsetDays": -2
+                                    },
+                                    {
+                                      "title": "Role orientation plan",
+                                      "category": "Manager",
+                                      "assignee": "@{toLower(triggerOutputs()?['body/EelpManagerEmail'])}",
+                                      "offsetDays": 5
+                                    }
+                                  ],
+                                  "runAfter": {}
+                                },
+                                "Apply_to_each_Task": {
+                                  "type": "Foreach",
+                                  "foreach": "@outputs('Compose_Task_Templates')",
+                                  "runtimeConfiguration": {
+                                    "concurrency": {
+                                      "repetitions": 1
+                                    }
+                                  },
+                                  "actions": {
+                                    "Create_Onboarding_Task": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_sharepointonline",
+                                          "operationId": "PostItem",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                        },
+                                        "parameters": {
+                                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                          "table": "@parameters('EELP List Onboarding Tasks (eelp_ListOnboardingTasks)')",
+                                          "item/Title": "@{items('Apply_to_each_Task')?['title']}",
+                                          "item/EelpRequestRef": "@{triggerOutputs()?['body/Title']}",
+                                          "item/EelpTaskCategory/Value": "@{items('Apply_to_each_Task')?['category']}",
+                                          "item/EelpAssignedToEmail": "@{items('Apply_to_each_Task')?['assignee']}",
+                                          "item/EelpTaskState/Value": "Not Started",
+                                          "item/EelpDueDate": "@{addDays(triggerOutputs()?['body/EelpHireStartDate'], int(items('Apply_to_each_Task')?['offsetDays']), 'yyyy-MM-dd')}"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      },
+                                      "runAfter": {}
+                                    },
+                                    "Condition_Manager_Task": {
+                                      "type": "If",
+                                      "expression": {
+                                        "equals": [
+                                          "@items('Apply_to_each_Task')?['category']",
+                                          "Manager"
+                                        ]
+                                      },
+                                      "actions": {
+                                        "Ensure_Manager_Task_User": {
+                                          "type": "OpenApiConnection",
+                                          "inputs": {
+                                            "retryPolicy": {
+                                              "type": "exponential",
+                                              "count": 4,
+                                              "interval": "PT10S",
+                                              "minimumInterval": "PT5S",
+                                              "maximumInterval": "PT1H"
+                                            },
+                                            "host": {
+                                              "connectionName": "shared_sharepointonline",
+                                              "operationId": "HttpRequest",
+                                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                            },
+                                            "parameters": {
+                                              "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                              "parameters/method": "POST",
+                                              "parameters/uri": "_api/web/ensureuser",
+                                              "parameters/headers": {
+                                                "Accept": "application/json;odata=nometadata",
+                                                "Content-Type": "application/json;odata=nometadata"
+                                              },
+                                              "parameters/body": "{\"logonName\": \"i:0#.f|membership|@{triggerOutputs()?['body/EelpManagerEmail']}\"}"
+                                            },
+                                            "authentication": "@parameters('$authentication')"
+                                          },
+                                          "runAfter": {}
+                                        },
+                                        "Break_Manager_Task_Inheritance": {
+                                          "type": "OpenApiConnection",
+                                          "inputs": {
+                                            "retryPolicy": {
+                                              "type": "exponential",
+                                              "count": 4,
+                                              "interval": "PT10S",
+                                              "minimumInterval": "PT5S",
+                                              "maximumInterval": "PT1H"
+                                            },
+                                            "host": {
+                                              "connectionName": "shared_sharepointonline",
+                                              "operationId": "HttpRequest",
+                                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                            },
+                                            "parameters": {
+                                              "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                              "parameters/method": "POST",
+                                              "parameters/uri": "_api/web/lists/getbytitle('@{parameters('EELP List Onboarding Tasks (eelp_ListOnboardingTasks)')}')/items(@{body('Create_Onboarding_Task')?['ID']})/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)",
+                                              "parameters/headers": {
+                                                "Accept": "application/json;odata=nometadata",
+                                                "Content-Type": "application/json;odata=nometadata"
+                                              }
+                                            },
+                                            "authentication": "@parameters('$authentication')"
+                                          },
+                                          "runAfter": {
+                                            "Ensure_Manager_Task_User": [
+                                              "Succeeded"
+                                            ]
+                                          }
+                                        },
+                                        "Grant_Manager_Task_Access": {
+                                          "type": "OpenApiConnection",
+                                          "inputs": {
+                                            "retryPolicy": {
+                                              "type": "exponential",
+                                              "count": 4,
+                                              "interval": "PT10S",
+                                              "minimumInterval": "PT5S",
+                                              "maximumInterval": "PT1H"
+                                            },
+                                            "host": {
+                                              "connectionName": "shared_sharepointonline",
+                                              "operationId": "HttpRequest",
+                                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                            },
+                                            "parameters": {
+                                              "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                              "parameters/method": "POST",
+                                              "parameters/uri": "_api/web/lists/getbytitle('@{parameters('EELP List Onboarding Tasks (eelp_ListOnboardingTasks)')}')/items(@{body('Create_Onboarding_Task')?['ID']})/roleassignments/addroleassignment(principalid=@{body('Ensure_Manager_Task_User')?['Id']},roledefid=1073741827)",
+                                              "parameters/headers": {
+                                                "Accept": "application/json;odata=nometadata",
+                                                "Content-Type": "application/json;odata=nometadata"
+                                              }
+                                            },
+                                            "authentication": "@parameters('$authentication')"
+                                          },
+                                          "runAfter": {
+                                            "Break_Manager_Task_Inheritance": [
+                                              "Succeeded"
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "else": {
+                                        "actions": {}
+                                      },
+                                      "runAfter": {
+                                        "Create_Onboarding_Task": [
+                                          "Succeeded"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "runAfter": {
+                                    "Compose_Task_Templates": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                }
+                              },
+                              "else": {
+                                "actions": {}
+                              },
+                              "runAfter": {
+                                "Get_Existing_Tasks": [
+                                  "Succeeded"
+                                ]
+                              }
+                            },
+                            "Send_Approved_Notification": {
                               "type": "OpenApiConnection",
                               "inputs": {
                                 "retryPolicy": {
@@ -2243,21 +2130,211 @@
                                   "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
                                 },
                                 "parameters": {
-                                  "emailMessage/To": "@parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')",
-                                  "emailMessage/Subject": "EELP: onboarding request @{triggerOutputs()?['body/Title']} has no decision",
-                                  "emailMessage/Body": "<p>Onboarding of @{triggerOutputs()?['body/EelpEmployeeName']}, @{triggerOutputs()?['body/EelpJobTitle']}, @{triggerOutputs()?['body/EelpDepartment/Value']} department, starting @{triggerOutputs()?['body/EelpHireStartDate']} received no decision within 14 days.</p>",
+                                  "emailMessage/To": "@{triggerOutputs()?['body/EelpManagerEmail']};@{parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')}",
+                                  "emailMessage/Subject": "Onboarding approved: @{triggerOutputs()?['body/EelpEmployeeName']}",
+                                  "emailMessage/Body": "<p>Onboarding of @{triggerOutputs()?['body/EelpEmployeeName']}, @{triggerOutputs()?['body/EelpJobTitle']}, @{triggerOutputs()?['body/EelpDepartment/Value']} department, starting @{triggerOutputs()?['body/EelpHireStartDate']} is approved by @{variables('varDecisionBy')}.</p><p>Five onboarding tasks are assigned to IT, Human Resources, Facilities and the hiring manager.</p>",
                                   "emailMessage/Importance": "Normal"
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
                               "runAfter": {
-                                "Update_Request_Error": [
+                                "Condition_Tasks_Missing": [
                                   "Succeeded"
                                 ]
                               }
                             }
+                          },
+                          "else": {
+                            "actions": {
+                              "Condition_Outcome_Rejected": {
+                                "type": "If",
+                                "expression": {
+                                  "equals": [
+                                    "@variables('varOutcome')",
+                                    "Reject"
+                                  ]
+                                },
+                                "actions": {
+                                  "Update_Request_Rejected": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_sharepointonline",
+                                        "operationId": "PatchItem",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                      },
+                                      "parameters": {
+                                        "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                        "table": "@parameters('EELP List New Hire Requests (eelp_ListNewHireRequests)')",
+                                        "id": "@triggerOutputs()?['body/ID']",
+                                        "item/EelpRequestStatus/Value": "Rejected",
+                                        "item/EelpFlowStage/Value": "Finalized",
+                                        "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
+                                        "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
+                                        "item/EelpApprovalComment": "@{variables('varDecisionComment')}",
+                                        "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                        "item/Title": "@body('Get_Current_Request')?['Title']",
+                                        "item/EelpEmployeeName": "@body('Get_Current_Request')?['EelpEmployeeName']",
+                                        "item/EelpJobTitle": "@body('Get_Current_Request')?['EelpJobTitle']",
+                                        "item/EelpDepartment/Value": "@{body('Get_Current_Request')?['EelpDepartment']?['Value']}",
+                                        "item/EelpHireStartDate": "@body('Get_Current_Request')?['EelpHireStartDate']",
+                                        "item/EelpManagerEmail": "@body('Get_Current_Request')?['EelpManagerEmail']",
+                                        "item/EelpApproverEmail": "@body('Get_Current_Request')?['EelpApproverEmail']"
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Send_Rejected_Notification": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_office365",
+                                        "operationId": "SendEmailV2",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                      },
+                                      "parameters": {
+                                        "emailMessage/To": "@{triggerOutputs()?['body/EelpManagerEmail']};@{parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')}",
+                                        "emailMessage/Subject": "Onboarding not approved: @{triggerOutputs()?['body/EelpEmployeeName']}",
+                                        "emailMessage/Body": "<p>Onboarding of @{triggerOutputs()?['body/EelpEmployeeName']}, @{triggerOutputs()?['body/EelpJobTitle']}, @{triggerOutputs()?['body/EelpDepartment/Value']} department, starting @{triggerOutputs()?['body/EelpHireStartDate']} was not approved by @{variables('varDecisionBy')}.</p><p>Decision comment: @{variables('varDecisionComment')}</p>",
+                                        "emailMessage/Importance": "Normal"
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {
+                                      "Update_Request_Rejected": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "else": {
+                                  "actions": {
+                                    "Update_Request_Error": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_sharepointonline",
+                                          "operationId": "PatchItem",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                        },
+                                        "parameters": {
+                                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                          "table": "@parameters('EELP List New Hire Requests (eelp_ListNewHireRequests)')",
+                                          "id": "@triggerOutputs()?['body/ID']",
+                                          "item/EelpRequestStatus/Value": "Error",
+                                          "item/EelpFlowStage/Value": "Finalized",
+                                          "item/EelpAuditNote": "@{variables('varAuditNote')}No decision within 14 days.",
+                                          "item/Title": "@body('Get_Current_Request')?['Title']",
+                                          "item/EelpEmployeeName": "@body('Get_Current_Request')?['EelpEmployeeName']",
+                                          "item/EelpJobTitle": "@body('Get_Current_Request')?['EelpJobTitle']",
+                                          "item/EelpDepartment/Value": "@{body('Get_Current_Request')?['EelpDepartment']?['Value']}",
+                                          "item/EelpHireStartDate": "@body('Get_Current_Request')?['EelpHireStartDate']",
+                                          "item/EelpManagerEmail": "@body('Get_Current_Request')?['EelpManagerEmail']",
+                                          "item/EelpApproverEmail": "@body('Get_Current_Request')?['EelpApproverEmail']"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      },
+                                      "runAfter": {}
+                                    },
+                                    "Notify_HR_Expired": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_office365",
+                                          "operationId": "SendEmailV2",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                        },
+                                        "parameters": {
+                                          "emailMessage/To": "@parameters('EELP Human Resources Mailbox (eelp_HumanResourcesMailbox)')",
+                                          "emailMessage/Subject": "EELP: onboarding request @{triggerOutputs()?['body/Title']} has no decision",
+                                          "emailMessage/Body": "<p>Onboarding of @{triggerOutputs()?['body/EelpEmployeeName']}, @{triggerOutputs()?['body/EelpJobTitle']}, @{triggerOutputs()?['body/EelpDepartment/Value']} department, starting @{triggerOutputs()?['body/EelpHireStartDate']} received no decision within 14 days.</p>",
+                                          "emailMessage/Importance": "Normal"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      },
+                                      "runAfter": {
+                                        "Update_Request_Error": [
+                                          "Succeeded"
+                                        ]
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
                           }
                         }
+                      },
+                      "else": {
+                        "actions": {
+                          "Close_Withdrawn_Request": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_sharepointonline",
+                                "operationId": "PatchItem",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                              },
+                              "parameters": {
+                                "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                "table": "@parameters('EELP List New Hire Requests (eelp_ListNewHireRequests)')",
+                                "id": "@triggerOutputs()?['body/ID']",
+                                "item/EelpFlowStage/Value": "Closed",
+                                "item/EelpAuditNote": "@{variables('varAuditNote')}The hiring manager cancelled the request before the decision was applied; the decision was not applied.",
+                                "item/Title": "@body('Get_Current_Request')?['Title']",
+                                "item/EelpEmployeeName": "@body('Get_Current_Request')?['EelpEmployeeName']",
+                                "item/EelpJobTitle": "@body('Get_Current_Request')?['EelpJobTitle']",
+                                "item/EelpDepartment/Value": "@{body('Get_Current_Request')?['EelpDepartment']?['Value']}",
+                                "item/EelpHireStartDate": "@body('Get_Current_Request')?['EelpHireStartDate']",
+                                "item/EelpManagerEmail": "@body('Get_Current_Request')?['EelpManagerEmail']",
+                                "item/EelpApproverEmail": "@body('Get_Current_Request')?['EelpApproverEmail']",
+                                "item/EelpRequestStatus/Value": "@{body('Get_Current_Request')?['EelpRequestStatus']?['Value']}"
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "Get_Current_Request": [
+                          "Succeeded"
+                        ]
                       }
                     }
                   },

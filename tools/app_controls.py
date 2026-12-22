@@ -98,16 +98,33 @@ STATUS_COLOR = ('Switch(ThisItem.Status, "Approved", varTheme.Success, "Complete
                 '"Rejected", varTheme.Danger, "Error", varTheme.Danger, "Submitted", varTheme.Warning, varTheme.Subtle)')
 
 
-def attach_and_submit(src_title, att, idvar, after_ok, label):
-    """Draft -> attach (EELP Attach File) -> Submitted. Keeps the draft when the file is refused."""
+RESULT_FALLBACK = '{status: "Error", message: FirstError.Message%s}'
+
+
+def run_flow(var, call, extra=""):
+    """Every call of a flow from the app: the flow error becomes a result record, so the caller always tests var.status."""
+    return "Set(%s, IfError(%s, %s))" % (var, call, RESULT_FALLBACK % extra)
+
+
+def request_action(T, idexpr, act):
+    """EELP Request Action: the only way a requester changes the status of an own request (Submit or Cancel)."""
+    return run_flow("varActionResult", 'EELPRequestAction.Run("%s", %s, "%s")' % (T, idexpr, act))
+
+
+def attach_and_submit(src_title, att, idvar, after_ok, label, keep_draft):
+    """Draft -> attach (EELP Attach File) -> Submitted. When the file is refused the new draft is cancelled through
+    EELP Request Action (no draft is left behind) and the form keeps every entry; if that cancellation fails too,
+    the draft is kept and listed under My requests."""
     return lines(
         "If(",
         "  CountRows(%s.Attachments) > 0," % att,
-        '  Set(varAttachResult, EELPAttachFile.Run("%s", %s, {file: {contentBytes: First(%s.Attachments).Value, name: First(%s.Attachments).Name}})),' % (src_title, idvar, att, att),
-        '  Set(varAttachResult, {status: "Stored", message: ""})',
+        "  " + run_flow("varAttachResult", 'EELPAttachFile.Run("%s", %s, {file: {contentBytes: First(%s.Attachments).Value, name: First(%s.Attachments).Name}})' % (src_title, idvar, att, att), ', filename: ""') + ",",
+        '  Set(varAttachResult, {status: "Stored", message: "", filename: ""})',
         ");",
         "If(",
         '  varAttachResult.status <> "Stored",',
-        '  Notify("%s " & varRef & " was saved as a draft because the file was not accepted: " & varAttachResult.message, NotificationType.Warning),' % label,
+        "  " + request_action(src_title, idvar, "Cancel") + ";",
+        '  If(varActionResult.status <> "Completed", %s);' % keep_draft,
+        '  Notify("The file was not accepted, so %s " & varRef & " was not submitted: " & varAttachResult.message & " Your entries are kept: choose a PDF, JPG or PNG file within the limit and submit again." & If(varActionResult.status = "Completed", "", " The unsent draft is listed under My requests, where you can cancel it: " & varActionResult.message), NotificationType.Warning),' % label.lower(),
         "  " + indent(after_ok, 2),
         ")")

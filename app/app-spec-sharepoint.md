@@ -55,10 +55,10 @@ The 18 icons are bundled as SVG files in `app/media/` with the exact media names
 | `Money` | `ic_money_24_regular` | `app/media/ic_money_24_regular.svg` | `Icon.Money` | Expense claim |
 | `CheckmarkCircle` | `ic_checkmark_circle_24_regular` | `app/media/ic_checkmark_circle_24_regular.svg` | `Icon.CheckBadge` | Approvals |
 | `ArrowSync` | `ic_arrow_sync_24_regular` | `app/media/ic_arrow_sync_24_regular.svg` | `Icon.Reload` | Refresh data |
-| `Send` | `ic_send_24_regular` | `app/media/ic_send_24_regular.svg` | `Icon.Send` | Submit actions |
+| `Send` | `ic_send_24_regular` | `app/media/ic_send_24_regular.svg` | `Icon.Send` | Submit actions and Submit draft |
 | `ArrowReset` | `ic_arrow_reset_24_regular` | `app/media/ic_arrow_reset_24_regular.svg` | `Icon.Undo` | Reset form |
 | `Settings` | `ic_settings_24_regular` | `app/media/ic_settings_24_regular.svg` | `Icon.Settings` | Administration diagnostics |
-| `DismissCircle` | `ic_dismiss_circle_24_regular` | `app/media/ic_dismiss_circle_24_regular.svg` | `Icon.CancelBadge` | Cancel a claim, report an asset lost |
+| `DismissCircle` | `ic_dismiss_circle_24_regular` | `app/media/ic_dismiss_circle_24_regular.svg` | `Icon.CancelBadge` | Cancel a claim, a new hire request or a visit; report an asset lost |
 | `CalendarCancel` | `ic_calendar_cancel_24_regular` | `app/media/ic_calendar_cancel_24_regular.svg` | `Icon.Cancel` | Cancel a leave request |
 | `Laptop` | `ic_laptop_24_regular` | `app/media/ic_laptop_24_regular.svg` | `Icon.Devices` | Assets |
 | `People` | `ic_people_24_regular` | `app/media/ic_people_24_regular.svg` | `Icon.People` | Visitors |
@@ -469,7 +469,7 @@ All screens bind to these collections only. Column names are identical for every
 | `colMyAssets` | ItemId, AssetTag, AssetName, Category, SerialNumber, AssignedDate, ReturnDate, Status |
 | `colAvailableAssets` | AssetTag, AssetName, Category (administrators only) |
 | `colActiveAssignments` | ItemId, Ref, AssetTag, AssigneeEmail, AssignedDate (administrators only) |
-| `colVisitors` | ItemId, VisitorName, Company, HostEmail, VisitDate, Purpose, Status, BadgeNumber, ArrivalTime, DepartureTime |
+| `colVisitors` | ItemId, VisitorName, Company, HostEmail, VisitDate, Purpose, Status, BadgeNumber, ArrivalTime, DepartureTime, RegisteredBy (item author, the owner checked by EELP Request Action) |
 | `colNewHires` | ItemId, Ref, EmployeeName, JobTitle, Department, StartDate, ApproverEmail, Status, DecisionComment, ModifiedOn |
 | `colTasks` | ItemId, TaskName, RequestRef, Category, Status, DueDate |
 | `colDocuments` | ItemId, Title, Ref, DocumentType, Department, Version, ExpiryDate, ApproverEmail, Status, DecisionComment, ModifiedOn |
@@ -499,19 +499,21 @@ Set(varManagerEmail, Lower(Coalesce(varManager.mail, varManager.userPrincipalNam
 Set(varManagerName, Coalesce(varManager.displayName, varManagerEmail));
 Set(varHasManager, !IsBlank(varManagerEmail) && varManagerEmail <> varUserEmail);
 // 5. Configuration and group membership from the EELP Get User Context flow (environment variables, EELP groups).
+//    An error or an empty result grants no role; Home shows varContextError and Refresh retries the flow.
 Set(varContext, IfError(EELPGetUserContext.Run(), Blank()));
-Set(varContextLoaded, !IsBlank(varContext));
+Set(varContextLoaded, !IsBlank(varContext) && varContext.status = "Loaded");
+Set(varContextError, If(varContextLoaded, "", "EELP could not confirm your group membership, so the screens for managers, Human Resources, Finance and administrators are hidden and default settings are in use. Select Refresh to try again. If the problem continues, contact the EELP Administrators group and quote this detail: " & Coalesce(varContext.message, "EELP Get User Context did not respond.")));
 Set(varHrMailbox, Coalesce(varContext.hrmailbox, "the Human Resources service desk"));
 Set(varApprovalsUrl, Coalesce(varContext.approvalscenterurl, "https://make.powerautomate.com/approvals/received"));
 Set(varThresholdText, Coalesce(varContext.expensethresholds, "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"));
 ClearCollect(colThresholds, ForAll(Split(varThresholdText, ";") As t, With({p: Split(t.Value, ":")}, {Code: Index(p, 1).Value, Receipt: Value(Index(p, 2).Value), Finance: Value(Index(p, 3).Value)})));
 Set(varMaxAttachmentMb, Value(Coalesce(varContext.maxattachmentmegabytes, "10")));
-Set(varVisitorRetentionDays, 30);
-Set(varIsHr, varContext.ishr = "true");
-Set(varIsFinance, varContext.isfinance = "true");
-Set(varIsAdministrator, varContext.isadministrator = "true");
-Set(varIsManager, varContext.ismanager = "true" || varIsHr);
+Set(varIsHr, varContextLoaded && varContext.ishr = "true");
+Set(varIsFinance, varContextLoaded && varContext.isfinance = "true");
+Set(varIsAdministrator, varContextLoaded && varContext.isadministrator = "true");
+Set(varIsManager, varContextLoaded && (varContext.ismanager = "true" || varIsHr));
 Set(varCanViewOperations, varIsHr || varIsFinance || varIsAdministrator);
+Set(varVisitorRetentionDays, 30);
 Set(varActiveScreen, "Home");
 Set(varSubmitting, false);
 Set(varLeaveError, ""); Set(varExpenseError, ""); Set(varNewHireError, ""); Set(varAssetError, ""); Set(varVisitorError, ""); Set(varDocError, "");
@@ -538,7 +540,7 @@ IfError(
     ClearCollect(colExpenseClaims, ForAll(Filter('Expense Claims', EelpEmployeeEmail = varUserEmail) As r, {ItemId: Text(r.ID), Ref: r.Title, Category: r.EelpExpenseCategory.Value, Amount: r.EelpAmount, CurrencyCode: r.EelpCurrencyCode.Value, ExpenseDate: r.EelpExpenseDate, Notes: r.EelpExpenseNotes, Status: r.EelpExpenseStatus.Value, Stage: r.EelpFlowStage.Value, ManagerEmail: r.EelpManagerEmail, DecisionComment: r.EelpManagerComment, AuditNote: r.EelpAuditNote, ModifiedOn: r.Modified})),
     ClearCollect(colApprovals, ForAll(Filter('Approval Queue', EelpApproverEmail = varUserEmail, EelpQueueStatus.Value = "Submitted") As r, {ItemId: Text(r.ID), Ref: r.EelpRequestRef, Module: r.EelpSourceModule.Value, SubmitterEmail: r.EelpSubmitterEmail, Stage: r.EelpApprovalStage.Value, Summary: r.EelpQueueSummary, DueDate: r.EelpDueDate, Status: r.EelpQueueStatus.Value})),
     ClearCollect(colMyAssets, ForAll(Filter('Asset Assignments', EelpAssigneeEmail = varUserEmail) As r, With({ast: LookUp('Assets', Title = r.EelpAssetTag)}, {ItemId: Text(r.ID), AssetTag: r.EelpAssetTag, AssetName: Coalesce(ast.EelpAssetName, r.EelpAssetTag), Category: ast.EelpAssetCategory.Value, SerialNumber: ast.EelpSerialNumber, AssignedDate: r.EelpAssignedDate, ReturnDate: r.EelpReturnDate, Status: r.EelpAssignmentStatus.Value}))),
-    ClearCollect(colVisitors, ForAll(Filter('Visitors', EelpVisitDate >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: Text(r.ID), VisitorName: r.Title, Company: r.EelpVisitorCompany, HostEmail: r.EelpHostEmail, VisitDate: r.EelpVisitDate, Purpose: r.EelpVisitPurpose, Status: r.EelpVisitorStatus.Value, BadgeNumber: r.EelpBadgeNumber, ArrivalTime: r.EelpArrivalTime, DepartureTime: r.EelpDepartureTime})),
+    ClearCollect(colVisitors, ForAll(Filter('Visitors', EelpVisitDate >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: Text(r.ID), VisitorName: r.Title, Company: r.EelpVisitorCompany, HostEmail: r.EelpHostEmail, VisitDate: r.EelpVisitDate, Purpose: r.EelpVisitPurpose, Status: r.EelpVisitorStatus.Value, BadgeNumber: r.EelpBadgeNumber, ArrivalTime: r.EelpArrivalTime, DepartureTime: r.EelpDepartureTime, RegisteredBy: Lower(r.'Created By'.Email)})),
     ClearCollect(colNewHires, ForAll(Filter('New Hire Requests', EelpManagerEmail = varUserEmail) As r, {ItemId: Text(r.ID), Ref: r.Title, EmployeeName: r.EelpEmployeeName, JobTitle: r.EelpJobTitle, Department: r.EelpDepartment.Value, StartDate: r.EelpHireStartDate, ApproverEmail: r.EelpApproverEmail, Status: r.EelpRequestStatus.Value, DecisionComment: r.EelpApprovalComment, ModifiedOn: r.Modified})),
     ClearCollect(colTasks, ForAll(Filter('Onboarding Tasks', EelpAssignedToEmail = varUserEmail) As r, {ItemId: Text(r.ID), TaskName: r.Title, RequestRef: r.EelpRequestRef, Category: r.EelpTaskCategory.Value, Status: r.EelpTaskState.Value, DueDate: r.EelpDueDate})),
     ClearCollect(colDocuments, ForAll(Filter('Document Approvals', EelpSubmitterEmail = varUserEmail) As r, {ItemId: Text(r.ID), Title: r.Title, Ref: r.EelpRequestRef, DocumentType: r.EelpDocumentType.Value, Department: r.EelpDepartment.Value, Version: r.EelpDocumentVersion, ExpiryDate: r.EelpExpiryDate, ApproverEmail: r.EelpApproverEmail, Status: r.EelpApprovalStatus.Value, DecisionComment: r.EelpApprovalComment, ModifiedOn: r.Modified})),
@@ -556,6 +558,8 @@ IfError(
 Approver rule: no screen has an input for a manager or approver. The leave, expense and new hire approver is `varManagerEmail` from `Office365Users.ManagerV2`, shown read-only; the document approver comes from the approval matrix, shown read-only. When no manager is recorded, submission is blocked with a message that names the Human Resources mailbox from the `eelp_HumanResourcesMailbox` environment variable. Each approval flow re-reads the manager with Get manager (V2) and stops a request whose recorded approver differs, with status Error and an audit note.
 
 Operations overview gate: `varCanViewOperations` is set in `App.OnStart` from EELP group membership returned by `EELPGetUserContext`. The gate only hides navigation; the Operations Counters data is readable only by EELP HR, EELP Finance and EELP Administrators.
+
+User context failure: when `EELPGetUserContext` fails, returns nothing or returns status Error, `varContextLoaded` is false, no role is granted, configuration falls back to the defaults in `App.OnStart`, Home shows `varContextError` (`lblContextError_Hm`), and Refresh (`btnReload_Hm`) runs the flow again and rebuilds the navigation.
 
 ## 7. Data source
 
@@ -603,63 +607,64 @@ ClearCollect(colRecent,
 | 11 | `lblGreeting_Hm` | Label | `conContent_Hm` | `Label.Heading` | Full width |  |
 | 12 | `lblWorkloadIntro_Hm` | Label | `conContent_Hm` | `Label.Body` | Full width |  |
 | 13 | `lblLoadError_Hm` | Label | `conContent_Hm` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
-| 14 | `lblNoManager_Hm` | Label | `conContent_Hm` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
-| 15 | `conKpi_Hm` | Horizontal container | `conContent_Hm` | `Wrap` | LayoutWrap true, gap 16 |  |
-| 16 | `conCardRequests_Hm` | Vertical container | `conKpi_Hm` | `Card` | Height 112 |  |
-| 17 | `icoRequestsCard_Hm` | Image | `conCardRequests_Hm` | `Icon.Card` | 24 x 24 | `DocumentBulletList` (`Icon.DetailList`) |
-| 18 | `lblRequestsValue_Hm` | Label | `conCardRequests_Hm` | `Label.Metric` |  |  |
-| 19 | `lblRequestsCaption_Hm` | Label | `conCardRequests_Hm` | `Label.Caption` |  |  |
-| 20 | `icoOpenRequests_Hm` | Image | `conCardRequests_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DocumentBulletList` (`Icon.DetailList`) |
-| 21 | `btnOpenRequests_Hm` | Button | `conCardRequests_Hm` | `Button.Subtle` | Height per preset |  |
-| 22 | `conCardDecisions_Hm` | Vertical container | `conKpi_Hm` | `Card` | Height 112 |  |
-| 23 | `icoDecisionsCard_Hm` | Image | `conCardDecisions_Hm` | `Icon.Card` | 24 x 24 | `CheckmarkCircle` (`Icon.CheckBadge`) |
-| 24 | `lblDecisionsValue_Hm` | Label | `conCardDecisions_Hm` | `Label.Metric` |  |  |
-| 25 | `lblDecisionsCaption_Hm` | Label | `conCardDecisions_Hm` | `Label.Caption` |  |  |
-| 26 | `icoOpenDecisions_Hm` | Image | `conCardDecisions_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `CheckmarkCircle` (`Icon.CheckBadge`) |
-| 27 | `btnOpenDecisions_Hm` | Button | `conCardDecisions_Hm` | `Button.Subtle` | Height per preset |  |
-| 28 | `conCardTasks_Hm` | Vertical container | `conKpi_Hm` | `Card` | Height 112 |  |
-| 29 | `icoTasksCard_Hm` | Image | `conCardTasks_Hm` | `Icon.Card` | 24 x 24 | `PersonAdd` (`Icon.AddUser`) |
-| 30 | `lblTasksValue_Hm` | Label | `conCardTasks_Hm` | `Label.Metric` |  |  |
-| 31 | `lblTasksCaption_Hm` | Label | `conCardTasks_Hm` | `Label.Caption` |  |  |
-| 32 | `icoOpenTasks_Hm` | Image | `conCardTasks_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
-| 33 | `btnOpenTasks_Hm` | Button | `conCardTasks_Hm` | `Button.Subtle` | Height per preset |  |
-| 34 | `conCardVisitors_Hm` | Vertical container | `conKpi_Hm` | `Card` | Height 112 |  |
-| 35 | `icoVisitorsCard_Hm` | Image | `conCardVisitors_Hm` | `Icon.Card` | 24 x 24 | `People` (`Icon.People`) |
-| 36 | `lblVisitorsValue_Hm` | Label | `conCardVisitors_Hm` | `Label.Metric` |  |  |
-| 37 | `lblVisitorsCaption_Hm` | Label | `conCardVisitors_Hm` | `Label.Caption` |  |  |
-| 38 | `icoOpenVisitors_Hm` | Image | `conCardVisitors_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `People` (`Icon.People`) |
-| 39 | `btnOpenVisitors_Hm` | Button | `conCardVisitors_Hm` | `Button.Subtle` | Height per preset |  |
-| 40 | `conCommon_Hm` | Vertical container | `conContent_Hm` | `Card` |  |  |
-| 41 | `lblCommonTitle_Hm` | Label | `conCommon_Hm` | `Label.Heading` |  |  |
-| 42 | `conCommonRow_Hm` | Horizontal container | `conCommon_Hm` | `Row` | LayoutWrap true, gap 8 |  |
-| 43 | `icoHomeLeave_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `CalendarAdd` (`Icon.AddDocument`) |
-| 44 | `btnHomeLeave_Hm` | Button | `conCommonRow_Hm` | `Button.Primary` | Height per preset |  |
-| 45 | `icoHomeExpense_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Money` (`Icon.Money`) |
-| 46 | `btnHomeExpense_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
-| 47 | `icoHomeVisitor_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `People` (`Icon.People`) |
-| 48 | `btnHomeVisitor_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
-| 49 | `icoHomeDocument_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Document` (`Icon.Page`) |
-| 50 | `btnHomeDocument_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
-| 51 | `icoHomeNewHire_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
-| 52 | `btnHomeNewHire_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
-| 53 | `icoHomeReload_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `ArrowSync` (`Icon.Reload`) |
-| 54 | `btnHomeReload_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
-| 55 | `btnReload_Hm` | Button | `conCommon_Hm` | `Hidden` | Visible false; shared refresh logic |  |
-| 56 | `conPanels_Hm` | Horizontal container | `conContent_Hm` | `Wrap` | LayoutWrap true, gap 16 |  |
-| 57 | `conBalances_Hm` | Vertical container | `conPanels_Hm` | `Card` |  |  |
-| 58 | `lblBalancesTitle_Hm` | Label | `conBalances_Hm` | `Label.Heading` |  |  |
-| 59 | `galBalances_Hm` | Gallery (vertical) | `conBalances_Hm` | `Gallery.List` | Height 224 |  |
-| 60 | `lblBalanceType_Hm` | Label | `galBalances_Hm` | `Label.Body` | template child |  |
-| 61 | `lblBalanceValue_Hm` | Label | `galBalances_Hm` | `Label.Caption` | template child |  |
-| 62 | `lblBalancesEmpty_Hm` | Label | `conBalances_Hm` | `Label.Caption` |  |  |
-| 63 | `conRecent_Hm` | Vertical container | `conPanels_Hm` | `Card` |  |  |
-| 64 | `lblRecentTitle_Hm` | Label | `conRecent_Hm` | `Label.Heading` |  |  |
-| 65 | `galRecent_Hm` | Gallery (vertical) | `conRecent_Hm` | `Gallery.List` | Height 224 |  |
-| 66 | `lblRecentRef_Hm` | Label | `galRecent_Hm` | `Label.Body` | template child |  |
-| 67 | `lblRecentStatus_Hm` | Label | `galRecent_Hm` | `Label.Status` | template child |  |
-| 68 | `lblRecentEmpty_Hm` | Label | `conRecent_Hm` | `Label.Caption` |  |  |
-| 69 | `galBottomNav_Hm` | Gallery (horizontal) | `conRoot_Hm` | `Nav.Bottom` | Height 56, phone only |  |
-| 70 | `icoBottomItem_Hm` | Image | `galBottomNav_Hm` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
+| 14 | `lblContextError_Hm` | Label | `conContent_Hm` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
+| 15 | `lblNoManager_Hm` | Label | `conContent_Hm` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
+| 16 | `conKpi_Hm` | Horizontal container | `conContent_Hm` | `Wrap` | LayoutWrap true, gap 16 |  |
+| 17 | `conCardRequests_Hm` | Vertical container | `conKpi_Hm` | `Card` | Height 112 |  |
+| 18 | `icoRequestsCard_Hm` | Image | `conCardRequests_Hm` | `Icon.Card` | 24 x 24 | `DocumentBulletList` (`Icon.DetailList`) |
+| 19 | `lblRequestsValue_Hm` | Label | `conCardRequests_Hm` | `Label.Metric` |  |  |
+| 20 | `lblRequestsCaption_Hm` | Label | `conCardRequests_Hm` | `Label.Caption` |  |  |
+| 21 | `icoOpenRequests_Hm` | Image | `conCardRequests_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DocumentBulletList` (`Icon.DetailList`) |
+| 22 | `btnOpenRequests_Hm` | Button | `conCardRequests_Hm` | `Button.Subtle` | Height per preset |  |
+| 23 | `conCardDecisions_Hm` | Vertical container | `conKpi_Hm` | `Card` | Height 112 |  |
+| 24 | `icoDecisionsCard_Hm` | Image | `conCardDecisions_Hm` | `Icon.Card` | 24 x 24 | `CheckmarkCircle` (`Icon.CheckBadge`) |
+| 25 | `lblDecisionsValue_Hm` | Label | `conCardDecisions_Hm` | `Label.Metric` |  |  |
+| 26 | `lblDecisionsCaption_Hm` | Label | `conCardDecisions_Hm` | `Label.Caption` |  |  |
+| 27 | `icoOpenDecisions_Hm` | Image | `conCardDecisions_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `CheckmarkCircle` (`Icon.CheckBadge`) |
+| 28 | `btnOpenDecisions_Hm` | Button | `conCardDecisions_Hm` | `Button.Subtle` | Height per preset |  |
+| 29 | `conCardTasks_Hm` | Vertical container | `conKpi_Hm` | `Card` | Height 112 |  |
+| 30 | `icoTasksCard_Hm` | Image | `conCardTasks_Hm` | `Icon.Card` | 24 x 24 | `PersonAdd` (`Icon.AddUser`) |
+| 31 | `lblTasksValue_Hm` | Label | `conCardTasks_Hm` | `Label.Metric` |  |  |
+| 32 | `lblTasksCaption_Hm` | Label | `conCardTasks_Hm` | `Label.Caption` |  |  |
+| 33 | `icoOpenTasks_Hm` | Image | `conCardTasks_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
+| 34 | `btnOpenTasks_Hm` | Button | `conCardTasks_Hm` | `Button.Subtle` | Height per preset |  |
+| 35 | `conCardVisitors_Hm` | Vertical container | `conKpi_Hm` | `Card` | Height 112 |  |
+| 36 | `icoVisitorsCard_Hm` | Image | `conCardVisitors_Hm` | `Icon.Card` | 24 x 24 | `People` (`Icon.People`) |
+| 37 | `lblVisitorsValue_Hm` | Label | `conCardVisitors_Hm` | `Label.Metric` |  |  |
+| 38 | `lblVisitorsCaption_Hm` | Label | `conCardVisitors_Hm` | `Label.Caption` |  |  |
+| 39 | `icoOpenVisitors_Hm` | Image | `conCardVisitors_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `People` (`Icon.People`) |
+| 40 | `btnOpenVisitors_Hm` | Button | `conCardVisitors_Hm` | `Button.Subtle` | Height per preset |  |
+| 41 | `conCommon_Hm` | Vertical container | `conContent_Hm` | `Card` |  |  |
+| 42 | `lblCommonTitle_Hm` | Label | `conCommon_Hm` | `Label.Heading` |  |  |
+| 43 | `conCommonRow_Hm` | Horizontal container | `conCommon_Hm` | `Row` | LayoutWrap true, gap 8 |  |
+| 44 | `icoHomeLeave_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `CalendarAdd` (`Icon.AddDocument`) |
+| 45 | `btnHomeLeave_Hm` | Button | `conCommonRow_Hm` | `Button.Primary` | Height per preset |  |
+| 46 | `icoHomeExpense_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Money` (`Icon.Money`) |
+| 47 | `btnHomeExpense_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
+| 48 | `icoHomeVisitor_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `People` (`Icon.People`) |
+| 49 | `btnHomeVisitor_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
+| 50 | `icoHomeDocument_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Document` (`Icon.Page`) |
+| 51 | `btnHomeDocument_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
+| 52 | `icoHomeNewHire_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
+| 53 | `btnHomeNewHire_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
+| 54 | `icoHomeReload_Hm` | Image | `conCommonRow_Hm` | `Icon.Action` | 20 x 20, OnSelect selects the button | `ArrowSync` (`Icon.Reload`) |
+| 55 | `btnHomeReload_Hm` | Button | `conCommonRow_Hm` | `Button.Secondary` | Height per preset |  |
+| 56 | `btnReload_Hm` | Button | `conCommon_Hm` | `Hidden` | Visible false; shared refresh logic |  |
+| 57 | `conPanels_Hm` | Horizontal container | `conContent_Hm` | `Wrap` | LayoutWrap true, gap 16 |  |
+| 58 | `conBalances_Hm` | Vertical container | `conPanels_Hm` | `Card` |  |  |
+| 59 | `lblBalancesTitle_Hm` | Label | `conBalances_Hm` | `Label.Heading` |  |  |
+| 60 | `galBalances_Hm` | Gallery (vertical) | `conBalances_Hm` | `Gallery.List` | Height 224 |  |
+| 61 | `lblBalanceType_Hm` | Label | `galBalances_Hm` | `Label.Body` | template child |  |
+| 62 | `lblBalanceValue_Hm` | Label | `galBalances_Hm` | `Label.Caption` | template child |  |
+| 63 | `lblBalancesEmpty_Hm` | Label | `conBalances_Hm` | `Label.Caption` |  |  |
+| 64 | `conRecent_Hm` | Vertical container | `conPanels_Hm` | `Card` |  |  |
+| 65 | `lblRecentTitle_Hm` | Label | `conRecent_Hm` | `Label.Heading` |  |  |
+| 66 | `galRecent_Hm` | Gallery (vertical) | `conRecent_Hm` | `Gallery.List` | Height 224 |  |
+| 67 | `lblRecentRef_Hm` | Label | `galRecent_Hm` | `Label.Body` | template child |  |
+| 68 | `lblRecentStatus_Hm` | Label | `galRecent_Hm` | `Label.Status` | template child |  |
+| 69 | `lblRecentEmpty_Hm` | Label | `conRecent_Hm` | `Label.Caption` |  |  |
+| 70 | `galBottomNav_Hm` | Gallery (horizontal) | `conRoot_Hm` | `Nav.Bottom` | Height 56, phone only |  |
+| 71 | `icoBottomItem_Hm` | Image | `galBottomNav_Hm` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
 
 **Component choice** (baseline control and optional Creator Kit component):
 
@@ -678,6 +683,7 @@ ClearCollect(colRecent,
 | `lblGreeting_Hm` | Label | Native Label |
 | `lblWorkloadIntro_Hm` | Label | Native Label |
 | `lblLoadError_Hm` | Label | Native Label |
+| `lblContextError_Hm` | Label | Native Label |
 | `lblNoManager_Hm` | Label | Native Label |
 | `conKpi_Hm` | None (native container) | Native container |
 | `conCardRequests_Hm` | None (native container) | Native container |
@@ -881,6 +887,17 @@ varLoadError
 **Visible**
 ```powerfx
 !IsBlank(varLoadError)
+```
+
+#### `lblContextError_Hm` (Label)
+
+**Text**
+```powerfx
+varContextError
+```
+**Visible**
+```powerfx
+!IsBlank(varContextError)
 ```
 
 #### `lblNoManager_Hm` (Label)
@@ -1249,6 +1266,35 @@ false
 ```
 **OnSelect**
 ```powerfx
+If(
+  !varContextLoaded,
+  Set(varContext, IfError(EELPGetUserContext.Run(), Blank()));
+  Set(varContextLoaded, !IsBlank(varContext) && varContext.status = "Loaded");
+  Set(varContextError, If(varContextLoaded, "", "EELP could not confirm your group membership, so the screens for managers, Human Resources, Finance and administrators are hidden and default settings are in use. Select Refresh to try again. If the problem continues, contact the EELP Administrators group and quote this detail: " & Coalesce(varContext.message, "EELP Get User Context did not respond.")));
+  Set(varHrMailbox, Coalesce(varContext.hrmailbox, "the Human Resources service desk"));
+  Set(varApprovalsUrl, Coalesce(varContext.approvalscenterurl, "https://make.powerautomate.com/approvals/received"));
+  Set(varThresholdText, Coalesce(varContext.expensethresholds, "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"));
+  ClearCollect(colThresholds, ForAll(Split(varThresholdText, ";") As t, With({p: Split(t.Value, ":")}, {Code: Index(p, 1).Value, Receipt: Value(Index(p, 2).Value), Finance: Value(Index(p, 3).Value)})));
+  Set(varMaxAttachmentMb, Value(Coalesce(varContext.maxattachmentmegabytes, "10")));
+  Set(varIsHr, varContextLoaded && varContext.ishr = "true");
+  Set(varIsFinance, varContextLoaded && varContext.isfinance = "true");
+  Set(varIsAdministrator, varContextLoaded && varContext.isadministrator = "true");
+  Set(varIsManager, varContextLoaded && (varContext.ismanager = "true" || varIsHr));
+  Set(varCanViewOperations, varIsHr || varIsFinance || varIsAdministrator);
+  ClearCollect(colNavItems, Filter(Table(
+    {Key: "Home", Label: "Home", Icon: ic_home_24_regular, Primary: true, Show: true},
+    {Key: "NewLeave", Label: "New leave request", Icon: ic_calendar_add_24_regular, Primary: true, Show: true},
+    {Key: "Expense", Label: "Expense claim", Icon: ic_money_24_regular, Primary: true, Show: true},
+    {Key: "Approvals", Label: "Approvals", Icon: ic_checkmark_circle_24_regular, Primary: true, Show: true},
+    {Key: "MyRequests", Label: "My requests", Icon: ic_document_bullet_list_24_regular, Primary: true, Show: true},
+    {Key: "Onboarding", Label: "Onboarding", Icon: ic_person_add_24_regular, Primary: false, Show: varIsManager || varIsHr},
+    {Key: "Assets", Label: "Assets", Icon: ic_laptop_24_regular, Primary: false, Show: true},
+    {Key: "Visitors", Label: "Visitors", Icon: ic_people_24_regular, Primary: false, Show: true},
+    {Key: "Documents", Label: "Documents", Icon: ic_document_24_regular, Primary: false, Show: true},
+    {Key: "Operations", Label: "Operations overview", Icon: ic_board_24_regular, Primary: false, Show: varCanViewOperations},
+    {Key: "Administration", Label: "Administration", Icon: ic_settings_24_regular, Primary: false, Show: varIsAdministrator}
+  ), Show))
+);
 Set(varLoadError, "");
 IfError(
   Concurrent(
@@ -1257,7 +1303,7 @@ IfError(
     ClearCollect(colExpenseClaims, ForAll(Filter('Expense Claims', EelpEmployeeEmail = varUserEmail) As r, {ItemId: Text(r.ID), Ref: r.Title, Category: r.EelpExpenseCategory.Value, Amount: r.EelpAmount, CurrencyCode: r.EelpCurrencyCode.Value, ExpenseDate: r.EelpExpenseDate, Notes: r.EelpExpenseNotes, Status: r.EelpExpenseStatus.Value, Stage: r.EelpFlowStage.Value, ManagerEmail: r.EelpManagerEmail, DecisionComment: r.EelpManagerComment, AuditNote: r.EelpAuditNote, ModifiedOn: r.Modified})),
     ClearCollect(colApprovals, ForAll(Filter('Approval Queue', EelpApproverEmail = varUserEmail, EelpQueueStatus.Value = "Submitted") As r, {ItemId: Text(r.ID), Ref: r.EelpRequestRef, Module: r.EelpSourceModule.Value, SubmitterEmail: r.EelpSubmitterEmail, Stage: r.EelpApprovalStage.Value, Summary: r.EelpQueueSummary, DueDate: r.EelpDueDate, Status: r.EelpQueueStatus.Value})),
     ClearCollect(colMyAssets, ForAll(Filter('Asset Assignments', EelpAssigneeEmail = varUserEmail) As r, With({ast: LookUp('Assets', Title = r.EelpAssetTag)}, {ItemId: Text(r.ID), AssetTag: r.EelpAssetTag, AssetName: Coalesce(ast.EelpAssetName, r.EelpAssetTag), Category: ast.EelpAssetCategory.Value, SerialNumber: ast.EelpSerialNumber, AssignedDate: r.EelpAssignedDate, ReturnDate: r.EelpReturnDate, Status: r.EelpAssignmentStatus.Value}))),
-    ClearCollect(colVisitors, ForAll(Filter('Visitors', EelpVisitDate >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: Text(r.ID), VisitorName: r.Title, Company: r.EelpVisitorCompany, HostEmail: r.EelpHostEmail, VisitDate: r.EelpVisitDate, Purpose: r.EelpVisitPurpose, Status: r.EelpVisitorStatus.Value, BadgeNumber: r.EelpBadgeNumber, ArrivalTime: r.EelpArrivalTime, DepartureTime: r.EelpDepartureTime})),
+    ClearCollect(colVisitors, ForAll(Filter('Visitors', EelpVisitDate >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: Text(r.ID), VisitorName: r.Title, Company: r.EelpVisitorCompany, HostEmail: r.EelpHostEmail, VisitDate: r.EelpVisitDate, Purpose: r.EelpVisitPurpose, Status: r.EelpVisitorStatus.Value, BadgeNumber: r.EelpBadgeNumber, ArrivalTime: r.EelpArrivalTime, DepartureTime: r.EelpDepartureTime, RegisteredBy: Lower(r.'Created By'.Email)})),
     ClearCollect(colNewHires, ForAll(Filter('New Hire Requests', EelpManagerEmail = varUserEmail) As r, {ItemId: Text(r.ID), Ref: r.Title, EmployeeName: r.EelpEmployeeName, JobTitle: r.EelpJobTitle, Department: r.EelpDepartment.Value, StartDate: r.EelpHireStartDate, ApproverEmail: r.EelpApproverEmail, Status: r.EelpRequestStatus.Value, DecisionComment: r.EelpApprovalComment, ModifiedOn: r.Modified})),
     ClearCollect(colTasks, ForAll(Filter('Onboarding Tasks', EelpAssignedToEmail = varUserEmail) As r, {ItemId: Text(r.ID), TaskName: r.Title, RequestRef: r.EelpRequestRef, Category: r.EelpTaskCategory.Value, Status: r.EelpTaskState.Value, DueDate: r.EelpDueDate})),
     ClearCollect(colDocuments, ForAll(Filter('Document Approvals', EelpSubmitterEmail = varUserEmail) As r, {ItemId: Text(r.ID), Title: r.Title, Ref: r.EelpRequestRef, DocumentType: r.EelpDocumentType.Value, Department: r.EelpDepartment.Value, Version: r.EelpDocumentVersion, ExpiryDate: r.EelpExpiryDate, ApproverEmail: r.EelpApproverEmail, Status: r.EelpApprovalStatus.Value, DecisionComment: r.EelpApprovalComment, ModifiedOn: r.Modified})),
@@ -1270,7 +1316,7 @@ IfError(
   Set(varLoadError, FirstError.Message);
   Notify("EELP could not load your data. Select Refresh to try again. If the problem continues, contact the EELP Administrators group.", NotificationType.Error)
 );
-If(IsBlank(varLoadError), Notify("Your data is up to date.", NotificationType.Success))
+If(IsBlank(varLoadError), Notify(If(varContextLoaded, "Your data is up to date.", "Your data is up to date, but your EELP roles are still unconfirmed."), If(varContextLoaded, NotificationType.Success, NotificationType.Warning)))
 ```
 
 #### `conBalances_Hm` (Vertical container)
@@ -2146,7 +2192,7 @@ Set(varLeaveError, If(
   dpLeaveEnd_Lv.SelectedDate < dpLeaveStart_Lv.SelectedDate, "The end date must not be earlier than the start date.",
   dpLeaveStart_Lv.SelectedDate < varToday, "The start date must not be in the past.",
   varLeaveDays < 1, "The selected period contains no working days.",
-  varLeaveOverlap, "The selected period overlaps another leave request that is submitted or approved.",
+  varLeaveOverlap, "The selected period overlaps another leave request that is a draft, submitted or approved. Submit or cancel an unsent draft under My requests.",
   ddLeaveType_Lv.Selected.Value <> "Unpaid" && varLeaveDays > varLeaveAvailable, "Your available balance is " & Text(varLeaveAvailable) & " working days. Shorten the period or choose another leave type.",
   CountRows(attLeave_Lv.Attachments) > 0 && !(Lower(Last(Split(First(attLeave_Lv.Attachments).Name, ".")).Value) in ["pdf", "jpg", "jpeg", "png"]), "Attach a PDF, JPG or PNG file.",
   ""));
@@ -2160,17 +2206,21 @@ If(
     Set(varSavedId, Text(Patch('Leave Requests', Defaults('Leave Requests'), {Title: varRef, EelpEmployeeEmail: varUserEmail, EelpLeaveType: {Value: ddLeaveType_Lv.Selected.Value}, EelpLeaveStart: dpLeaveStart_Lv.SelectedDate, EelpLeaveEnd: dpLeaveEnd_Lv.SelectedDate, EelpDays: varLeaveDays, EelpReason: Trim(txtLeaveReason_Lv.Text), EelpLeaveStatus: {Value: "Draft"}, EelpManagerEmail: varManagerEmail, EelpFlowStage: {Value: "Not Started"}}).ID));
     If(
       CountRows(attLeave_Lv.Attachments) > 0,
-      Set(varAttachResult, EELPAttachFile.Run("Leave Requests", varSavedId, {file: {contentBytes: First(attLeave_Lv.Attachments).Value, name: First(attLeave_Lv.Attachments).Name}})),
-      Set(varAttachResult, {status: "Stored", message: ""})
+      Set(varAttachResult, IfError(EELPAttachFile.Run("Leave Requests", varSavedId, {file: {contentBytes: First(attLeave_Lv.Attachments).Value, name: First(attLeave_Lv.Attachments).Name}}), {status: "Error", message: FirstError.Message, filename: ""})),
+      Set(varAttachResult, {status: "Stored", message: "", filename: ""})
     );
     If(
       varAttachResult.status <> "Stored",
-      Notify("Leave request " & varRef & " was saved as a draft because the file was not accepted: " & varAttachResult.message, NotificationType.Warning),
-      Set(varActionResult, EELPRequestAction.Run("Leave Requests", varSavedId, "Submit"));
-      If(varActionResult.status <> "Completed", Notify("Leave request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message, NotificationType.Warning),
-      Collect(colLeaveRequests, {ItemId: varSavedId, Ref: varRef, LeaveType: ddLeaveType_Lv.Selected.Value, StartDate: dpLeaveStart_Lv.SelectedDate, EndDate: dpLeaveEnd_Lv.SelectedDate, Days: varLeaveDays, Reason: Trim(txtLeaveReason_Lv.Text), Status: "Submitted", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", DecisionBy: "", AuditNote: "", ModifiedOn: Now()});
-      Notify("Leave request " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);
-      Navigate(scrMyRequests, ScreenTransition.None))
+      Set(varActionResult, IfError(EELPRequestAction.Run("Leave Requests", varSavedId, "Cancel"), {status: "Error", message: FirstError.Message}));
+      If(varActionResult.status <> "Completed", Collect(colLeaveRequests, {ItemId: varSavedId, Ref: varRef, LeaveType: ddLeaveType_Lv.Selected.Value, StartDate: dpLeaveStart_Lv.SelectedDate, EndDate: dpLeaveEnd_Lv.SelectedDate, Days: varLeaveDays, Reason: Trim(txtLeaveReason_Lv.Text), Status: "Draft", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", DecisionBy: "", AuditNote: "", ModifiedOn: Now()}));
+      Notify("The file was not accepted, so leave request " & varRef & " was not submitted: " & varAttachResult.message & " Your entries are kept: choose a PDF, JPG or PNG file within the limit and submit again." & If(varActionResult.status = "Completed", "", " The unsent draft is listed under My requests, where you can cancel it: " & varActionResult.message), NotificationType.Warning),
+      Set(varActionResult, IfError(EELPRequestAction.Run("Leave Requests", varSavedId, "Submit"), {status: "Error", message: FirstError.Message}));
+      If(varActionResult.status <> "Completed",
+        Collect(colLeaveRequests, {ItemId: varSavedId, Ref: varRef, LeaveType: ddLeaveType_Lv.Selected.Value, StartDate: dpLeaveStart_Lv.SelectedDate, EndDate: dpLeaveEnd_Lv.SelectedDate, Days: varLeaveDays, Reason: Trim(txtLeaveReason_Lv.Text), Status: "Draft", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", DecisionBy: "", AuditNote: "", ModifiedOn: Now()});
+        Notify("Leave request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Open My requests and select Submit draft to try again.", NotificationType.Warning),
+        Collect(colLeaveRequests, {ItemId: varSavedId, Ref: varRef, LeaveType: ddLeaveType_Lv.Selected.Value, StartDate: dpLeaveStart_Lv.SelectedDate, EndDate: dpLeaveEnd_Lv.SelectedDate, Days: varLeaveDays, Reason: Trim(txtLeaveReason_Lv.Text), Status: "Submitted", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", DecisionBy: "", AuditNote: "", ModifiedOn: Now()});
+        Notify("Leave request " & varRef & " was sent to " & varManagerName & " for approval." & If(IsBlank(varAttachResult.filename), "", " Attached file: " & varAttachResult.filename & "."), NotificationType.Success);
+        Navigate(scrMyRequests, ScreenTransition.None))
     ),
     Notify("The leave request could not be saved. " & "Try again. If the problem continues, contact the EELP Administrators group and quote this detail: " & FirstError.Message, NotificationType.Error)
   );
@@ -2214,7 +2264,7 @@ false
 ```powerfx
 Set(varLeaveDays, CountRows(Filter(ForAll(Sequence(Max(0, DateDiff(dpLeaveStart_Lv.SelectedDate, dpLeaveEnd_Lv.SelectedDate, TimeUnit.Days) + 1), 0) As sq, {D: DateAdd(dpLeaveStart_Lv.SelectedDate, sq.Value, TimeUnit.Days)}), Weekday(D, StartOfWeek.Monday) <= 5)));
 Set(varLeaveAvailable, Coalesce(LookUp(colLeaveBalances, LeaveType = ddLeaveType_Lv.Selected.Value && BalanceYear = Year(dpLeaveStart_Lv.SelectedDate)).Remaining, 0) - Sum(Filter(colLeaveRequests, LeaveType = ddLeaveType_Lv.Selected.Value && Status = "Submitted" && Year(StartDate) = Year(dpLeaveStart_Lv.SelectedDate)), Days));
-Set(varLeaveOverlap, CountRows(Filter(colLeaveRequests, (Status = "Submitted" || Status = "Approved") && StartDate <= dpLeaveEnd_Lv.SelectedDate && EndDate >= dpLeaveStart_Lv.SelectedDate)) > 0)
+Set(varLeaveOverlap, CountRows(Filter(colLeaveRequests, (Status = "Draft" || Status = "Submitted" || Status = "Approved") && StartDate <= dpLeaveEnd_Lv.SelectedDate && EndDate >= dpLeaveStart_Lv.SelectedDate)) > 0)
 ```
 
 #### `galBottomNav_Lv` (Gallery (horizontal))
@@ -2257,7 +2307,7 @@ ThisItem.Icon
 
 ### 8.4 My requests (`scrMyRequests`)
 
-**Purpose:** The user's own leave requests, expense claims and documents with status, decision comment or audit note; cancellation of leave and claims where the lifecycle allows it.
+**Purpose:** The user's own leave requests, expense claims and documents with status, decision comment or audit note; submission of drafts and cancellation of leave and claims through the EELP Request Action flow where the lifecycle allows it.
 
 **Fluent icon (header and navigation):** `DocumentBulletList` (`ic_document_bullet_list_24_regular`).
 
@@ -2294,27 +2344,31 @@ Set(varActiveScreen, "MyRequests")
 | 16 | `lblLeaveDetail_Rq` | Label | `galLeave_Rq` | `Label.Caption` | template child |  |
 | 17 | `lblLeaveStatus_Rq` | Label | `galLeave_Rq` | `Label.Status` | template child |  |
 | 18 | `lblLeaveComment_Rq` | Label | `galLeave_Rq` | `Label.Caption` | template child |  |
-| 19 | `icoCancelLeave_Rq` | Image | `galLeave_Rq` | `Icon.Action` | 20 x 20, OnSelect selects the button | `CalendarCancel` (`Icon.Cancel`) |
-| 20 | `btnCancelLeave_Rq` | Button | `galLeave_Rq` | `Button.Secondary` | Height per preset |  |
-| 21 | `lblLeaveEmpty_Rq` | Label | `conLeave_Rq` | `Label.Caption` |  |  |
-| 22 | `conExpense_Rq` | Vertical container | `conContent_Rq` | `Card` |  |  |
-| 23 | `lblExpenseTitle_Rq` | Label | `conExpense_Rq` | `Label.Heading` |  |  |
-| 24 | `galExpense_Rq` | Gallery (vertical) | `conExpense_Rq` | `Gallery.List` | Height 440 |  |
-| 25 | `lblExpenseRef_Rq` | Label | `galExpense_Rq` | `Label.Body` | template child |  |
-| 26 | `lblExpenseDetail_Rq` | Label | `galExpense_Rq` | `Label.Caption` | template child |  |
-| 27 | `lblExpenseStatus_Rq` | Label | `galExpense_Rq` | `Label.Status` | template child |  |
-| 28 | `lblExpenseComment_Rq` | Label | `galExpense_Rq` | `Label.Caption` | template child |  |
-| 29 | `icoCancelClaim_Rq` | Image | `galExpense_Rq` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
-| 30 | `btnCancelClaim_Rq` | Button | `galExpense_Rq` | `Button.Secondary` | Height per preset |  |
-| 31 | `lblExpenseEmpty_Rq` | Label | `conExpense_Rq` | `Label.Caption` |  |  |
-| 32 | `conDocuments_Rq` | Vertical container | `conContent_Rq` | `Card` |  |  |
-| 33 | `lblDocumentsTitle_Rq` | Label | `conDocuments_Rq` | `Label.Heading` |  |  |
-| 34 | `galDocuments_Rq` | Gallery (vertical) | `conDocuments_Rq` | `Gallery.List` | Height 440 |  |
-| 35 | `lblDocumentRef_Rq` | Label | `galDocuments_Rq` | `Label.Body` | template child |  |
-| 36 | `lblDocumentStatus_Rq` | Label | `galDocuments_Rq` | `Label.Status` | template child |  |
-| 37 | `lblDocumentsEmpty_Rq` | Label | `conDocuments_Rq` | `Label.Caption` |  |  |
-| 38 | `galBottomNav_Rq` | Gallery (horizontal) | `conRoot_Rq` | `Nav.Bottom` | Height 56, phone only |  |
-| 39 | `icoBottomItem_Rq` | Image | `galBottomNav_Rq` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
+| 19 | `icoSubmitDraftLeave_Rq` | Image | `galLeave_Rq` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Send` (`Icon.Send`) |
+| 20 | `btnSubmitDraftLeave_Rq` | Button | `galLeave_Rq` | `Button.Primary` | Height per preset |  |
+| 21 | `icoCancelLeave_Rq` | Image | `galLeave_Rq` | `Icon.Action` | 20 x 20, OnSelect selects the button | `CalendarCancel` (`Icon.Cancel`) |
+| 22 | `btnCancelLeave_Rq` | Button | `galLeave_Rq` | `Button.Secondary` | Height per preset |  |
+| 23 | `lblLeaveEmpty_Rq` | Label | `conLeave_Rq` | `Label.Caption` |  |  |
+| 24 | `conExpense_Rq` | Vertical container | `conContent_Rq` | `Card` |  |  |
+| 25 | `lblExpenseTitle_Rq` | Label | `conExpense_Rq` | `Label.Heading` |  |  |
+| 26 | `galExpense_Rq` | Gallery (vertical) | `conExpense_Rq` | `Gallery.List` | Height 440 |  |
+| 27 | `lblExpenseRef_Rq` | Label | `galExpense_Rq` | `Label.Body` | template child |  |
+| 28 | `lblExpenseDetail_Rq` | Label | `galExpense_Rq` | `Label.Caption` | template child |  |
+| 29 | `lblExpenseStatus_Rq` | Label | `galExpense_Rq` | `Label.Status` | template child |  |
+| 30 | `lblExpenseComment_Rq` | Label | `galExpense_Rq` | `Label.Caption` | template child |  |
+| 31 | `icoSubmitDraftClaim_Rq` | Image | `galExpense_Rq` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Send` (`Icon.Send`) |
+| 32 | `btnSubmitDraftClaim_Rq` | Button | `galExpense_Rq` | `Button.Primary` | Height per preset |  |
+| 33 | `icoCancelClaim_Rq` | Image | `galExpense_Rq` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 34 | `btnCancelClaim_Rq` | Button | `galExpense_Rq` | `Button.Secondary` | Height per preset |  |
+| 35 | `lblExpenseEmpty_Rq` | Label | `conExpense_Rq` | `Label.Caption` |  |  |
+| 36 | `conDocuments_Rq` | Vertical container | `conContent_Rq` | `Card` |  |  |
+| 37 | `lblDocumentsTitle_Rq` | Label | `conDocuments_Rq` | `Label.Heading` |  |  |
+| 38 | `galDocuments_Rq` | Gallery (vertical) | `conDocuments_Rq` | `Gallery.List` | Height 440 |  |
+| 39 | `lblDocumentRef_Rq` | Label | `galDocuments_Rq` | `Label.Body` | template child |  |
+| 40 | `lblDocumentStatus_Rq` | Label | `galDocuments_Rq` | `Label.Status` | template child |  |
+| 41 | `lblDocumentsEmpty_Rq` | Label | `conDocuments_Rq` | `Label.Caption` |  |  |
+| 42 | `galBottomNav_Rq` | Gallery (horizontal) | `conRoot_Rq` | `Nav.Bottom` | Height 56, phone only |  |
+| 43 | `icoBottomItem_Rq` | Image | `galBottomNav_Rq` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
 
 **Component choice** (baseline control and optional Creator Kit component):
 
@@ -2338,6 +2392,8 @@ Set(varActiveScreen, "MyRequests")
 | `lblLeaveDetail_Rq` | Label | Native Label |
 | `lblLeaveStatus_Rq` | Label | Native Label |
 | `lblLeaveComment_Rq` | Label | Native Label |
+| `icoSubmitDraftLeave_Rq` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnSubmitDraftLeave_Rq` | Button | Native Button with adjacent `ico*` Image |
 | `icoCancelLeave_Rq` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
 | `btnCancelLeave_Rq` | Button | Native Button with adjacent `ico*` Image |
 | `lblLeaveEmpty_Rq` | Label | Native Label |
@@ -2348,6 +2404,8 @@ Set(varActiveScreen, "MyRequests")
 | `lblExpenseDetail_Rq` | Label | Native Label |
 | `lblExpenseStatus_Rq` | Label | Native Label |
 | `lblExpenseComment_Rq` | Label | Native Label |
+| `icoSubmitDraftClaim_Rq` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnSubmitDraftClaim_Rq` | Button | Native Button with adjacent `ico*` Image |
 | `icoCancelClaim_Rq` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
 | `btnCancelClaim_Rq` | Button | Native Button with adjacent `ico*` Image |
 | `lblExpenseEmpty_Rq` | Label | Native Label |
@@ -2369,13 +2427,17 @@ Set(varActiveScreen, "MyRequests")
 | - | `icoNavItem_Rq` | none (decorative) | -1 | not focusable |
 | 2 | `rdoType_Rq` | "Request type" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | 3 | `galLeave_Rq` | "Leave list" | 0 | template row at least 48 high |
+| - | `icoSubmitDraftLeave_Rq` | none (decorative) | -1 | not focusable |
+| 4 | `btnSubmitDraftLeave_Rq` | "Submit draft" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoCancelLeave_Rq` | none (decorative) | -1 | not focusable |
-| 4 | `btnCancelLeave_Rq` | "Cancel request" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 5 | `galExpense_Rq` | "Expense list" | 0 | template row at least 48 high |
+| 5 | `btnCancelLeave_Rq` | "Cancel request" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 6 | `galExpense_Rq` | "Expense list" | 0 | template row at least 48 high |
+| - | `icoSubmitDraftClaim_Rq` | none (decorative) | -1 | not focusable |
+| 7 | `btnSubmitDraftClaim_Rq` | "Submit draft" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoCancelClaim_Rq` | none (decorative) | -1 | not focusable |
-| 6 | `btnCancelClaim_Rq` | "Cancel claim" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 7 | `galDocuments_Rq` | "Documents list" | 0 | template row at least 48 high |
-| 8 | `galBottomNav_Rq` | "Primary navigation" | 0 | template row at least 48 high |
+| 8 | `btnCancelClaim_Rq` | "Cancel claim" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 9 | `galDocuments_Rq` | "Documents list" | 0 | template row at least 48 high |
+| 10 | `galBottomNav_Rq` | "Primary navigation" | 0 | template row at least 48 high |
 | - | `icoBottomItem_Rq` | none (decorative) | -1 | not focusable |
 
 Focus order follows the order column, matching the visual reading order. The visible focus indicator is the 2 px `AccentPressed` border from the presets.
@@ -2540,6 +2602,58 @@ Switch(ThisItem.Status, "Approved", varTheme.Success, "Completed", varTheme.Succ
 If(IsBlank(ThisItem.DecisionComment), If(IsBlank(ThisItem.AuditNote), "", ThisItem.AuditNote), "Decision Comment: " & ThisItem.DecisionComment)
 ```
 
+#### `icoSubmitDraftLeave_Rq` (Image)
+
+**Image**
+```powerfx
+ic_send_24_regular
+```
+**OnSelect**
+```powerfx
+Select(btnSubmitDraftLeave_Rq)
+```
+**Visible**
+```powerfx
+ThisItem.Status = "Draft"
+```
+
+#### `btnSubmitDraftLeave_Rq` (Button)
+
+**Text**
+```powerfx
+"Submit draft"
+```
+**OnSelect**
+```powerfx
+If(
+  ThisItem.Status <> "Draft",
+  Notify("Only a draft leave request can be submitted. Current status: " & ThisItem.Status & ".", NotificationType.Warning),
+  !varHasManager,
+  Notify("Your manager is not recorded in the company directory, so this request cannot be routed for approval. Contact Human Resources at " & varHrMailbox & " to have your manager recorded, then submit again.", NotificationType.Warning),
+  ThisItem.StartDate < varToday,
+  Notify("The start date of this draft is in the past. Cancel the draft and enter a new request.", NotificationType.Warning),
+  CountRows(Filter(colLeaveRequests, ItemId <> ThisItem.ItemId && (Status = "Submitted" || Status = "Approved") && StartDate <= ThisItem.EndDate && EndDate >= ThisItem.StartDate)) > 0,
+  Notify("This draft overlaps another leave request that is submitted or approved. Cancel the draft or the other request.", NotificationType.Warning),
+  Set(varSubmitting, true);
+  Set(varActionResult, IfError(EELPRequestAction.Run("Leave Requests", ThisItem.ItemId, "Submit"), {status: "Error", message: FirstError.Message}));
+  If(
+    varActionResult.status = "Completed",
+    UpdateIf(colLeaveRequests, ItemId = ThisItem.ItemId, {Status: "Submitted", Stage: "Not Started", ModifiedOn: Now()});
+    Notify("Leave request " & ThisItem.Ref & " was sent to " & varManagerName & " for approval.", NotificationType.Success),
+    Notify("Leave request " & ThisItem.Ref & " was not submitted and stays a draft: " & varActionResult.message, NotificationType.Warning)
+  );
+  Set(varSubmitting, false)
+)
+```
+**DisplayMode**
+```powerfx
+If(varSubmitting || !varHasManager, DisplayMode.Disabled, DisplayMode.Edit)
+```
+**Visible**
+```powerfx
+ThisItem.Status = "Draft"
+```
+
 #### `icoCancelLeave_Rq` (Image)
 
 **Image**
@@ -2552,7 +2666,7 @@ Select(btnCancelLeave_Rq)
 ```
 **Visible**
 ```powerfx
-ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)
+ThisItem.Status = "Draft" || ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)
 ```
 
 #### `btnCancelLeave_Rq` (Button)
@@ -2564,20 +2678,26 @@ ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.Start
 **OnSelect**
 ```powerfx
 If(
-  !(ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)),
+  !(ThisItem.Status = "Draft" || ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)),
   Notify("This leave request can no longer be cancelled. Current status: " & ThisItem.Status & ".", NotificationType.Warning),
+  Set(varSubmitting, true);
   Set(varActionResult, IfError(EELPRequestAction.Run("Leave Requests", ThisItem.ItemId, "Cancel"), {status: "Error", message: FirstError.Message}));
   If(
     varActionResult.status = "Completed",
     UpdateIf(colLeaveRequests, ItemId = ThisItem.ItemId, {Status: "Cancelled", ModifiedOn: Now()});
     Notify("Leave request " & ThisItem.Ref & " was cancelled." & If(ThisItem.Status = "Approved", " Your balance will be restored within a few minutes.", "") & "", NotificationType.Success),
     Notify("The leave request was not cancelled: " & varActionResult.message, NotificationType.Warning)
-  )
+  );
+  Set(varSubmitting, false)
 )
+```
+**DisplayMode**
+```powerfx
+If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)
 ```
 **Visible**
 ```powerfx
-ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)
+ThisItem.Status = "Draft" || ThisItem.Status = "Submitted" || (ThisItem.Status = "Approved" && ThisItem.StartDate > varToday)
 ```
 
 #### `lblLeaveEmpty_Rq` (Label)
@@ -2652,6 +2772,56 @@ Switch(ThisItem.Status, "Approved", varTheme.Success, "Completed", varTheme.Succ
 If(IsBlank(ThisItem.DecisionComment), If(IsBlank(ThisItem.AuditNote), "", ThisItem.AuditNote), "Decision Comment: " & ThisItem.DecisionComment)
 ```
 
+#### `icoSubmitDraftClaim_Rq` (Image)
+
+**Image**
+```powerfx
+ic_send_24_regular
+```
+**OnSelect**
+```powerfx
+Select(btnSubmitDraftClaim_Rq)
+```
+**Visible**
+```powerfx
+ThisItem.Status = "Draft"
+```
+
+#### `btnSubmitDraftClaim_Rq` (Button)
+
+**Text**
+```powerfx
+"Submit draft"
+```
+**OnSelect**
+```powerfx
+If(
+  ThisItem.Status <> "Draft",
+  Notify("Only a draft expense claim can be submitted. Current status: " & ThisItem.Status & ".", NotificationType.Warning),
+  !varHasManager,
+  Notify("Your manager is not recorded in the company directory, so this request cannot be routed for approval. Contact Human Resources at " & varHrMailbox & " to have your manager recorded, then submit again.", NotificationType.Warning),
+  ThisItem.ExpenseDate < DateAdd(varToday, -90, TimeUnit.Days),
+  Notify("Claims older than 90 days cannot be submitted. Contact Finance for an exception.", NotificationType.Warning),
+  Set(varSubmitting, true);
+  Set(varActionResult, IfError(EELPRequestAction.Run("Expense Claims", ThisItem.ItemId, "Submit"), {status: "Error", message: FirstError.Message}));
+  If(
+    varActionResult.status = "Completed",
+    UpdateIf(colExpenseClaims, ItemId = ThisItem.ItemId, {Status: "Submitted", Stage: "Not Started", ModifiedOn: Now()});
+    Notify("Expense claim " & ThisItem.Ref & " was sent to " & varManagerName & " for approval.", NotificationType.Success),
+    Notify("Expense claim " & ThisItem.Ref & " was not submitted and stays a draft: " & varActionResult.message, NotificationType.Warning)
+  );
+  Set(varSubmitting, false)
+)
+```
+**DisplayMode**
+```powerfx
+If(varSubmitting || !varHasManager, DisplayMode.Disabled, DisplayMode.Edit)
+```
+**Visible**
+```powerfx
+ThisItem.Status = "Draft"
+```
+
 #### `icoCancelClaim_Rq` (Image)
 
 **Image**
@@ -2678,14 +2848,20 @@ ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"
 If(
   !(ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"),
   Notify("This expense claim can no longer be cancelled. Current status: " & ThisItem.Status & ".", NotificationType.Warning),
+  Set(varSubmitting, true);
   Set(varActionResult, IfError(EELPRequestAction.Run("Expense Claims", ThisItem.ItemId, "Cancel"), {status: "Error", message: FirstError.Message}));
   If(
     varActionResult.status = "Completed",
     UpdateIf(colExpenseClaims, ItemId = ThisItem.ItemId, {Status: "Cancelled", ModifiedOn: Now()});
     Notify("Expense claim " & ThisItem.Ref & " was cancelled.", NotificationType.Success),
     Notify("The expense claim was not cancelled: " & varActionResult.message, NotificationType.Warning)
-  )
+  );
+  Set(varSubmitting, false)
 )
+```
+**DisplayMode**
+```powerfx
+If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)
 ```
 **Visible**
 ```powerfx
@@ -3278,7 +3454,7 @@ Set(varExpenseError, If(
   Len(Trim(txtExpenseNotes_Ex.Text)) < 10, "Describe the business purpose in at least 10 characters.",
   Value(txtExpenseAmount_Ex.Text) > LookUp(colThresholds, Code = ddExpenseCurrency_Ex.Selected.Value).Receipt && CountRows(attReceipt_Ex.Attachments) = 0, "A receipt is required for claims above " & Text(LookUp(colThresholds, Code = ddExpenseCurrency_Ex.Selected.Value).Receipt, If(ddExpenseCurrency_Ex.Selected.Value = "IDR", "#,##0", "#,##0.00")) & " " & ddExpenseCurrency_Ex.Selected.Value & ". Attach a PDF, JPG or PNG file.",
   CountRows(attReceipt_Ex.Attachments) > 0 && !(Lower(Last(Split(First(attReceipt_Ex.Attachments).Name, ".")).Value) in ["pdf", "jpg", "jpeg", "png"]), "Attach the receipt as a PDF, JPG or PNG file.",
-  CountRows(Filter(colExpenseClaims, Category = ddExpenseCategory_Ex.Selected.Value && Amount = Value(txtExpenseAmount_Ex.Text) && ExpenseDate = dpExpenseDate_Ex.SelectedDate && Status <> "Rejected" && Status <> "Cancelled")) > 0, "A claim with the same category, amount and date already exists.",
+  CountRows(Filter(colExpenseClaims, Category = ddExpenseCategory_Ex.Selected.Value && Amount = Value(txtExpenseAmount_Ex.Text) && ExpenseDate = dpExpenseDate_Ex.SelectedDate && Status <> "Rejected" && Status <> "Cancelled")) > 0, "A claim with the same category, amount and date already exists. If it is an unsent draft, submit or cancel it under My requests.",
   ""));
 If(
   !IsBlank(varExpenseError),
@@ -3290,17 +3466,21 @@ If(
     Set(varSavedId, Text(Patch('Expense Claims', Defaults('Expense Claims'), {Title: varRef, EelpEmployeeEmail: varUserEmail, EelpExpenseCategory: {Value: ddExpenseCategory_Ex.Selected.Value}, EelpAmount: Value(txtExpenseAmount_Ex.Text), EelpCurrencyCode: {Value: ddExpenseCurrency_Ex.Selected.Value}, EelpExpenseDate: dpExpenseDate_Ex.SelectedDate, EelpExpenseNotes: Trim(txtExpenseNotes_Ex.Text), EelpExpenseStatus: {Value: "Draft"}, EelpManagerEmail: varManagerEmail, EelpFlowStage: {Value: "Not Started"}}).ID));
     If(
       CountRows(attReceipt_Ex.Attachments) > 0,
-      Set(varAttachResult, EELPAttachFile.Run("Expense Claims", varSavedId, {file: {contentBytes: First(attReceipt_Ex.Attachments).Value, name: First(attReceipt_Ex.Attachments).Name}})),
-      Set(varAttachResult, {status: "Stored", message: ""})
+      Set(varAttachResult, IfError(EELPAttachFile.Run("Expense Claims", varSavedId, {file: {contentBytes: First(attReceipt_Ex.Attachments).Value, name: First(attReceipt_Ex.Attachments).Name}}), {status: "Error", message: FirstError.Message, filename: ""})),
+      Set(varAttachResult, {status: "Stored", message: "", filename: ""})
     );
     If(
       varAttachResult.status <> "Stored",
-      Notify("Expense claim " & varRef & " was saved as a draft because the file was not accepted: " & varAttachResult.message, NotificationType.Warning),
-      Set(varActionResult, EELPRequestAction.Run("Expense Claims", varSavedId, "Submit"));
-      If(varActionResult.status <> "Completed", Notify("Expense claim " & varRef & " was saved as a draft but not submitted: " & varActionResult.message, NotificationType.Warning),
-      Collect(colExpenseClaims, {ItemId: varSavedId, Ref: varRef, Category: ddExpenseCategory_Ex.Selected.Value, Amount: Value(txtExpenseAmount_Ex.Text), CurrencyCode: ddExpenseCurrency_Ex.Selected.Value, ExpenseDate: dpExpenseDate_Ex.SelectedDate, Notes: Trim(txtExpenseNotes_Ex.Text), Status: "Submitted", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", AuditNote: "", ModifiedOn: Now()});
-      Notify("Expense claim " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);
-      Navigate(scrMyRequests, ScreenTransition.None))
+      Set(varActionResult, IfError(EELPRequestAction.Run("Expense Claims", varSavedId, "Cancel"), {status: "Error", message: FirstError.Message}));
+      If(varActionResult.status <> "Completed", Collect(colExpenseClaims, {ItemId: varSavedId, Ref: varRef, Category: ddExpenseCategory_Ex.Selected.Value, Amount: Value(txtExpenseAmount_Ex.Text), CurrencyCode: ddExpenseCurrency_Ex.Selected.Value, ExpenseDate: dpExpenseDate_Ex.SelectedDate, Notes: Trim(txtExpenseNotes_Ex.Text), Status: "Draft", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", AuditNote: "", ModifiedOn: Now()}));
+      Notify("The file was not accepted, so expense claim " & varRef & " was not submitted: " & varAttachResult.message & " Your entries are kept: choose a PDF, JPG or PNG file within the limit and submit again." & If(varActionResult.status = "Completed", "", " The unsent draft is listed under My requests, where you can cancel it: " & varActionResult.message), NotificationType.Warning),
+      Set(varActionResult, IfError(EELPRequestAction.Run("Expense Claims", varSavedId, "Submit"), {status: "Error", message: FirstError.Message}));
+      If(varActionResult.status <> "Completed",
+        Collect(colExpenseClaims, {ItemId: varSavedId, Ref: varRef, Category: ddExpenseCategory_Ex.Selected.Value, Amount: Value(txtExpenseAmount_Ex.Text), CurrencyCode: ddExpenseCurrency_Ex.Selected.Value, ExpenseDate: dpExpenseDate_Ex.SelectedDate, Notes: Trim(txtExpenseNotes_Ex.Text), Status: "Draft", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", AuditNote: "", ModifiedOn: Now()});
+        Notify("Expense claim " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Open My requests and select Submit draft to try again.", NotificationType.Warning),
+        Collect(colExpenseClaims, {ItemId: varSavedId, Ref: varRef, Category: ddExpenseCategory_Ex.Selected.Value, Amount: Value(txtExpenseAmount_Ex.Text), CurrencyCode: ddExpenseCurrency_Ex.Selected.Value, ExpenseDate: dpExpenseDate_Ex.SelectedDate, Notes: Trim(txtExpenseNotes_Ex.Text), Status: "Submitted", Stage: "Not Started", ManagerEmail: varManagerEmail, DecisionComment: "", AuditNote: "", ModifiedOn: Now()});
+        Notify("Expense claim " & varRef & " was sent to " & varManagerName & " for approval." & If(IsBlank(varAttachResult.filename), "", " Attached receipt: " & varAttachResult.filename & "."), NotificationType.Success);
+        Navigate(scrMyRequests, ScreenTransition.None))
     ),
     Notify("The expense claim could not be saved. " & "Try again. If the problem continues, contact the EELP Administrators group and quote this detail: " & FirstError.Message, NotificationType.Error)
   );
@@ -3703,7 +3883,7 @@ ThisItem.Icon
 
 ### 8.7 Onboarding (`scrOnboarding`)
 
-**Purpose:** New hire request by the hiring manager (approved by the hiring manager's directory manager) and status updates on onboarding tasks assigned to the user.
+**Purpose:** New hire request by the hiring manager (saved as a draft, submitted through the EELP Request Action flow, approved by the hiring manager's directory manager), submission of drafts and cancellation of own requests, and status updates on onboarding tasks assigned to the user.
 
 **Fluent icon (header and navigation):** `PersonAdd` (`ic_person_add_24_regular`).
 
@@ -3760,20 +3940,25 @@ Set(varNewHireError, "")
 | 35 | `btnNewHireSubmit_Ob` | Button | `conButtons_Ob` | `Button.Primary` | Height per preset |  |
 | 36 | `conRequests_Ob` | Vertical container | `conContent_Ob` | `Card` |  |  |
 | 37 | `lblRequestsTitle_Ob` | Label | `conRequests_Ob` | `Label.Heading` |  |  |
-| 38 | `galNewHires_Ob` | Gallery (vertical) | `conRequests_Ob` | `Gallery.List` | Height 280 |  |
+| 38 | `galNewHires_Ob` | Gallery (vertical) | `conRequests_Ob` | `Gallery.List` | Height 360 |  |
 | 39 | `lblNewHireRef_Ob` | Label | `galNewHires_Ob` | `Label.Body` | template child |  |
 | 40 | `lblNewHireStatus_Ob` | Label | `galNewHires_Ob` | `Label.Status` | template child |  |
-| 41 | `conTasks_Ob` | Vertical container | `conContent_Ob` | `Card` |  |  |
-| 42 | `lblTasksTitle_Ob` | Label | `conTasks_Ob` | `Label.Heading` |  |  |
-| 43 | `galTasks_Ob` | Gallery (vertical) | `conTasks_Ob` | `Gallery.List` | Height 360 |  |
-| 44 | `lblTaskName_Ob` | Label | `galTasks_Ob` | `Label.Body` | template child |  |
-| 45 | `lblTaskDue_Ob` | Label | `galTasks_Ob` | `Label.Caption` | template child |  |
-| 46 | `ddTaskStatus_Ob` | Dropdown | `galTasks_Ob` | `Input` | template child |  |
-| 47 | `icoSaveTask_Ob` | Image | `galTasks_Ob` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
-| 48 | `btnSaveTask_Ob` | Button | `galTasks_Ob` | `Button.Secondary` | Height per preset |  |
-| 49 | `lblTasksEmpty_Ob` | Label | `conTasks_Ob` | `Label.Caption` |  |  |
-| 50 | `galBottomNav_Ob` | Gallery (horizontal) | `conRoot_Ob` | `Nav.Bottom` | Height 56, phone only |  |
-| 51 | `icoBottomItem_Ob` | Image | `galBottomNav_Ob` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
+| 41 | `icoSubmitDraftNewHire_Ob` | Image | `galNewHires_Ob` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Send` (`Icon.Send`) |
+| 42 | `btnSubmitDraftNewHire_Ob` | Button | `galNewHires_Ob` | `Button.Primary` | Height per preset |  |
+| 43 | `icoCancelNewHire_Ob` | Image | `galNewHires_Ob` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 44 | `btnCancelNewHire_Ob` | Button | `galNewHires_Ob` | `Button.Secondary` | Height per preset |  |
+| 45 | `lblNewHiresEmpty_Ob` | Label | `conRequests_Ob` | `Label.Caption` |  |  |
+| 46 | `conTasks_Ob` | Vertical container | `conContent_Ob` | `Card` |  |  |
+| 47 | `lblTasksTitle_Ob` | Label | `conTasks_Ob` | `Label.Heading` |  |  |
+| 48 | `galTasks_Ob` | Gallery (vertical) | `conTasks_Ob` | `Gallery.List` | Height 360 |  |
+| 49 | `lblTaskName_Ob` | Label | `galTasks_Ob` | `Label.Body` | template child |  |
+| 50 | `lblTaskDue_Ob` | Label | `galTasks_Ob` | `Label.Caption` | template child |  |
+| 51 | `ddTaskStatus_Ob` | Dropdown | `galTasks_Ob` | `Input` | template child |  |
+| 52 | `icoSaveTask_Ob` | Image | `galTasks_Ob` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
+| 53 | `btnSaveTask_Ob` | Button | `galTasks_Ob` | `Button.Secondary` | Height per preset |  |
+| 54 | `lblTasksEmpty_Ob` | Label | `conTasks_Ob` | `Label.Caption` |  |  |
+| 55 | `galBottomNav_Ob` | Gallery (horizontal) | `conRoot_Ob` | `Nav.Bottom` | Height 56, phone only |  |
+| 56 | `icoBottomItem_Ob` | Image | `galBottomNav_Ob` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
 
 **Component choice** (baseline control and optional Creator Kit component):
 
@@ -3819,6 +4004,11 @@ Set(varNewHireError, "")
 | `galNewHires_Ob` | None (native Gallery) | Native Gallery |
 | `lblNewHireRef_Ob` | Label | Native Label |
 | `lblNewHireStatus_Ob` | Label | Native Label |
+| `icoSubmitDraftNewHire_Ob` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnSubmitDraftNewHire_Ob` | Button | Native Button with adjacent `ico*` Image |
+| `icoCancelNewHire_Ob` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnCancelNewHire_Ob` | Button | Native Button with adjacent `ico*` Image |
+| `lblNewHiresEmpty_Ob` | Label | Native Label |
 | `conTasks_Ob` | None (native container) | Native container |
 | `lblTasksTitle_Ob` | Label | Native Label |
 | `galTasks_Ob` | None (native Gallery) | Native Gallery |
@@ -3846,11 +4036,15 @@ Set(varNewHireError, "")
 | - | `icoNewHireSubmit_Ob` | none (decorative) | -1 | not focusable |
 | 7 | `btnNewHireSubmit_Ob` | "Submit request" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | 8 | `galNewHires_Ob` | "New hires list" | 0 | template row at least 48 high |
-| 9 | `galTasks_Ob` | "Tasks list" | 0 | template row at least 48 high |
-| 10 | `ddTaskStatus_Ob` | "Task status" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| - | `icoSubmitDraftNewHire_Ob` | none (decorative) | -1 | not focusable |
+| 9 | `btnSubmitDraftNewHire_Ob` | "Submit draft" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| - | `icoCancelNewHire_Ob` | none (decorative) | -1 | not focusable |
+| 10 | `btnCancelNewHire_Ob` | "Cancel request" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 11 | `galTasks_Ob` | "Tasks list" | 0 | template row at least 48 high |
+| 12 | `ddTaskStatus_Ob` | "Task status" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoSaveTask_Ob` | none (decorative) | -1 | not focusable |
-| 11 | `btnSaveTask_Ob` | "Save status" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 12 | `galBottomNav_Ob` | "Primary navigation" | 0 | template row at least 48 high |
+| 13 | `btnSaveTask_Ob` | "Save status" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 14 | `galBottomNav_Ob` | "Primary navigation" | 0 | template row at least 48 high |
 | - | `icoBottomItem_Ob` | none (decorative) | -1 | not focusable |
 
 Focus order follows the order column, matching the visual reading order. The visible focus indicator is the 2 px `AccentPressed` border from the presets.
@@ -4140,6 +4334,7 @@ Set(varNewHireError, If(
   Len(Trim(txtJobTitle_Ob.Text)) < 2, "Enter the job title.",
   IsBlank(ddDepartment_Ob.Selected.Value), "Select the department.",
   dpHireStart_Ob.SelectedDate < DateAdd(varToday, 5, TimeUnit.Days), "The start date must be at least 5 days ahead so that IT, Human Resources and Facilities can prepare.",
+  CountRows(Filter(colNewHires, Status = "Draft" && Lower(EmployeeName) = Lower(Trim(txtNewHireName_Ob.Text)))) > 0, "An unsent draft for this employee exists. Submit or cancel it under My new hire requests.",
   ""));
 If(
   !IsBlank(varNewHireError),
@@ -4148,10 +4343,16 @@ If(
   Set(varRef, "NH-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));
   IfError(
     If(!IsBlank(LookUp('New Hire Requests', Title = varRef)), Set(varRef, varRef & "-" & Text(RandBetween(10, 99))));
-    Set(varSavedId, Text(Patch('New Hire Requests', Defaults('New Hire Requests'), {Title: varRef, EelpEmployeeName: Trim(txtNewHireName_Ob.Text), EelpNewHireEmail: Lower(Trim(txtNewHireEmail_Ob.Text)), EelpJobTitle: Trim(txtJobTitle_Ob.Text), EelpDepartment: {Value: ddDepartment_Ob.Selected.Value}, EelpHireStartDate: dpHireStart_Ob.SelectedDate, EelpManagerEmail: varUserEmail, EelpApproverEmail: varManagerEmail, EelpRequestStatus: {Value: "Submitted"}, EelpFlowStage: {Value: "Not Started"}}).ID));
-    Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "Submitted", DecisionComment: "", ModifiedOn: Now()});
-    Notify("New hire request " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);
-    Reset(txtNewHireName_Ob); Reset(txtNewHireEmail_Ob); Reset(txtJobTitle_Ob); Reset(ddDepartment_Ob); Reset(dpHireStart_Ob),
+    Set(varSavedId, Text(Patch('New Hire Requests', Defaults('New Hire Requests'), {Title: varRef, EelpEmployeeName: Trim(txtNewHireName_Ob.Text), EelpNewHireEmail: Lower(Trim(txtNewHireEmail_Ob.Text)), EelpJobTitle: Trim(txtJobTitle_Ob.Text), EelpDepartment: {Value: ddDepartment_Ob.Selected.Value}, EelpHireStartDate: dpHireStart_Ob.SelectedDate, EelpManagerEmail: varUserEmail, EelpApproverEmail: varManagerEmail, EelpRequestStatus: {Value: "Draft"}, EelpFlowStage: {Value: "Not Started"}}).ID));
+    Set(varActionResult, IfError(EELPRequestAction.Run("New Hire Requests", varSavedId, "Submit"), {status: "Error", message: FirstError.Message}));
+    If(
+      varActionResult.status = "Completed",
+      Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "Submitted", DecisionComment: "", ModifiedOn: Now()});
+      Notify("New hire request " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);
+      Reset(txtNewHireName_Ob); Reset(txtNewHireEmail_Ob); Reset(txtJobTitle_Ob); Reset(ddDepartment_Ob); Reset(dpHireStart_Ob),
+      Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "Draft", DecisionComment: "", ModifiedOn: Now()});
+      Notify("New hire request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Select Submit draft under My new hire requests to try again.", NotificationType.Warning)
+    ),
     Notify("The new hire request could not be saved. " & "Try again. If the problem continues, contact the EELP Administrators group and quote this detail: " & FirstError.Message, NotificationType.Error)
   );
   Set(varSubmitting, false)
@@ -4184,7 +4385,7 @@ SortByColumns(colNewHires, "StartDate", SortOrder.Descending)
 ```
 **TemplateSize**
 ```powerfx
-72
+112
 ```
 **WrapCount**
 ```powerfx
@@ -4207,6 +4408,113 @@ ThisItem.Status
 **Color**
 ```powerfx
 Switch(ThisItem.Status, "Approved", varTheme.Success, "Completed", varTheme.Success, "Paid", varTheme.Success, "Expected", varTheme.Success, "Rejected", varTheme.Danger, "Error", varTheme.Danger, "Submitted", varTheme.Warning, varTheme.Subtle)
+```
+
+#### `icoSubmitDraftNewHire_Ob` (Image)
+
+**Image**
+```powerfx
+ic_send_24_regular
+```
+**OnSelect**
+```powerfx
+Select(btnSubmitDraftNewHire_Ob)
+```
+**Visible**
+```powerfx
+ThisItem.Status = "Draft"
+```
+
+#### `btnSubmitDraftNewHire_Ob` (Button)
+
+**Text**
+```powerfx
+"Submit draft"
+```
+**OnSelect**
+```powerfx
+If(
+  ThisItem.Status <> "Draft",
+  Notify("Only a draft new hire request can be submitted. Current status: " & ThisItem.Status & ".", NotificationType.Warning),
+  !varHasManager,
+  Notify("Your manager is not recorded in the company directory, so this request cannot be routed for approval. Contact Human Resources at " & varHrMailbox & " to have your manager recorded, then submit again.", NotificationType.Warning),
+  ThisItem.StartDate < DateAdd(varToday, 5, TimeUnit.Days),
+  Notify("The start date of this draft is less than 5 days ahead. Cancel the draft and enter a new request with a later start date.", NotificationType.Warning),
+  Set(varSubmitting, true);
+  Set(varActionResult, IfError(EELPRequestAction.Run("New Hire Requests", ThisItem.ItemId, "Submit"), {status: "Error", message: FirstError.Message}));
+  If(
+    varActionResult.status = "Completed",
+    UpdateIf(colNewHires, ItemId = ThisItem.ItemId, {Status: "Submitted", ModifiedOn: Now()});
+    Notify("New hire request " & ThisItem.Ref & " was sent to " & varManagerName & " for approval.", NotificationType.Success),
+    Notify("New hire request " & ThisItem.Ref & " was not submitted and stays a draft: " & varActionResult.message, NotificationType.Warning)
+  );
+  Set(varSubmitting, false)
+)
+```
+**DisplayMode**
+```powerfx
+If(varSubmitting || !varHasManager, DisplayMode.Disabled, DisplayMode.Edit)
+```
+**Visible**
+```powerfx
+ThisItem.Status = "Draft"
+```
+
+#### `icoCancelNewHire_Ob` (Image)
+
+**Image**
+```powerfx
+ic_dismiss_circle_24_regular
+```
+**OnSelect**
+```powerfx
+Select(btnCancelNewHire_Ob)
+```
+**Visible**
+```powerfx
+ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"
+```
+
+#### `btnCancelNewHire_Ob` (Button)
+
+**Text**
+```powerfx
+"Cancel request"
+```
+**OnSelect**
+```powerfx
+If(
+  !(ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"),
+  Notify("This new hire request can no longer be cancelled. Current status: " & ThisItem.Status & ".", NotificationType.Warning),
+  Set(varSubmitting, true);
+  Set(varActionResult, IfError(EELPRequestAction.Run("New Hire Requests", ThisItem.ItemId, "Cancel"), {status: "Error", message: FirstError.Message}));
+  If(
+    varActionResult.status = "Completed",
+    UpdateIf(colNewHires, ItemId = ThisItem.ItemId, {Status: "Cancelled", ModifiedOn: Now()});
+    Notify("New hire request " & ThisItem.Ref & " was cancelled.", NotificationType.Success),
+    Notify("The new hire request was not cancelled: " & varActionResult.message, NotificationType.Warning)
+  );
+  Set(varSubmitting, false)
+)
+```
+**DisplayMode**
+```powerfx
+If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)
+```
+**Visible**
+```powerfx
+ThisItem.Status = "Draft" || ThisItem.Status = "Submitted"
+```
+
+#### `lblNewHiresEmpty_Ob` (Label)
+
+**Text**
+```powerfx
+"You have no new hire requests."
+```
+**Visible**
+```powerfx
+CountRows(colNewHires) = 0
 ```
 
 #### `lblTasksTitle_Ob` (Label)
@@ -4896,7 +5204,7 @@ ThisItem.Icon
 
 ### 8.9 Visitors (`scrVisitors`)
 
-**Purpose:** Visitor registration with privacy acknowledgement and host confirmation through the EELP Visitor Host Approval flow; for reception (EELP HR and EELP Administrators), arrival with badge number and departure.
+**Purpose:** Visitor registration with privacy acknowledgement and host confirmation through the EELP Visitor Host Approval flow; cancellation of the user's own registrations through the EELP Request Action flow; for reception (EELP HR and EELP Administrators), arrival with badge number and departure.
 
 **Fluent icon (header and navigation):** `People` (`ic_people_24_regular`).
 
@@ -4959,9 +5267,11 @@ Set(varVisitorError, "")
 | 41 | `btnArrive_Vs` | Button | `galVisitors_Vs` | `Button.Secondary` | Height per preset |  |
 | 42 | `icoDepart_Vs` | Image | `galVisitors_Vs` | `Icon.Action` | 20 x 20, OnSelect selects the button | `ArrowReset` (`Icon.Undo`) |
 | 43 | `btnDepart_Vs` | Button | `galVisitors_Vs` | `Button.Secondary` | Height per preset |  |
-| 44 | `lblVisitorsEmpty_Vs` | Label | `conList_Vs` | `Label.Caption` |  |  |
-| 45 | `galBottomNav_Vs` | Gallery (horizontal) | `conRoot_Vs` | `Nav.Bottom` | Height 56, phone only |  |
-| 46 | `icoBottomItem_Vs` | Image | `galBottomNav_Vs` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
+| 44 | `icoCancelVisit_Vs` | Image | `galVisitors_Vs` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 45 | `btnCancelVisit_Vs` | Button | `galVisitors_Vs` | `Button.Secondary` | Height per preset |  |
+| 46 | `lblVisitorsEmpty_Vs` | Label | `conList_Vs` | `Label.Caption` |  |  |
+| 47 | `galBottomNav_Vs` | Gallery (horizontal) | `conRoot_Vs` | `Nav.Bottom` | Height 56, phone only |  |
+| 48 | `icoBottomItem_Vs` | Image | `galBottomNav_Vs` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
 
 **Component choice** (baseline control and optional Creator Kit component):
 
@@ -5010,6 +5320,8 @@ Set(varVisitorError, "")
 | `btnArrive_Vs` | Button | Native Button with adjacent `ico*` Image |
 | `icoDepart_Vs` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
 | `btnDepart_Vs` | Button | Native Button with adjacent `ico*` Image |
+| `icoCancelVisit_Vs` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnCancelVisit_Vs` | Button | Native Button with adjacent `ico*` Image |
 | `lblVisitorsEmpty_Vs` | Label | Native Label |
 | `galBottomNav_Vs` | None (native Gallery) | Native Gallery |
 | `icoBottomItem_Vs` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
@@ -5035,7 +5347,9 @@ Set(varVisitorError, "")
 | 11 | `btnArrive_Vs` | "Record arrival" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoDepart_Vs` | none (decorative) | -1 | not focusable |
 | 12 | `btnDepart_Vs` | "Record departure" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 13 | `galBottomNav_Vs` | "Primary navigation" | 0 | template row at least 48 high |
+| - | `icoCancelVisit_Vs` | none (decorative) | -1 | not focusable |
+| 13 | `btnCancelVisit_Vs` | "Cancel visit" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 14 | `galBottomNav_Vs` | "Primary navigation" | 0 | template row at least 48 high |
 | - | `icoBottomItem_Vs` | none (decorative) | -1 | not focusable |
 
 Focus order follows the order column, matching the visual reading order. The visible focus indicator is the 2 px `AccentPressed` border from the presets.
@@ -5316,7 +5630,7 @@ If(!IsBlank(varVisitorError), Notify(varVisitorError, NotificationType.Warning),
   Set(varSubmitting, true);
   IfError(
     Set(varSavedId, Text(Patch('Visitors', Defaults('Visitors'), {Title: Trim(txtVisitorName_Vs.Text), EelpVisitorCompany: Trim(txtVisitorCompany_Vs.Text), EelpHostEmail: Lower(cmbVisitorHost_Vs.Selected.Mail), EelpVisitDate: dpVisitDate_Vs.SelectedDate, EelpVisitPurpose: Trim(txtVisitPurpose_Vs.Text), EelpPrivacyConsent: chkPrivacy_Vs.Value, EelpVisitorStatus: {Value: "Submitted"}, EelpFlowStage: {Value: "Not Started"}}).ID));
-    Collect(colVisitors, {ItemId: varSavedId, VisitorName: Trim(txtVisitorName_Vs.Text), Company: Trim(txtVisitorCompany_Vs.Text), HostEmail: Lower(cmbVisitorHost_Vs.Selected.Mail), VisitDate: dpVisitDate_Vs.SelectedDate, Purpose: Trim(txtVisitPurpose_Vs.Text), Status: "Submitted", BadgeNumber: "", ArrivalTime: Blank(), DepartureTime: Blank()});
+    Collect(colVisitors, {ItemId: varSavedId, VisitorName: Trim(txtVisitorName_Vs.Text), Company: Trim(txtVisitorCompany_Vs.Text), HostEmail: Lower(cmbVisitorHost_Vs.Selected.Mail), VisitDate: dpVisitDate_Vs.SelectedDate, Purpose: Trim(txtVisitPurpose_Vs.Text), Status: "Submitted", BadgeNumber: "", ArrivalTime: Blank(), DepartureTime: Blank(), RegisteredBy: varUserEmail});
     Notify(If(Lower(cmbVisitorHost_Vs.Selected.Mail) = varUserEmail, "The visit is registered and confirmed.", "The visit is registered. " & cmbVisitorHost_Vs.Selected.DisplayName & " has been asked to confirm the visit."), NotificationType.Success);
     Reset(txtVisitorName_Vs); Reset(txtVisitorCompany_Vs); Reset(txtVisitPurpose_Vs); Reset(chkPrivacy_Vs),
     Notify("The visit could not be registered. " & "Try again. If the problem continues, contact the EELP Administrators group and quote this detail: " & FirstError.Message, NotificationType.Error)
@@ -5333,14 +5647,14 @@ If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)
 
 **Text**
 ```powerfx
-If(varIsHr || varIsAdministrator, "Visitors today", "Your visitor registrations")
+If(varIsHr || varIsAdministrator, "Visitors today and your registrations", "Your visitor registrations")
 ```
 
 #### `galVisitors_Vs` (Gallery (vertical))
 
 **Items**
 ```powerfx
-SortByColumns(If(varIsHr || varIsAdministrator, Filter(colVisitors, VisitDate = varToday), colVisitors), "VisitDate", SortOrder.Descending)
+SortByColumns(If(varIsHr || varIsAdministrator, Filter(colVisitors, VisitDate = varToday || RegisteredBy = varUserEmail), colVisitors), "VisitDate", SortOrder.Descending)
 ```
 **TemplateSize**
 ```powerfx
@@ -5456,6 +5770,52 @@ If(varCurrentStatus <> "Checked In", Notify("A departure can only be recorded fo
 **Visible**
 ```powerfx
 (varIsHr || varIsAdministrator) && ThisItem.Status = "Checked In"
+```
+
+#### `icoCancelVisit_Vs` (Image)
+
+**Image**
+```powerfx
+ic_dismiss_circle_24_regular
+```
+**OnSelect**
+```powerfx
+Select(btnCancelVisit_Vs)
+```
+**Visible**
+```powerfx
+ThisItem.RegisteredBy = varUserEmail && (ThisItem.Status = "Submitted" || ThisItem.Status = "Expected")
+```
+
+#### `btnCancelVisit_Vs` (Button)
+
+**Text**
+```powerfx
+"Cancel visit"
+```
+**OnSelect**
+```powerfx
+If(
+  !(ThisItem.RegisteredBy = varUserEmail && (ThisItem.Status = "Submitted" || ThisItem.Status = "Expected")),
+  Notify("This visit can no longer be cancelled. Current status: " & ThisItem.Status & ".", NotificationType.Warning),
+  Set(varSubmitting, true);
+  Set(varActionResult, IfError(EELPRequestAction.Run("Visitors", ThisItem.ItemId, "Cancel"), {status: "Error", message: FirstError.Message}));
+  If(
+    varActionResult.status = "Completed",
+    UpdateIf(colVisitors, ItemId = ThisItem.ItemId, {Status: "Cancelled"});
+    Notify("The visit of " & ThisItem.VisitorName & " was cancelled.", NotificationType.Success),
+    Notify("The visit was not cancelled: " & varActionResult.message, NotificationType.Warning)
+  );
+  Set(varSubmitting, false)
+)
+```
+**DisplayMode**
+```powerfx
+If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)
+```
+**Visible**
+```powerfx
+ThisItem.RegisteredBy = varUserEmail && (ThisItem.Status = "Submitted" || ThisItem.Status = "Expected")
 ```
 
 #### `lblVisitorsEmpty_Vs` (Label)
@@ -5968,13 +6328,13 @@ If(!IsBlank(varDocError), Notify(varDocError, NotificationType.Warning),
   Set(varRef, "DA-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));
   IfError(
     Set(varSavedId, Text(Patch('Document Approvals', Defaults('Document Approvals'), {Title: Trim(txtDocTitle_Dc.Text), EelpDocumentType: {Value: ddDocType_Dc.Selected.Value}, EelpDepartment: {Value: ddDocDepartment_Dc.Selected.Value}, EelpDocumentVersion: Trim(txtDocVersion_Dc.Text), EelpExpiryDate: dpDocExpiry_Dc.SelectedDate, EelpSubmitterEmail: varUserEmail, EelpApproverEmail: varDocApprover, EelpApprovalStatus: {Value: "Draft"}, EelpRequestRef: varRef, EelpFlowStage: {Value: "Not Started"}}).ID));
-    Set(varDocResult, EELPSubmitDocument.Run(varSavedId, {file: {contentBytes: First(attDocument_Dc.Attachments).Value, name: First(attDocument_Dc.Attachments).Name}}));
+    Set(varDocResult, IfError(EELPSubmitDocument.Run(varSavedId, {file: {contentBytes: First(attDocument_Dc.Attachments).Value, name: First(attDocument_Dc.Attachments).Name}}), {status: "Error", message: FirstError.Message, filename: ""}));
     If(
       varDocResult.status = "Submitted",
       Collect(colDocuments, {ItemId: varSavedId, Title: Trim(txtDocTitle_Dc.Text), Ref: varRef, DocumentType: ddDocType_Dc.Selected.Value, Department: ddDocDepartment_Dc.Selected.Value, Version: Trim(txtDocVersion_Dc.Text), ExpiryDate: dpDocExpiry_Dc.SelectedDate, ApproverEmail: varDocApprover, Status: "Submitted", DecisionComment: "", ModifiedOn: Now()});
-      Notify("The document was stored in the " & ddDocDepartment_Dc.Selected.Value & " folder and sent to " & varDocApprover & " for approval.", NotificationType.Success);
+      Notify("The document was stored in the " & ddDocDepartment_Dc.Selected.Value & " folder as " & varDocResult.filename & " and sent to " & varDocApprover & " for approval.", NotificationType.Success);
       Reset(txtDocTitle_Dc); Reset(ddDocType_Dc); Reset(ddDocDepartment_Dc); Reset(txtDocVersion_Dc); Reset(dpDocExpiry_Dc); Reset(attDocument_Dc); Set(varDocApprover, ""),
-      Notify("The document was saved as a draft and not sent: " & varDocResult.message, NotificationType.Warning)
+      Notify("The document was saved as a draft and not sent: " & varDocResult.message & " Your entries are kept; correct them and submit again.", NotificationType.Warning)
     ),
     Notify("The document could not be submitted. " & "Try again. If the problem continues, contact the EELP Administrators group and quote this detail: " & FirstError.Message, NotificationType.Error)
   );
@@ -6387,6 +6747,10 @@ ThisItem.Icon
 | 14 | Submit a document whose type and department have no matrix rule. | A warning asks Human Resources to add a rule; nothing is saved. |
 | 15 | Record an asset return as an administrator. | The assignment is Returned; within minutes the asset is Available. |
 | 16 | Disconnect the data source and select Refresh. | An error notification asks the user to retry and names the EELP Administrators group; Administration shows the error text. |
+| 17 | Turn off the EELP Get User Context flow and open EELP as a member of EELP HR. | Home states that the group membership could not be confirmed; Onboarding, Operations overview and Administration are not listed. Turn the flow on and select Refresh: the screens appear. |
+| 18 | Turn off the EELP Request Action flow and submit a valid leave request. | A warning says the request was saved as a draft but not submitted; the form keeps every entry. My requests lists the draft with Submit draft; after the flow is turned on, Submit draft sends it for approval. |
+| 19 | Register a visitor for another host, then select Cancel visit. | Status Cancelled. A user who did not register the visit sees no Cancel visit button, and EELP Request Action refuses the change. |
+| 20 | Save a new hire request while EELP Request Action is turned off, then cancel the draft. | The draft is listed under My new hire requests with Submit draft and Cancel request; Cancel request sets it to Cancelled. |
 
 ## 10. Notification catalogue
 
@@ -6396,6 +6760,7 @@ All messages use `Notify`: success with `NotificationType.Success`, validation w
 
 - Delegation: collections load at most the data row limit (2000 rows) per source for the signed-in user.
 - Working days exclude weekends but not public holidays.
-- Requesters create items but cannot edit them. Submission and cancellation go through the `EELPRequestAction` flow, which checks ownership and the allowed status change.
+- Requesters create items but cannot edit them. Leave requests, expense claims and new hire requests are saved as Draft and submitted through the `EELPRequestAction` flow; documents are submitted through `EELPSubmitDocument`; a visitor registration is created as Submitted because Visitor Status has no Draft value. Every cancellation goes through `EELPRequestAction`, which checks ownership and the allowed status change. Every flow call and its success and failure path is listed in `docs/app-flow-wiring.md`.
+- A Document Approvals draft left by a refused or failed submission has no submit or cancel action in the app; the user submits the corrected document again, which creates a new item.
 - The modern Attachments control limits the number of files (`MaxAttachments`). Its size-limit and file-type property names were not confirmed; the app checks the file extension and the `EELP Attach File` flow enforces type and size on the server.
 - Formulas have been checked by `tests/validate.py` for names, brackets and structure, not executed in Power Apps Studio.

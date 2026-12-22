@@ -878,121 +878,7 @@
                           ]
                         }
                       },
-                      "Condition_Host_Approved": {
-                        "type": "If",
-                        "expression": {
-                          "equals": [
-                            "@variables('varOutcome')",
-                            "Approve"
-                          ]
-                        },
-                        "actions": {
-                          "Update_Visit_Expected": {
-                            "type": "OpenApiConnection",
-                            "inputs": {
-                              "retryPolicy": {
-                                "type": "exponential",
-                                "count": 4,
-                                "interval": "PT10S",
-                                "minimumInterval": "PT5S",
-                                "maximumInterval": "PT1H"
-                              },
-                              "host": {
-                                "connectionName": "shared_commondataserviceforapps",
-                                "operationId": "UpdateRecord",
-                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
-                              },
-                              "parameters": {
-                                "entityName": "eelp_visitors",
-                                "recordId": "@triggerOutputs()?['body/eelp_visitorid']",
-                                "item/eelp_visitorstatus": 100000001,
-                                "item/eelp_flowstage": 100000004,
-                                "item/eelp_decisionby": "@{variables('varDecisionBy')}",
-                                "item/eelp_decisionon": "@{variables('varDecisionOn')}",
-                                "item/eelp_auditnote": "@{variables('varAuditNote')}"
-                              },
-                              "authentication": "@parameters('$authentication')"
-                            }
-                          }
-                        },
-                        "else": {
-                          "actions": {
-                            "Condition_Host_Rejected": {
-                              "type": "If",
-                              "expression": {
-                                "equals": [
-                                  "@variables('varOutcome')",
-                                  "Reject"
-                                ]
-                              },
-                              "actions": {
-                                "Update_Visit_Rejected": {
-                                  "type": "OpenApiConnection",
-                                  "inputs": {
-                                    "retryPolicy": {
-                                      "type": "exponential",
-                                      "count": 4,
-                                      "interval": "PT10S",
-                                      "minimumInterval": "PT5S",
-                                      "maximumInterval": "PT1H"
-                                    },
-                                    "host": {
-                                      "connectionName": "shared_commondataserviceforapps",
-                                      "operationId": "UpdateRecord",
-                                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
-                                    },
-                                    "parameters": {
-                                      "entityName": "eelp_visitors",
-                                      "recordId": "@triggerOutputs()?['body/eelp_visitorid']",
-                                      "item/eelp_visitorstatus": 100000002,
-                                      "item/eelp_flowstage": 100000004,
-                                      "item/eelp_decisionby": "@{variables('varDecisionBy')}",
-                                      "item/eelp_decisionon": "@{variables('varDecisionOn')}",
-                                      "item/eelp_auditnote": "@{variables('varAuditNote')}"
-                                    },
-                                    "authentication": "@parameters('$authentication')"
-                                  }
-                                }
-                              },
-                              "else": {
-                                "actions": {
-                                  "Update_Visit_Cancelled": {
-                                    "type": "OpenApiConnection",
-                                    "inputs": {
-                                      "retryPolicy": {
-                                        "type": "exponential",
-                                        "count": 4,
-                                        "interval": "PT10S",
-                                        "minimumInterval": "PT5S",
-                                        "maximumInterval": "PT1H"
-                                      },
-                                      "host": {
-                                        "connectionName": "shared_commondataserviceforapps",
-                                        "operationId": "UpdateRecord",
-                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
-                                      },
-                                      "parameters": {
-                                        "entityName": "eelp_visitors",
-                                        "recordId": "@triggerOutputs()?['body/eelp_visitorid']",
-                                        "item/eelp_visitorstatus": 100000005,
-                                        "item/eelp_flowstage": 100000004,
-                                        "item/eelp_auditnote": "@{variables('varAuditNote')}The host did not confirm the visit within 7 days."
-                                      },
-                                      "authentication": "@parameters('$authentication')"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          }
-                        },
-                        "runAfter": {
-                          "Stage_Host": [
-                            "Succeeded"
-                          ]
-                        }
-                      },
-                      "Notify_Registrant": {
+                      "Get_Current_Visit": {
                         "type": "OpenApiConnection",
                         "inputs": {
                           "retryPolicy": {
@@ -1003,20 +889,196 @@
                             "maximumInterval": "PT1H"
                           },
                           "host": {
-                            "connectionName": "shared_office365",
-                            "operationId": "SendEmailV2",
-                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                            "connectionName": "shared_commondataserviceforapps",
+                            "operationId": "GetItem",
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
                           },
                           "parameters": {
-                            "emailMessage/To": "@{body('Get_Creator')?['internalemailaddress']}",
-                            "emailMessage/Subject": "Visitor registration @{triggerOutputs()?['body/eelp_name']}: @{variables('varOutcome')}",
-                            "emailMessage/Body": "<p>The host decision on the visit by @{triggerOutputs()?['body/eelp_name']} on @{triggerOutputs()?['body/eelp_visitdate']} is recorded in EELP.</p>",
-                            "emailMessage/Importance": "Normal"
+                            "entityName": "eelp_visitors",
+                            "recordId": "@triggerOutputs()?['body/eelp_visitorid']"
                           },
                           "authentication": "@parameters('$authentication')"
                         },
                         "runAfter": {
-                          "Condition_Host_Approved": [
+                          "Stage_Host": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "Condition_Visit_Still_Submitted": {
+                        "type": "If",
+                        "expression": "@equals(body('Get_Current_Visit')?['eelp_visitorstatus'], 100000000)",
+                        "actions": {
+                          "Condition_Host_Approved": {
+                            "type": "If",
+                            "expression": {
+                              "equals": [
+                                "@variables('varOutcome')",
+                                "Approve"
+                              ]
+                            },
+                            "actions": {
+                              "Update_Visit_Expected": {
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "retryPolicy": {
+                                    "type": "exponential",
+                                    "count": 4,
+                                    "interval": "PT10S",
+                                    "minimumInterval": "PT5S",
+                                    "maximumInterval": "PT1H"
+                                  },
+                                  "host": {
+                                    "connectionName": "shared_commondataserviceforapps",
+                                    "operationId": "UpdateRecord",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                  },
+                                  "parameters": {
+                                    "entityName": "eelp_visitors",
+                                    "recordId": "@triggerOutputs()?['body/eelp_visitorid']",
+                                    "item/eelp_visitorstatus": 100000001,
+                                    "item/eelp_flowstage": 100000004,
+                                    "item/eelp_decisionby": "@{variables('varDecisionBy')}",
+                                    "item/eelp_decisionon": "@{variables('varDecisionOn')}",
+                                    "item/eelp_auditnote": "@{variables('varAuditNote')}"
+                                  },
+                                  "authentication": "@parameters('$authentication')"
+                                }
+                              }
+                            },
+                            "else": {
+                              "actions": {
+                                "Condition_Host_Rejected": {
+                                  "type": "If",
+                                  "expression": {
+                                    "equals": [
+                                      "@variables('varOutcome')",
+                                      "Reject"
+                                    ]
+                                  },
+                                  "actions": {
+                                    "Update_Visit_Rejected": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_commondataserviceforapps",
+                                          "operationId": "UpdateRecord",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                        },
+                                        "parameters": {
+                                          "entityName": "eelp_visitors",
+                                          "recordId": "@triggerOutputs()?['body/eelp_visitorid']",
+                                          "item/eelp_visitorstatus": 100000002,
+                                          "item/eelp_flowstage": 100000004,
+                                          "item/eelp_decisionby": "@{variables('varDecisionBy')}",
+                                          "item/eelp_decisionon": "@{variables('varDecisionOn')}",
+                                          "item/eelp_auditnote": "@{variables('varAuditNote')}"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      }
+                                    }
+                                  },
+                                  "else": {
+                                    "actions": {
+                                      "Update_Visit_Cancelled": {
+                                        "type": "OpenApiConnection",
+                                        "inputs": {
+                                          "retryPolicy": {
+                                            "type": "exponential",
+                                            "count": 4,
+                                            "interval": "PT10S",
+                                            "minimumInterval": "PT5S",
+                                            "maximumInterval": "PT1H"
+                                          },
+                                          "host": {
+                                            "connectionName": "shared_commondataserviceforapps",
+                                            "operationId": "UpdateRecord",
+                                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                          },
+                                          "parameters": {
+                                            "entityName": "eelp_visitors",
+                                            "recordId": "@triggerOutputs()?['body/eelp_visitorid']",
+                                            "item/eelp_visitorstatus": 100000005,
+                                            "item/eelp_flowstage": 100000004,
+                                            "item/eelp_auditnote": "@{variables('varAuditNote')}The host did not confirm the visit within 7 days."
+                                          },
+                                          "authentication": "@parameters('$authentication')"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "runAfter": {}
+                          },
+                          "Notify_Registrant": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "retryPolicy": {
+                                "type": "exponential",
+                                "count": 4,
+                                "interval": "PT10S",
+                                "minimumInterval": "PT5S",
+                                "maximumInterval": "PT1H"
+                              },
+                              "host": {
+                                "connectionName": "shared_office365",
+                                "operationId": "SendEmailV2",
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                              },
+                              "parameters": {
+                                "emailMessage/To": "@{body('Get_Creator')?['internalemailaddress']}",
+                                "emailMessage/Subject": "Visitor registration @{triggerOutputs()?['body/eelp_name']}: @{variables('varOutcome')}",
+                                "emailMessage/Body": "<p>The host decision on the visit by @{triggerOutputs()?['body/eelp_name']} on @{triggerOutputs()?['body/eelp_visitdate']} is recorded in EELP.</p>",
+                                "emailMessage/Importance": "Normal"
+                              },
+                              "authentication": "@parameters('$authentication')"
+                            },
+                            "runAfter": {
+                              "Condition_Host_Approved": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        },
+                        "else": {
+                          "actions": {
+                            "Close_Withdrawn_Visit": {
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "retryPolicy": {
+                                  "type": "exponential",
+                                  "count": 4,
+                                  "interval": "PT10S",
+                                  "minimumInterval": "PT5S",
+                                  "maximumInterval": "PT1H"
+                                },
+                                "host": {
+                                  "connectionName": "shared_commondataserviceforapps",
+                                  "operationId": "UpdateRecord",
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                                },
+                                "parameters": {
+                                  "entityName": "eelp_visitors",
+                                  "recordId": "@triggerOutputs()?['body/eelp_visitorid']",
+                                  "item/eelp_flowstage": 100000005,
+                                  "item/eelp_auditnote": "@{variables('varAuditNote')}The registrant cancelled the visit before the host decision was applied."
+                                },
+                                "authentication": "@parameters('$authentication')"
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {
+                          "Get_Current_Visit": [
                             "Succeeded"
                           ]
                         }

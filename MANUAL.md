@@ -63,6 +63,8 @@ Layar **Home** menampilkan My workload: permohonan Anda yang sedang diproses, ke
 
 Jika atasan Anda belum tercatat di direktori perusahaan, layar **Home** menampilkan pesan yang menyebutkan alamat email Human Resources. Selama atasan belum tercatat, permohonan yang memerlukan persetujuan tidak dapat dikirim.
 
+Saat dibuka, EELP membaca keanggotaan grup Anda melalui flow EELP Get User Context. Jika keanggotaan tersebut tidak dapat dipastikan, layar **Home** menampilkan pesan, dan layar untuk atasan, Human Resources, Finance, serta administrator disembunyikan. Pilih **Refresh** untuk mencoba lagi. Jika pesan tetap muncul, hubungi grup EELP Administrators.
+
 ### 5.2 New leave request
 
 1. Buka **New leave request**.
@@ -71,7 +73,7 @@ Jika atasan Anda belum tercatat di direktori perusahaan, layar **Home** menampil
 4. Jika perlu, lampirkan satu dokumen pendukung berformat PDF, JPG, atau PNG.
 5. Pilih **Submit request**.
 
-Aplikasi menolak permohonan dengan tanggal di masa lalu, tanggal selesai sebelum tanggal mulai, periode yang bertumpang tindih, atau saldo yang tidak mencukupi. Jika lampiran ditolak, permohonan tetap tersimpan dengan status **Draft**.
+Aplikasi menolak permohonan dengan tanggal di masa lalu, tanggal selesai sebelum tanggal mulai, periode yang bertumpang tindih, atau saldo yang tidak mencukupi. Jika lampiran ditolak, permohonan tidak dikirim dan draf yang baru tersimpan dibatalkan otomatis; isian formulir tidak hilang, jadi pilih berkas lain lalu kirim ulang. Jika pengiriman gagal setelah permohonan tersimpan, permohonan tetap berstatus **Draft**, isian formulir tidak hilang, dan permohonan tersebut tampil di **My requests** dengan tombol **Submit draft**.
 
 Atasan Anda menerima permintaan persetujuan di Outlook dan di aplikasi Approvals pada Microsoft Teams. Jika belum ada keputusan dalam tiga hari, atasan menerima pengingat. Jika tujuh hari berlalu tanpa keputusan, permohonan dialihkan kepada atasan dari atasan Anda. Setelah permohonan disetujui, saldo dipotong satu kali melalui ledger Leave Balance Transactions.
 
@@ -86,7 +88,7 @@ Jumlah ditampilkan dengan kode mata uang ISO, misalnya `245.50 USD` atau `1,250,
 
 ### 5.4 My requests
 
-Layar **My requests** menampilkan cuti, klaim, dan dokumen Anda beserta status, komentar keputusan (Decision Comment untuk cuti dan klaim, Approval Comment untuk dokumen), dan Audit Note. Gunakan **Cancel request** untuk membatalkan cuti yang masih berstatus **Submitted**, atau cuti berstatus **Approved** yang belum dimulai; saldo dikembalikan otomatis dalam beberapa menit. Gunakan **Cancel claim** untuk klaim yang masih berstatus **Draft** atau **Submitted**.
+Layar **My requests** menampilkan cuti, klaim, dan dokumen Anda beserta status, komentar keputusan (Decision Comment untuk cuti dan klaim, Approval Comment untuk dokumen), dan Audit Note. Gunakan **Submit draft** untuk mengirim cuti atau klaim berstatus **Draft** tanpa mengetik ulang, misalnya setelah pengiriman sebelumnya gagal. Gunakan **Cancel request** untuk membatalkan cuti yang masih berstatus **Draft** atau **Submitted**, atau cuti berstatus **Approved** yang belum dimulai; saldo dikembalikan otomatis dalam beberapa menit. Gunakan **Cancel claim** untuk klaim yang masih berstatus **Draft** atau **Submitted**.
 
 ### 5.5 Approvals
 
@@ -94,7 +96,7 @@ Layar **Approvals** menampilkan tugas persetujuan yang ditujukan kepada Anda, le
 
 ### 5.6 Onboarding
 
-Atasan mengisi permohonan karyawan baru di layar **Onboarding**: nama, jabatan, departemen, dan tanggal mulai, paling cepat lima hari setelah tanggal pengajuan. Departemen wajib dipilih; tidak ada nilai bawaan. Permohonan disetujui oleh atasan Anda di direktori. Setelah disetujui, flow membuat lima tugas: dua untuk IT (akses sistem dan perangkat kerja), satu untuk Human Resources (kontrak dan penggajian), satu untuk Facilities (ruang kerja dan akses gedung), dan satu untuk Anda sebagai atasan (rencana orientasi). Perbarui status tugas Anda dengan memilih status, lalu pilih **Save status**. Permohonan berstatus **Completed** setelah semua tugas selesai.
+Atasan mengisi permohonan karyawan baru di layar **Onboarding**: nama, jabatan, departemen, dan tanggal mulai, paling cepat lima hari setelah tanggal pengajuan. Departemen wajib dipilih; tidak ada nilai bawaan. Permohonan disimpan sebagai **Draft**, lalu dikirim melalui flow EELP Request Action, dan disetujui oleh atasan Anda di direktori. Di bagian **My new hire requests**, gunakan **Submit draft** untuk mengirim draf yang belum terkirim dan **Cancel request** untuk membatalkan permohonan berstatus **Draft** atau **Submitted**. Dokumen onboarding, misalnya kontrak kerja, dikirim di layar **Documents**. Setelah disetujui, flow membuat lima tugas: dua untuk IT (akses sistem dan perangkat kerja), satu untuk Human Resources (kontrak dan penggajian), satu untuk Facilities (ruang kerja dan akses gedung), dan satu untuk Anda sebagai atasan (rencana orientasi). Perbarui status tugas Anda dengan memilih status, lalu pilih **Save status**. Permohonan berstatus **Completed** setelah semua tugas selesai.
 
 ### 5.7 Assets
 
@@ -102,7 +104,7 @@ Layar **Assets** menampilkan aset yang dipinjamkan kepada Anda. EELP Administrat
 
 ### 5.8 Visitors
 
-Isi data tamu, pilih tuan rumah dari direktori, dan pastikan tamu telah menerima pemberitahuan privasi. Pilih **Register visitor**. Jika Anda sendiri tuan rumahnya, kunjungan otomatis berstatus **Expected**. Jika Anda mendaftarkan tamu untuk orang lain, tuan rumah diminta mengonfirmasi kunjungan. Petugas resepsionis dari EELP HR atau EELP Administrators mencatat kedatangan beserta nomor kartu tamu melalui **Record arrival**, dan kepulangan melalui **Record departure**. Data pribadi tamu disamarkan otomatis 30 hari setelah kunjungan.
+Isi data tamu, pilih tuan rumah dari direktori, dan pastikan tamu telah menerima pemberitahuan privasi. Pilih **Register visitor**. Jika Anda sendiri tuan rumahnya, kunjungan otomatis berstatus **Expected**. Jika Anda mendaftarkan tamu untuk orang lain, tuan rumah diminta mengonfirmasi kunjungan. Petugas resepsionis dari EELP HR atau EELP Administrators mencatat kedatangan beserta nomor kartu tamu melalui **Record arrival**, dan kepulangan melalui **Record departure**. Gunakan **Cancel visit** untuk membatalkan kunjungan yang Anda daftarkan selama masih berstatus **Submitted** atau **Expected**. Data pribadi tamu disamarkan otomatis 30 hari setelah kunjungan.
 
 ### 5.9 Documents
 
@@ -207,7 +209,7 @@ Kolom yang ditambahkan rilis 1.2 tidak perlu dihapus saat rollback dilakukan; ri
 |---|---|
 | Pesan "EELP could not load your data" | Pilih **Refresh**. Bila pesan muncul kembali, EELP Administrators memeriksa pesan galat di layar **Administration**. |
 | Pesan bahwa atasan tidak tercatat di direktori | Hubungi Human Resources di alamat email yang tertera di pesan agar atasan Anda dicatat di Microsoft Entra ID. |
-| Lampiran ditolak | Gunakan PDF, JPG, atau PNG dengan ukuran sesuai batas di layar. Permohonan tetap tersimpan dengan status **Draft**. |
+| Lampiran ditolak | Gunakan PDF, JPG, atau PNG dengan ukuran sesuai batas di layar, lalu kirim ulang. Isian formulir tetap ada; draf yang gagal dibatalkan otomatis. |
 | Permohonan berstatus **Error** dengan catatan "Manager mismatch" | Atasan yang tercatat berbeda dengan direktori. Perbarui direktori, lalu ajukan ulang permohonan. |
 | Layar **Approvals** tidak menampilkan tugas | Pilih **Refresh**. Tugas muncul setelah flow memprosesnya, biasanya dalam beberapa menit. |
 | Saldo belum berubah setelah persetujuan | Periksa ledger Leave Balance Transactions. Status **Submitted** berarti pembukuan belum berjalan; status **Rejected** atau **Error** dijelaskan di Audit Note. |

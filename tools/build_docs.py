@@ -1,8 +1,10 @@
-"""Generates docs/security-model.md and docs/naming-conventions.md from tools/schema.py, and flow/test-cases.json
-from tools/flow_tests.py, so the documentation cannot drift from the template, the flows and the tests."""
+"""Generates docs/security-model.md and docs/naming-conventions.md from tools/schema.py, docs/app-flow-wiring.md from
+the app model (tools/app_*.py) and the four Power Apps flows, and flow/test-cases.json from tools/flow_tests.py, so the
+documentation cannot drift from the template, the app, the flows and the tests."""
 import json, os
 from schema import *
 import build_dataverse, flow_tests
+import app_context as appctx
 
 GROUP_ORDER = [G_EMP, G_MGR, G_HR, G_FIN, G_ADM]
 ITEM_TEXT = {"own": "Own items only (create and read own; status changes through flows)", "grant": "Unique item permissions applied by a flow or script", "none": "List permissions only"}
@@ -262,12 +264,237 @@ def naming():
     return "\n".join(o)
 
 
+# ------------------------------------------------------------------ app flow wiring (child flows called by the canvas app)
+WIRING_FLOWS = ["EELPGetUserContext", "EELPRequestAction", "EELPAttachFile", "EELPSubmitDocument"]
+# behaviour per call site: (control, flow[, Request Action action]) -> (on success, on failure). build fails when a call has no entry or an entry has no call.
+WIRING_NOTES = {
+    ("App", "EELPGetUserContext"): (
+        "`varContextLoaded` true; `varIsHr`, `varIsFinance`, `varIsAdministrator`, `varIsManager`, `varCanViewOperations` set from the groups; `varHrMailbox`, `varApprovalsUrl`, `colThresholds`, `varMaxAttachmentMb` from the environment variables; `colNavItems` lists the permitted screens",
+        "Flow error, empty result or status Error: no role is granted, default configuration is used, `varContextError` is shown on Home (`lblContextError_Hm`) and Refresh retries the flow"),
+    ("btnReload_Hm", "EELPGetUserContext"): (
+        "Runs only while `varContextLoaded` is false: the roles and the navigation are rebuilt, then the collections reload",
+        "Roles stay unconfirmed; Home keeps `lblContextError_Hm` and the refresh notification says the roles are still unconfirmed"),
+    ("btnLeaveSubmit_Lv", "EELPAttachFile"): (
+        "File stored on the draft leave request (SharePoint item attachment, Dataverse file column Supporting Document); the returned `filename` is named in the success notification",
+        "Refused or failed file: the new draft is cancelled through Request Action (next row); the warning gives the flow message; the form keeps every entry"),
+    ("btnLeaveSubmit_Lv", "EELPRequestAction", "Cancel"): (
+        "Runs only after a refused file: the new draft becomes Cancelled, so no unsent draft is left behind",
+        "The draft stays Draft and is added to `colLeaveRequests`; the warning names it and the flow message"),
+    ("btnLeaveSubmit_Lv", "EELPRequestAction", "Submit"): (
+        "Draft to Submitted (stage Not Started), which starts EELP Leave Approval; row added to `colLeaveRequests` as Submitted; success notification; navigation to My requests",
+        "The draft stays Draft and is added to `colLeaveRequests`; the warning gives the flow message and points to Submit draft; the form keeps every entry"),
+    ("btnExpenseSubmit_Ex", "EELPAttachFile"): (
+        "Receipt stored on the draft claim (SharePoint item attachment, Dataverse file column Receipt); the returned `filename` is named in the success notification",
+        "Refused or failed file: the new draft is cancelled through Request Action (next row); the warning gives the flow message; the form keeps every entry"),
+    ("btnExpenseSubmit_Ex", "EELPRequestAction", "Cancel"): (
+        "Runs only after a refused receipt: the new draft becomes Cancelled, so no unsent draft is left behind",
+        "The draft stays Draft and is added to `colExpenseClaims`; the warning names it and the flow message"),
+    ("btnExpenseSubmit_Ex", "EELPRequestAction", "Submit"): (
+        "Draft to Submitted (stage Not Started), which starts EELP Expense Approval; row added to `colExpenseClaims` as Submitted; success notification; navigation to My requests",
+        "The draft stays Draft and is added to `colExpenseClaims`; the warning gives the flow message and points to Submit draft; the form keeps every entry"),
+    ("btnSubmitDraftLeave_Rq", "EELPRequestAction"): ("Draft to Submitted; the gallery row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
+    ("btnCancelLeave_Rq", "EELPRequestAction"): ("Draft, Submitted or not yet started Approved leave to Cancelled; the gallery row shows Cancelled; for approved leave EELP Leave Approval posts the reversal",
+                                                 "Status unchanged; the warning gives the flow message"),
+    ("btnSubmitDraftClaim_Rq", "EELPRequestAction"): ("Draft to Submitted; the gallery row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
+    ("btnCancelClaim_Rq", "EELPRequestAction"): ("Draft or Submitted to Cancelled; the gallery row shows Cancelled", "Status unchanged; the warning gives the flow message"),
+    ("btnNewHireSubmit_Ob", "EELPRequestAction"): (
+        "Draft to Submitted (stage Not Started), which starts EELP Onboarding Approval; row added to `colNewHires` as Submitted; success notification; the form is cleared",
+        "The draft stays Draft and is added to `colNewHires`; the warning gives the flow message and points to Submit draft; the form keeps every entry"),
+    ("btnSubmitDraftNewHire_Ob", "EELPRequestAction"): ("Draft to Submitted; the gallery row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
+    ("btnCancelNewHire_Ob", "EELPRequestAction"): ("Draft or Submitted to Cancelled; the gallery row shows Cancelled", "Status unchanged; the warning gives the flow message"),
+    ("btnCancelVisit_Vs", "EELPRequestAction"): ("Submitted or Expected to Cancelled for the registrant; the gallery row shows Cancelled", "Status unchanged; the warning gives the flow message"),
+    ("btnDocSubmit_Dc", "EELPSubmitDocument"): (
+        "File stored in the department folder of Onboarding Documents (Dataverse: onboarding document row with file column), linked through Document URL, Draft to Submitted, which starts EELP Document Approval; row added to `colDocuments`; the notification names the stored file; the form is cleared",
+        "The Document Approvals item stays Draft; the warning gives the flow message; the form keeps every entry"),
+}
+NOT_NEEDED = {  # (screen, flow) -> reason the screen does not call the flow
+    ("App", "EELPRequestAction"): "No request changes status at start.",
+    ("App", "EELPAttachFile"): "No file is collected at start.",
+    ("App", "EELPSubmitDocument"): "No document is submitted at start.",
+    ("scrHome", "EELPRequestAction"): "Common tasks only navigate; no request is submitted or cancelled on Home.",
+    ("scrHome", "EELPAttachFile"): "No attachment control.",
+    ("scrHome", "EELPSubmitDocument"): "Submit a document navigates to Documents.",
+    ("scrDashboard", "EELPGetUserContext"): "Gated by `varCanViewOperations` from App.OnStart; Refresh selects `btnReload_Hm`, which retries the flow while the roles are unconfirmed.",
+    ("scrDashboard", "EELPRequestAction"): "Read-only counters.",
+    ("scrDashboard", "EELPAttachFile"): "No attachment control.",
+    ("scrDashboard", "EELPSubmitDocument"): "No document is submitted.",
+    ("scrNewLeave", "EELPGetUserContext"): "Uses `varHrMailbox` and `varMaxAttachmentMb` from App.OnStart.",
+    ("scrNewLeave", "EELPSubmitDocument"): "The supporting document is an item attachment stored by EELP Attach File, not a document for approval.",
+    ("scrMyRequests", "EELPGetUserContext"): "Uses `varHrMailbox` from App.OnStart in the Submit draft guard.",
+    ("scrMyRequests", "EELPAttachFile"): "No attachment control. A draft is listed here only when its submission failed after the file was stored, or when the cancellation of a draft with a refused file failed.",
+    ("scrMyRequests", "EELPSubmitDocument"): "Documents are listed read-only; this release has no withdrawal of a submitted document.",
+    ("scrExpense", "EELPGetUserContext"): "Uses `colThresholds`, `varHrMailbox` and `varMaxAttachmentMb` from App.OnStart.",
+    ("scrExpense", "EELPSubmitDocument"): "The receipt is an item attachment stored by EELP Attach File, not a document for approval.",
+    ("scrManagerApprovals", "EELPGetUserContext"): "Uses `varApprovalsUrl` from App.OnStart; Refresh selects `btnReload_Hm`.",
+    ("scrManagerApprovals", "EELPRequestAction"): "The app never records a decision; approvers decide in Microsoft Approvals and the approval flows apply it.",
+    ("scrManagerApprovals", "EELPAttachFile"): "No attachment control.",
+    ("scrManagerApprovals", "EELPSubmitDocument"): "No document is submitted.",
+    ("scrOnboarding", "EELPGetUserContext"): "Gated by `varIsManager` and `varIsHr` from App.OnStart.",
+    ("scrOnboarding", "EELPAttachFile"): "No attachment control: New Hire Requests has no attachments (attachments are enabled on Leave Requests and Expense Claims only, and EELP Attach File refuses any other list).",
+    ("scrOnboarding", "EELPSubmitDocument"): "Onboarding documents, for example the employment contract, are submitted on Documents, which stores them in the department folder of Onboarding Documents. Task status changes are records of the assignee (Patch on Onboarding Tasks), not requests.",
+    ("scrAssets", "EELPGetUserContext"): "Gated by `varIsAdministrator` from App.OnStart.",
+    ("scrAssets", "EELPRequestAction"): "Assignment, return and loss are records written by EELP Administrators, who hold edit permission; EELP Asset Status Sync updates the register. No requester status change.",
+    ("scrAssets", "EELPAttachFile"): "No attachment control.",
+    ("scrAssets", "EELPSubmitDocument"): "No document is submitted.",
+    ("scrVisitors", "EELPGetUserContext"): "Reception actions are gated by `varIsHr` and `varIsAdministrator` from App.OnStart.",
+    ("scrVisitors", "EELPAttachFile"): "No attachment control.",
+    ("scrVisitors", "EELPSubmitDocument"): "No document is submitted.",
+    ("scrDocuments", "EELPGetUserContext"): "Uses the approver from `colMatrix`; no role gate.",
+    ("scrDocuments", "EELPRequestAction"): "EELP Submit Document stores the file and changes Draft to Submitted in one call; EELP Request Action has no transition for Document Approvals.",
+    ("scrDocuments", "EELPAttachFile"): "The document file goes to the Onboarding Documents library through EELP Submit Document, not to an item attachment.",
+    ("scrAdminDiagnostics", "EELPGetUserContext"): "Shows `varContextLoaded` from App.OnStart; Refresh selects `btnReload_Hm`.",
+    ("scrAdminDiagnostics", "EELPRequestAction"): "Diagnostics only.",
+    ("scrAdminDiagnostics", "EELPAttachFile"): "No attachment control.",
+    ("scrAdminDiagnostics", "EELPSubmitDocument"): "No document is submitted.",
+}
+SCREEN_NOTES = {  # writes on a screen that look like a submission but deliberately do not call EELP Request Action
+    "scrVisitors": "`btnRegisterVisitor_Vs` creates the registration with Visitor Status Submitted, which starts EELP Visitor Host Approval directly. "
+                   "Visitor Status has no Draft value and EELP Request Action defines no Submit transition for Visitors, so there is no draft to submit. "
+                   "`btnArrive_Vs` and `btnDepart_Vs` are reception records written by EELP HR and EELP Administrators, who hold edit permission.",
+    "scrOnboarding": "`btnSaveTask_Ob` writes Task Status on Onboarding Tasks, which the assignee may edit; it is not a request.",
+}
+WIRING_SCENARIOS = [("E2E-OB-01", "Onboarding full approval"), ("E2E-OPS-01", "Operations maintenance success"), ("E2E-LV-01", "Leave submitted, approved and cancelled through Request Action")]
+
+
+def app_flow_wiring():
+    import build_app_spec, build_flows
+    appctx.MODE = "ALL"
+    calls = build_app_spec.flow_calls()
+    screens = [("App", "App (OnStart)")] + [(sc["name"], sc["title"]) for sc in build_app_spec.SCREENS]
+    names = build_app_spec.APP_FLOWS
+    defs = {f["properties"]["displayName"]: f for f in (b(build_flows.SP()) for fn, b in build_flows.FLOWS)}
+    note_key = lambda c: (c["control"], c["flow"]) + ((c["args"][-1].strip('"'),) if c["flow"] == "EELPRequestAction" and c["control"] in ("btnLeaveSubmit_Lv", "btnExpenseSubmit_Ex") else ())
+    keys = {note_key(c) for c in calls}
+    if set(WIRING_NOTES) != keys:
+        raise ValueError("WIRING_NOTES differ from the flow calls in the app: %s" % sorted(set(WIRING_NOTES) ^ keys))
+    o = []
+    w = lambda x="": o.append(x)
+    w("# EELP canvas app flow wiring")
+    w()
+    w("GENERATED by `tools/build.py` from the app model (`tools/app_*.py`) and the flow builders (`tools/flows_app.py`). Do not edit by hand. "
+      "`tests/validate.py` reads the three app specifications independently and fails when a call, a parameter, a result check or a screen row below differs from them (section 4).")
+    w()
+    w("EELP calls four Power Automate flows with the Power Apps trigger (the child flows of the app). Every call is written as "
+      "`Set(<result>, IfError(<Flow>.Run(...), {status: \"Error\", message: FirstError.Message ...}))` and is followed by a test of `<result>.status`, "
+      "so a flow error, a refusal and a success each have a defined path. The three app specifications (`app/app-spec.md`, `app/app-spec-sharepoint.md`, `app/app-spec-dataverse.md`) contain the same calls.")
+    w()
+    w("## 1. Flow contracts")
+    w()
+    w("| Flow | App name | Inputs (in order) | Response keys | Success status | Other statuses |\n|---|---|---|---|---|---|")
+    for key in WIRING_FLOWS:
+        d = defs[names[key]]["properties"]["definition"]
+        trig = list(d["triggers"].values())[0]["inputs"]["schema"]
+        ins = ", ".join("`%s` (%s: %s)" % (k, "file" if v["type"] == "object" else "text", v["description"]) for k, v in trig["properties"].items()) or "none"
+        resp = []
+        def walk(acts):
+            for a in acts.values():
+                if a.get("type") == "Response":
+                    resp.append(a["inputs"]["body"])
+                for sub in ("actions",):
+                    if isinstance(a.get(sub), dict):
+                        walk(a[sub])
+                if isinstance(a.get("else"), dict):
+                    walk(a["else"].get("actions", {}))
+                for c in (a.get("cases") or {}).values():
+                    walk(c.get("actions", {}))
+                if isinstance(a.get("default"), dict):
+                    walk(a["default"].get("actions", {}))
+        walk(d["actions"])
+        statuses = sorted({r["status"] for r in resp if not str(r["status"]).startswith("@")})
+        okst = {"EELPGetUserContext": "Loaded", "EELPRequestAction": "Completed", "EELPAttachFile": "Stored", "EELPSubmitDocument": "Submitted"}[key]
+        w("| %s | `%s` | %s | %s | %s | %s |" % (names[key], key, ins, ", ".join("`%s`" % k for k in resp[0]), okst, ", ".join(x for x in statuses if x != okst)))
+    w()
+    import flows_app
+    w("EELP Request Action transitions (the server refuses every other change; the app shows each button only in these statuses):")
+    w()
+    w("| Request list | Owner checked | Submit | Cancel |\n|---|---|---|---|")
+    for T, (owner, status, trans) in flows_app.REQUEST_ACTIONS.items():
+        fmt = lambda xs: ", ".join("%s to %s" % (a, b) for a, b in xs) or "none"
+        w("| %s | %s | %s | %s |" % (T, "item author" if owner == "Author" else display(T, owner), fmt(trans.get("Submit", [])), fmt(trans.get("Cancel", [])) + (" (leave that has not started)" if T == "Leave Requests" else "")))
+    w()
+    w("EELP Attach File accepts %s up to `eelp_MaxAttachmentMegabytes` on a Draft owned by the caller in %s. EELP Submit Document accepts PDF, DOCX, XLSX and PPTX on a Draft Document Approvals item submitted by the caller." % (
+        ", ".join(x.upper() for x in RECEIPT_TYPES), " and ".join(flows_app.ATTACH_TARGETS)))
+    w()
+    w("## 2. Wiring matrix")
+    w()
+    w("One row per call site. Trigger control is the control whose formula holds the call; controls in brackets select it (`Select(...)`).")
+    w()
+    w("| # | Screen | Child flow | Trigger control | Formula location | Parameters | Result check | On success | On failure |\n|---|---|---|---|---|---|---|---|---|")
+    for n, c in enumerate(calls, 1):
+        trig = "`%s`" % c["control"] if c["control"] != "App" else "App"
+        if c["triggers"]:
+            trig += " (%s)" % ", ".join("`%s`" % t for t in c["triggers"])
+        loc = "`App.OnStart`" if c["control"] == "App" else "`%s.%s`" % (c["control"], c["prop"])
+        params = "`%s`" % ", ".join(c["args"]) if c["args"] else "none"
+        ok, fail = WIRING_NOTES[note_key(c)]
+        w("| %d | %s | %s | %s | %s | %s | `%s.status = \"%s\"` | %s | %s |" % (n, c["screen"], names[c["flow"]], trig, loc, params.replace("|", "\\|"), c["var"], c["ok"], ok, fail))
+    w()
+    w("## 3. Coverage: every screen against every child flow")
+    w()
+    w("`Called` lists the trigger controls on the screen; `Not needed` states why the screen has no call.")
+    w()
+    w("| Screen | %s |\n|---|%s" % (" | ".join(names[f] for f in WIRING_FLOWS), "---|" * len(WIRING_FLOWS)))
+    for sn, title in screens:
+        cells = []
+        for f in WIRING_FLOWS:
+            here = [c["control"] for c in calls if c["screen"] == sn and c["flow"] == f]
+            if here:
+                if (sn, f) in NOT_NEEDED:
+                    raise ValueError("%s calls %s but NOT_NEEDED gives a reason" % (sn, f))
+                cells.append("Called: " + ", ".join("`%s`" % x for x in dict.fromkeys(here)))
+            else:
+                if (sn, f) not in NOT_NEEDED:
+                    raise ValueError("%s does not call %s and NOT_NEEDED gives no reason" % (sn, f))
+                cells.append("Not needed: " + NOT_NEEDED[(sn, f)])
+        w("| %s (`%s`) | %s |" % (title, sn, " | ".join(cells)) if sn != "App" else "| App (OnStart) (`App`) | %s |" % " | ".join(cells))
+    w()
+    for sn, note in SCREEN_NOTES.items():
+        w("- `%s`: %s" % (sn, note))
+    w()
+    w("## 4. Validator checks (`tests/validate.py`, section 5b)")
+    w()
+    w("The validator parses every specification and fails when:")
+    w()
+    for line in [
+        "`App.OnStart` does not call `EELPGetUserContext.Run()` inside `IfError`, does not read every response key of the flow (`varContext.<key>`), or a variable derived from it is not used by any screen;",
+        "a call has the wrong number of parameters for the flow trigger, a request list or action that the flow does not handle, an action without a matching server transition, or a file record that does not pass `Value` and `Name` of one attachments control;",
+        "a call is not wrapped in `IfError` with a fallback record that has exactly the response keys of the flow, its result status is not tested in an `If`, or the tested status is one the flow never returns;",
+        "the failure branch of that `If` does not show the flow message, or resets a form control or navigates away (the user's entries must stay);",
+        "a Request Action call names a list other than the one the formula created (`varSavedId`) or the one behind the gallery of the button (`ThisItem.ItemId`), or the collection it updates belongs to another list;",
+        "a call sits in a hidden control that no visible control selects, or one of the four flows is never called;",
+        "a button labelled or named Submit or Cancel (other than navigation) does not call EELP Request Action, or EELP Submit Document for documents; a Cancel button does not call the Cancel action;",
+        "an attachments control is not passed to EELP Attach File or EELP Submit Document on its screen, or EELP Attach File is called for a list other than the one the formula created;",
+        "a formula creates a request with a status other than Draft where EELP Request Action or EELP Submit Document performs the submission, or creates one without calling the flow afterwards;",
+        "the wiring matrix or the coverage table in this document differs from the specifications;",
+        "a scenario in section 5 is missing: the three end-to-end scenarios must start with EELP Get User Context, assert the response after every app call and call the flows only with list and action values that a control of the app uses; UC-03, RA-10, AT-06 and SD-05 must inject a failure and expect status Error;",
+        "a mutation self-test (call removed, `IfError` removed, parameter changed, status changed, matrix row changed) is not detected.",
+    ]:
+        w("- " + line)
+    w()
+    w("## 5. Simulator scenarios")
+    w()
+    w("`tests/flowsim.py` executes the generated SharePoint flow definitions. Scenario steps call the Power Apps flows with the same parameters as the app (`inputs`, `caller`), create items as the app does (`create`), and assert the state after each step (`assert`).")
+    w()
+    w("| Scenario | Title |\n|---|---|")
+    titles = {c["id"]: c["title"] for c in flow_tests.scenarios()}
+    for sid, _ in WIRING_SCENARIOS:
+        w("| %s | %s |" % (sid, titles[sid]))
+    for sid in sorted(t for t in titles if t.split("-")[0] in ("UC", "RA", "AT", "SD")):
+        w("| %s | %s |" % (sid, titles[sid]))
+    w()
+    w("Run `python3 tests/run_flow_scenarios.py` for the simulator alone and `python3 tests/validate.py` for the full validation; both must end without a failure (the validator prints `PASSED`).")
+    w()
+    return "\n".join(o)
+
+
 def build_docs(out):
     os.makedirs(os.path.join(out, "docs"), exist_ok=True)
     with open(os.path.join(out, "docs", "security-model.md"), "w", encoding="utf-8") as fh:
         fh.write(security_model())
     with open(os.path.join(out, "docs", "naming-conventions.md"), "w", encoding="utf-8") as fh:
         fh.write(naming())
+    with open(os.path.join(out, "docs", "app-flow-wiring.md"), "w", encoding="utf-8") as fh:
+        fh.write(app_flow_wiring())
     with open(os.path.join(out, "flow", "test-cases.json"), "w", encoding="utf-8") as fh:
         json.dump({"description": "GENERATED by tools/build.py from tools/flow_tests.py. tests/validate.py executes every scenario against the generated SharePoint flow "
                                   "definitions with tests/flowsim.py. All data is synthetic.", "cases": flow_tests.scenarios()}, fh, indent=2)

@@ -547,11 +547,11 @@
                           },
                           "else": {
                             "actions": {
-                              "Condition_Cancel_LeaveRequests_From_Submitted": {
+                              "Condition_Cancel_LeaveRequests_From_Draft": {
                                 "type": "If",
-                                "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_LeaveRequests_Request')?['EelpLeaveStatus']?['Value'], 'Submitted'))",
+                                "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_LeaveRequests_Request')?['EelpLeaveStatus']?['Value'], 'Draft'))",
                                 "actions": {
-                                  "Write_Cancel_LeaveRequests_From_Submitted": {
+                                  "Write_Cancel_LeaveRequests_From_Draft": {
                                     "type": "OpenApiConnection",
                                     "inputs": {
                                       "retryPolicy": {
@@ -584,7 +584,7 @@
                                     },
                                     "runAfter": {}
                                   },
-                                  "Respond_Cancel_LeaveRequests_From_Submitted": {
+                                  "Respond_Cancel_LeaveRequests_From_Draft": {
                                     "type": "Response",
                                     "kind": "PowerApp",
                                     "inputs": {
@@ -610,7 +610,7 @@
                                       }
                                     },
                                     "runAfter": {
-                                      "Write_Cancel_LeaveRequests_From_Submitted": [
+                                      "Write_Cancel_LeaveRequests_From_Draft": [
                                         "Succeeded"
                                       ]
                                     }
@@ -618,11 +618,11 @@
                                 },
                                 "else": {
                                   "actions": {
-                                    "Condition_Cancel_LeaveRequests_From_Approved": {
+                                    "Condition_Cancel_LeaveRequests_From_Submitted": {
                                       "type": "If",
-                                      "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_LeaveRequests_Request')?['EelpLeaveStatus']?['Value'], 'Approved'), greater(body('Get_LeaveRequests_Request')?['EelpLeaveStart'], utcNow('yyyy-MM-dd')))",
+                                      "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_LeaveRequests_Request')?['EelpLeaveStatus']?['Value'], 'Submitted'))",
                                       "actions": {
-                                        "Write_Cancel_LeaveRequests_From_Approved": {
+                                        "Write_Cancel_LeaveRequests_From_Submitted": {
                                           "type": "OpenApiConnection",
                                           "inputs": {
                                             "retryPolicy": {
@@ -655,7 +655,7 @@
                                           },
                                           "runAfter": {}
                                         },
-                                        "Respond_Cancel_LeaveRequests_From_Approved": {
+                                        "Respond_Cancel_LeaveRequests_From_Submitted": {
                                           "type": "Response",
                                           "kind": "PowerApp",
                                           "inputs": {
@@ -681,7 +681,7 @@
                                             }
                                           },
                                           "runAfter": {
-                                            "Write_Cancel_LeaveRequests_From_Approved": [
+                                            "Write_Cancel_LeaveRequests_From_Submitted": [
                                               "Succeeded"
                                             ]
                                           }
@@ -689,27 +689,101 @@
                                       },
                                       "else": {
                                         "actions": {
-                                          "Respond_LeaveRequests_Not_Allowed": {
-                                            "type": "Response",
-                                            "kind": "PowerApp",
-                                            "inputs": {
-                                              "statusCode": 200,
-                                              "body": {
-                                                "status": "Denied",
-                                                "message": "This change is not allowed for the request in its current status."
-                                              },
-                                              "schema": {
-                                                "type": "object",
-                                                "properties": {
-                                                  "status": {
-                                                    "title": "status",
-                                                    "x-ms-dynamically-added": true,
-                                                    "type": "string"
+                                          "Condition_Cancel_LeaveRequests_From_Approved": {
+                                            "type": "If",
+                                            "expression": "@and(equals('Cancel', triggerBody()?['text_2']), equals(body('Get_LeaveRequests_Request')?['EelpLeaveStatus']?['Value'], 'Approved'), greater(body('Get_LeaveRequests_Request')?['EelpLeaveStart'], utcNow('yyyy-MM-dd')))",
+                                            "actions": {
+                                              "Write_Cancel_LeaveRequests_From_Approved": {
+                                                "type": "OpenApiConnection",
+                                                "inputs": {
+                                                  "retryPolicy": {
+                                                    "type": "exponential",
+                                                    "count": 4,
+                                                    "interval": "PT10S",
+                                                    "minimumInterval": "PT5S",
+                                                    "maximumInterval": "PT1H"
                                                   },
-                                                  "message": {
-                                                    "title": "message",
-                                                    "x-ms-dynamically-added": true,
-                                                    "type": "string"
+                                                  "host": {
+                                                    "connectionName": "shared_sharepointonline",
+                                                    "operationId": "PatchItem",
+                                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                  },
+                                                  "parameters": {
+                                                    "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                    "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
+                                                    "id": "@triggerBody()?['text_1']",
+                                                    "item/EelpLeaveStatus/Value": "Cancelled",
+                                                    "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP.",
+                                                    "item/Title": "@body('Get_LeaveRequests_Request')?['Title']",
+                                                    "item/EelpEmployeeEmail": "@body('Get_LeaveRequests_Request')?['EelpEmployeeEmail']",
+                                                    "item/EelpLeaveType/Value": "@{body('Get_LeaveRequests_Request')?['EelpLeaveType']?['Value']}",
+                                                    "item/EelpLeaveStart": "@body('Get_LeaveRequests_Request')?['EelpLeaveStart']",
+                                                    "item/EelpLeaveEnd": "@body('Get_LeaveRequests_Request')?['EelpLeaveEnd']",
+                                                    "item/EelpDays": "@body('Get_LeaveRequests_Request')?['EelpDays']",
+                                                    "item/EelpManagerEmail": "@body('Get_LeaveRequests_Request')?['EelpManagerEmail']"
+                                                  },
+                                                  "authentication": "@parameters('$authentication')"
+                                                },
+                                                "runAfter": {}
+                                              },
+                                              "Respond_Cancel_LeaveRequests_From_Approved": {
+                                                "type": "Response",
+                                                "kind": "PowerApp",
+                                                "inputs": {
+                                                  "statusCode": 200,
+                                                  "body": {
+                                                    "status": "Completed",
+                                                    "message": "The request was updated."
+                                                  },
+                                                  "schema": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "title": "status",
+                                                        "x-ms-dynamically-added": true,
+                                                        "type": "string"
+                                                      },
+                                                      "message": {
+                                                        "title": "message",
+                                                        "x-ms-dynamically-added": true,
+                                                        "type": "string"
+                                                      }
+                                                    }
+                                                  }
+                                                },
+                                                "runAfter": {
+                                                  "Write_Cancel_LeaveRequests_From_Approved": [
+                                                    "Succeeded"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "else": {
+                                              "actions": {
+                                                "Respond_LeaveRequests_Not_Allowed": {
+                                                  "type": "Response",
+                                                  "kind": "PowerApp",
+                                                  "inputs": {
+                                                    "statusCode": 200,
+                                                    "body": {
+                                                      "status": "Denied",
+                                                      "message": "This change is not allowed for the request in its current status."
+                                                    },
+                                                    "schema": {
+                                                      "type": "object",
+                                                      "properties": {
+                                                        "status": {
+                                                          "title": "status",
+                                                          "x-ms-dynamically-added": true,
+                                                          "type": "string"
+                                                        },
+                                                        "message": {
+                                                          "title": "message",
+                                                          "x-ms-dynamically-added": true,
+                                                          "type": "string"
+                                                        }
+                                                      }
+                                                    }
                                                   }
                                                 }
                                               }
