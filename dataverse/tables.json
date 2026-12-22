@@ -185,7 +185,7 @@
           "sharePointColumn": "EelpApprovalComment",
           "logicalName": "eelp_approvalcomment",
           "schemaName": "eelp_ApprovalComment",
-          "displayName": "Decision Comment",
+          "displayName": "Approval Comment",
           "type": "MultilineText",
           "required": false
         },
@@ -1614,7 +1614,7 @@
           "sharePointColumn": "EelpApprovalComment",
           "logicalName": "eelp_approvalcomment",
           "schemaName": "eelp_ApprovalComment",
-          "displayName": "Decision Comment",
+          "displayName": "Approval Comment",
           "type": "MultilineText",
           "required": false
         },

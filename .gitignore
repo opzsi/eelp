@@ -1,3 +1,6 @@
+# Python bytecode written by tools/build.py and tests/validate.py
 __pycache__/
 *.pyc
+# CSV backups written by scripts/Update-EELPRelease.ps1 (default ./eelp-backup-<timestamp>); they hold tenant data
+eelp-backup*/
 node_modules/

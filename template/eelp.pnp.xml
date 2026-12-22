@@ -61,7 +61,7 @@
         <Field Type="DateTime" ID="{3fc2ade1-398c-50ce-ab11-8f69e07242ed}" Name="EelpHireStartDate" StaticName="EelpHireStartDate" DisplayName="Hire Start Date" Group="EELP Columns" Format="DateOnly" />
         <Field Type="Text" ID="{7625c502-2840-50ab-b07c-0be6da5020fe}" Name="EelpManagerEmail" StaticName="EelpManagerEmail" DisplayName="Manager Email" Group="EELP Columns" MaxLength="255" />
         <Field Type="Choice" ID="{5ac2f507-8e3f-5848-b528-67299f1e61bd}" Name="EelpRequestStatus" StaticName="EelpRequestStatus" DisplayName="Request Status" Group="EELP Columns" Format="Dropdown" FillInChoice="FALSE"><Default>Draft</Default><CHOICES><CHOICE>Draft</CHOICE><CHOICE>Submitted</CHOICE><CHOICE>Approved</CHOICE><CHOICE>Rejected</CHOICE><CHOICE>Completed</CHOICE><CHOICE>Cancelled</CHOICE><CHOICE>Error</CHOICE></CHOICES></Field>
-        <Field Type="Note" ID="{f282f4ad-8652-5836-a9f9-c6510651ab7e}" Name="EelpApprovalComment" StaticName="EelpApprovalComment" DisplayName="Decision Comment" Group="EELP Columns" NumLines="6" RichText="FALSE" />
+        <Field Type="Note" ID="{f282f4ad-8652-5836-a9f9-c6510651ab7e}" Name="EelpApprovalComment" StaticName="EelpApprovalComment" DisplayName="Approval Comment" Group="EELP Columns" NumLines="6" RichText="FALSE" />
         <Field Type="Text" ID="{fae6de25-24f9-59da-a909-1dbb3696db6c}" Name="EelpRequestRef" StaticName="EelpRequestRef" DisplayName="Request Reference" Group="EELP Columns" MaxLength="255" />
         <Field Type="Choice" ID="{ca0f050e-3e8d-5cfe-b9ef-8e382edcf2a3}" Name="EelpTaskCategory" StaticName="EelpTaskCategory" DisplayName="Task Category" Group="EELP Columns" Format="Dropdown" FillInChoice="FALSE"><CHOICES><CHOICE>IT</CHOICE><CHOICE>HR</CHOICE><CHOICE>Facilities</CHOICE><CHOICE>Manager</CHOICE></CHOICES></Field>
         <Field Type="Text" ID="{83c9b2cb-27a1-596e-be77-5d01b9852fb9}" Name="EelpAssignedToEmail" StaticName="EelpAssignedToEmail" DisplayName="Assigned To Email" Group="EELP Columns" MaxLength="255" />
@@ -352,7 +352,7 @@
             <pnp:FieldRef ID="b9d55131-3be5-5690-84da-83dd714753b7" Name="EelpApproverEmail" DisplayName="Approver Email" Required="true" />
             <pnp:FieldRef ID="5ac2f507-8e3f-5848-b528-67299f1e61bd" Name="EelpRequestStatus" DisplayName="Request Status" Required="true" />
             <pnp:FieldRef ID="821f5eeb-c474-5dcd-9a04-85918433034f" Name="EelpFlowStage" DisplayName="Processing Stage" />
-            <pnp:FieldRef ID="f282f4ad-8652-5836-a9f9-c6510651ab7e" Name="EelpApprovalComment" DisplayName="Decision Comment" />
+            <pnp:FieldRef ID="f282f4ad-8652-5836-a9f9-c6510651ab7e" Name="EelpApprovalComment" DisplayName="Approval Comment" />
             <pnp:FieldRef ID="fe5753b6-085a-5385-b569-ccb9a7923d91" Name="EelpDecisionBy" DisplayName="Decision By" />
             <pnp:FieldRef ID="40931182-8cba-5ca8-9f95-9f2a4fade719" Name="EelpDecisionOn" DisplayName="Decision On" />
             <pnp:FieldRef ID="38a6aaaa-960b-517a-8f8e-f6e2556ffaa1" Name="EelpCorrelationId" DisplayName="Correlation ID" />
@@ -605,7 +605,7 @@
             <pnp:FieldRef ID="da35c082-ae8c-5093-b1c0-75ec6cca766f" Name="EelpSubmitterEmail" DisplayName="Submitter Email" Required="true" />
             <pnp:FieldRef ID="b9d55131-3be5-5690-84da-83dd714753b7" Name="EelpApproverEmail" DisplayName="Approver Email" Required="true" />
             <pnp:FieldRef ID="e7762541-81c1-59b8-9426-e9b5808982f3" Name="EelpApprovalStatus" DisplayName="Approval Status" Required="true" />
-            <pnp:FieldRef ID="f282f4ad-8652-5836-a9f9-c6510651ab7e" Name="EelpApprovalComment" DisplayName="Decision Comment" />
+            <pnp:FieldRef ID="f282f4ad-8652-5836-a9f9-c6510651ab7e" Name="EelpApprovalComment" DisplayName="Approval Comment" />
             <pnp:FieldRef ID="20c3f8db-610a-5e7b-aade-30ce7e4ab3f4" Name="EelpSubmittedDate" DisplayName="Submitted Date" />
             <pnp:FieldRef ID="fae6de25-24f9-59da-a909-1dbb3696db6c" Name="EelpRequestRef" DisplayName="Request Reference" Required="true" />
             <pnp:FieldRef ID="821f5eeb-c474-5dcd-9a04-85918433034f" Name="EelpFlowStage" DisplayName="Processing Stage" />

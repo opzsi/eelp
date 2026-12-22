@@ -296,12 +296,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -625,11 +625,11 @@
                       },
                       "runAfter": {}
                     },
-                    "Reset_Approver_Queue_Ids": {
+                    "Reset_Approver_Queue_Items": {
                       "type": "SetVariable",
                       "inputs": {
-                        "name": "varQueueIds",
-                        "value": "@createArray()"
+                        "name": "varQueueItems",
+                        "value": "@json('[]')"
                       },
                       "runAfter": {
                         "Reset_Approver_Outcome": [
@@ -666,8 +666,8 @@
                               "item/eelp_name": "@{triggerOutputs()?['body/eelp_requestref']}-APPROVER",
                               "item/eelp_sourcemodule": 100000003,
                               "item/eelp_requestref": "@{triggerOutputs()?['body/eelp_requestref']}",
-                              "item/eelp_submitteremail": "@{toLower(triggerOutputs()?['body/eelp_submitteremail'])}",
-                              "item/eelp_approveremail": "@{toLower(trim(items('For_each_Approver_Approver')))}",
+                              "item/eelp_submitteremail": "@{toLower(coalesce(triggerOutputs()?['body/eelp_submitteremail'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                              "item/eelp_approveremail": "@{toLower(coalesce(toLower(trim(items('For_each_Approver_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                               "item/eelp_approvalstage": 100000004,
                               "item/eelp_queuestatus": 100000000,
                               "item/eelp_queuesummary": "@{triggerOutputs()?['body/eelp_documenttype@OData.Community.Display.V1.FormattedValue']} @{triggerOutputs()?['body/eelp_name']}, version @{triggerOutputs()?['body/eelp_documentversion']}, @{triggerOutputs()?['body/eelp_department@OData.Community.Display.V1.FormattedValue']} department",
@@ -681,8 +681,14 @@
                         "Remember_Approver_Queue_Item": {
                           "type": "AppendToArrayVariable",
                           "inputs": {
-                            "name": "varQueueIds",
-                            "value": "@body('Create_Approver_Queue_Item')?['eelp_approvaltaskid']"
+                            "name": "varQueueItems",
+                            "value": {
+                              "id": "@body('Create_Approver_Queue_Item')?['eelp_approvaltaskid']",
+                              "title": "@body('Create_Approver_Queue_Item')?['eelp_name']",
+                              "requestRef": "@body('Create_Approver_Queue_Item')?['eelp_requestref']",
+                              "submitter": "@body('Create_Approver_Queue_Item')?['eelp_submitteremail']",
+                              "approver": "@body('Create_Approver_Queue_Item')?['eelp_approveremail']"
+                            }
                           },
                           "runAfter": {
                             "Create_Approver_Queue_Item": [
@@ -757,13 +763,13 @@
                         }
                       },
                       "runAfter": {
-                        "Reset_Approver_Queue_Ids": [
+                        "Reset_Approver_Queue_Items": [
                           "Succeeded"
                         ]
                       }
                     },
                     "Start_Approver_Approval": {
-                      "type": "OpenApiConnection",
+                      "type": "OpenApiConnectionWebhook",
                       "inputs": {
                         "retryPolicy": {
                           "type": "none"
@@ -775,13 +781,13 @@
                         },
                         "parameters": {
                           "approvalType": "Basic",
-                          "ApprovalCreationInput/title": "Document approval @{triggerOutputs()?['body/eelp_requestref']}: @{triggerOutputs()?['body/eelp_name']}",
-                          "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                          "ApprovalCreationInput/details": "**Document:** @{triggerOutputs()?['body/eelp_name']}  \n**Type:** @{triggerOutputs()?['body/eelp_documenttype@OData.Community.Display.V1.FormattedValue']}  \n**Department:** @{triggerOutputs()?['body/eelp_department@OData.Community.Display.V1.FormattedValue']}  \n**Version:** @{triggerOutputs()?['body/eelp_documentversion']}  \n**Expiry date:** @{coalesce(triggerOutputs()?['body/eelp_expirydate'], 'None')}  \n**Submitted by:** @{triggerOutputs()?['body/eelp_submitteremail']}",
-                          "ApprovalCreationInput/itemLink": "@{coalesce(first(body('Find_File_For_Approver')?['value'])?['{Link}'], concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_requestref']))}",
-                          "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                          "ApprovalCreationInput/enableNotifications": true,
-                          "ApprovalCreationInput/enableReassignment": false
+                          "WebhookApprovalCreationInput/title": "Document approval @{triggerOutputs()?['body/eelp_requestref']}: @{triggerOutputs()?['body/eelp_name']}",
+                          "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                          "WebhookApprovalCreationInput/details": "**Document:** @{triggerOutputs()?['body/eelp_name']}  \n**Type:** @{triggerOutputs()?['body/eelp_documenttype@OData.Community.Display.V1.FormattedValue']}  \n**Department:** @{triggerOutputs()?['body/eelp_department@OData.Community.Display.V1.FormattedValue']}  \n**Version:** @{triggerOutputs()?['body/eelp_documentversion']}  \n**Expiry date:** @{coalesce(triggerOutputs()?['body/eelp_expirydate'], 'None')}  \n**Submitted by:** @{triggerOutputs()?['body/eelp_submitteremail']}",
+                          "WebhookApprovalCreationInput/itemLink": "@{coalesce(first(body('Find_File_For_Approver')?['value'])?['{Link}'], concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_requestref']))}",
+                          "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                          "WebhookApprovalCreationInput/enableNotifications": true,
+                          "WebhookApprovalCreationInput/enableReassignment": false
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -844,7 +850,7 @@
                     },
                     "Close_Approver_Queue_Items": {
                       "type": "Foreach",
-                      "foreach": "@variables('varQueueIds')",
+                      "foreach": "@variables('varQueueItems')",
                       "runtimeConfiguration": {
                         "concurrency": {
                           "repetitions": 1
@@ -868,7 +874,13 @@
                             },
                             "parameters": {
                               "entityName": "eelp_approvaltasks",
-                              "recordId": "@items('Close_Approver_Queue_Items')",
+                              "recordId": "@items('Close_Approver_Queue_Items')?['id']",
+                              "item/eelp_name": "@items('Close_Approver_Queue_Items')?['title']",
+                              "item/eelp_sourcemodule": 100000003,
+                              "item/eelp_requestref": "@items('Close_Approver_Queue_Items')?['requestRef']",
+                              "item/eelp_submitteremail": "@toLower(coalesce(items('Close_Approver_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                              "item/eelp_approveremail": "@toLower(coalesce(items('Close_Approver_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                              "item/eelp_approvalstage": 100000004,
                               "item/eelp_queuestatus": "@if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Submitted'), 100000000, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Approved'), 100000001, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Rejected'), 100000002, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Expired'), 100000003, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Cancelled'), 100000004, 0)))))"
                             },
                             "authentication": "@parameters('$authentication')"
@@ -899,7 +911,7 @@
                       "actions": {
                         "Expire_Approver_Queue_Items": {
                           "type": "Foreach",
-                          "foreach": "@variables('varQueueIds')",
+                          "foreach": "@variables('varQueueItems')",
                           "runtimeConfiguration": {
                             "concurrency": {
                               "repetitions": 1
@@ -923,7 +935,13 @@
                                 },
                                 "parameters": {
                                   "entityName": "eelp_approvaltasks",
-                                  "recordId": "@items('Expire_Approver_Queue_Items')",
+                                  "recordId": "@items('Expire_Approver_Queue_Items')?['id']",
+                                  "item/eelp_name": "@items('Expire_Approver_Queue_Items')?['title']",
+                                  "item/eelp_sourcemodule": 100000003,
+                                  "item/eelp_requestref": "@items('Expire_Approver_Queue_Items')?['requestRef']",
+                                  "item/eelp_submitteremail": "@toLower(coalesce(items('Expire_Approver_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/eelp_approveremail": "@toLower(coalesce(items('Expire_Approver_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/eelp_approvalstage": 100000004,
                                   "item/eelp_queuestatus": 100000003
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -1055,6 +1073,33 @@
                         ]
                       }
                     },
+                    "Get_Request_Before_Escalation": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_commondataserviceforapps",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+                        },
+                        "parameters": {
+                          "entityName": "eelp_documentapprovals",
+                          "recordId": "@triggerOutputs()?['body/eelp_documentapprovalid']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Set_Escalation_Login": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
                     "Mark_Escalated": {
                       "type": "OpenApiConnection",
                       "inputs": {
@@ -1078,7 +1123,7 @@
                         "authentication": "@parameters('$authentication')"
                       },
                       "runAfter": {
-                        "Set_Escalation_Login": [
+                        "Get_Request_Before_Escalation": [
                           "Succeeded"
                         ]
                       }
@@ -1094,11 +1139,11 @@
                           },
                           "runAfter": {}
                         },
-                        "Reset_Escalation_Queue_Ids": {
+                        "Reset_Escalation_Queue_Items": {
                           "type": "SetVariable",
                           "inputs": {
-                            "name": "varQueueIds",
-                            "value": "@createArray()"
+                            "name": "varQueueItems",
+                            "value": "@json('[]')"
                           },
                           "runAfter": {
                             "Reset_Escalation_Outcome": [
@@ -1135,8 +1180,8 @@
                                   "item/eelp_name": "@{triggerOutputs()?['body/eelp_requestref']}-ESCALATION",
                                   "item/eelp_sourcemodule": 100000003,
                                   "item/eelp_requestref": "@{triggerOutputs()?['body/eelp_requestref']}",
-                                  "item/eelp_submitteremail": "@{toLower(triggerOutputs()?['body/eelp_submitteremail'])}",
-                                  "item/eelp_approveremail": "@{toLower(trim(items('For_each_Escalation_Approver')))}",
+                                  "item/eelp_submitteremail": "@{toLower(coalesce(triggerOutputs()?['body/eelp_submitteremail'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                                  "item/eelp_approveremail": "@{toLower(coalesce(toLower(trim(items('For_each_Escalation_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                                   "item/eelp_approvalstage": 100000001,
                                   "item/eelp_queuestatus": 100000000,
                                   "item/eelp_queuesummary": "@{triggerOutputs()?['body/eelp_documenttype@OData.Community.Display.V1.FormattedValue']} @{triggerOutputs()?['body/eelp_name']}, version @{triggerOutputs()?['body/eelp_documentversion']}, @{triggerOutputs()?['body/eelp_department@OData.Community.Display.V1.FormattedValue']} department",
@@ -1150,8 +1195,14 @@
                             "Remember_Escalation_Queue_Item": {
                               "type": "AppendToArrayVariable",
                               "inputs": {
-                                "name": "varQueueIds",
-                                "value": "@body('Create_Escalation_Queue_Item')?['eelp_approvaltaskid']"
+                                "name": "varQueueItems",
+                                "value": {
+                                  "id": "@body('Create_Escalation_Queue_Item')?['eelp_approvaltaskid']",
+                                  "title": "@body('Create_Escalation_Queue_Item')?['eelp_name']",
+                                  "requestRef": "@body('Create_Escalation_Queue_Item')?['eelp_requestref']",
+                                  "submitter": "@body('Create_Escalation_Queue_Item')?['eelp_submitteremail']",
+                                  "approver": "@body('Create_Escalation_Queue_Item')?['eelp_approveremail']"
+                                }
                               },
                               "runAfter": {
                                 "Create_Escalation_Queue_Item": [
@@ -1226,13 +1277,13 @@
                             }
                           },
                           "runAfter": {
-                            "Reset_Escalation_Queue_Ids": [
+                            "Reset_Escalation_Queue_Items": [
                               "Succeeded"
                             ]
                           }
                         },
                         "Start_Escalation_Approval": {
-                          "type": "OpenApiConnection",
+                          "type": "OpenApiConnectionWebhook",
                           "inputs": {
                             "retryPolicy": {
                               "type": "none"
@@ -1244,13 +1295,13 @@
                             },
                             "parameters": {
                               "approvalType": "Basic",
-                              "ApprovalCreationInput/title": "Escalated: Document approval @{triggerOutputs()?['body/eelp_requestref']}: @{triggerOutputs()?['body/eelp_name']}",
-                              "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                              "ApprovalCreationInput/details": "**Document:** @{triggerOutputs()?['body/eelp_name']}  \n**Type:** @{triggerOutputs()?['body/eelp_documenttype@OData.Community.Display.V1.FormattedValue']}  \n**Department:** @{triggerOutputs()?['body/eelp_department@OData.Community.Display.V1.FormattedValue']}  \n**Version:** @{triggerOutputs()?['body/eelp_documentversion']}  \n**Expiry date:** @{coalesce(triggerOutputs()?['body/eelp_expirydate'], 'None')}  \n**Submitted by:** @{triggerOutputs()?['body/eelp_submitteremail']}",
-                              "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_requestref'])}",
-                              "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                              "ApprovalCreationInput/enableNotifications": true,
-                              "ApprovalCreationInput/enableReassignment": false
+                              "WebhookApprovalCreationInput/title": "Escalated: Document approval @{triggerOutputs()?['body/eelp_requestref']}: @{triggerOutputs()?['body/eelp_name']}",
+                              "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                              "WebhookApprovalCreationInput/details": "**Document:** @{triggerOutputs()?['body/eelp_name']}  \n**Type:** @{triggerOutputs()?['body/eelp_documenttype@OData.Community.Display.V1.FormattedValue']}  \n**Department:** @{triggerOutputs()?['body/eelp_department@OData.Community.Display.V1.FormattedValue']}  \n**Version:** @{triggerOutputs()?['body/eelp_documentversion']}  \n**Expiry date:** @{coalesce(triggerOutputs()?['body/eelp_expirydate'], 'None')}  \n**Submitted by:** @{triggerOutputs()?['body/eelp_submitteremail']}",
+                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_requestref'])}",
+                              "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                              "WebhookApprovalCreationInput/enableNotifications": true,
+                              "WebhookApprovalCreationInput/enableReassignment": false
                             },
                             "authentication": "@parameters('$authentication')"
                           },
@@ -1313,7 +1364,7 @@
                         },
                         "Close_Escalation_Queue_Items": {
                           "type": "Foreach",
-                          "foreach": "@variables('varQueueIds')",
+                          "foreach": "@variables('varQueueItems')",
                           "runtimeConfiguration": {
                             "concurrency": {
                               "repetitions": 1
@@ -1337,7 +1388,13 @@
                                 },
                                 "parameters": {
                                   "entityName": "eelp_approvaltasks",
-                                  "recordId": "@items('Close_Escalation_Queue_Items')",
+                                  "recordId": "@items('Close_Escalation_Queue_Items')?['id']",
+                                  "item/eelp_name": "@items('Close_Escalation_Queue_Items')?['title']",
+                                  "item/eelp_sourcemodule": 100000003,
+                                  "item/eelp_requestref": "@items('Close_Escalation_Queue_Items')?['requestRef']",
+                                  "item/eelp_submitteremail": "@toLower(coalesce(items('Close_Escalation_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/eelp_approveremail": "@toLower(coalesce(items('Close_Escalation_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/eelp_approvalstage": 100000001,
                                   "item/eelp_queuestatus": "@if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Submitted'), 100000000, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Approved'), 100000001, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Rejected'), 100000002, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Expired'), 100000003, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Cancelled'), 100000004, 0)))))"
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -1368,7 +1425,7 @@
                           "actions": {
                             "Expire_Escalation_Queue_Items": {
                               "type": "Foreach",
-                              "foreach": "@variables('varQueueIds')",
+                              "foreach": "@variables('varQueueItems')",
                               "runtimeConfiguration": {
                                 "concurrency": {
                                   "repetitions": 1
@@ -1392,7 +1449,13 @@
                                     },
                                     "parameters": {
                                       "entityName": "eelp_approvaltasks",
-                                      "recordId": "@items('Expire_Escalation_Queue_Items')",
+                                      "recordId": "@items('Expire_Escalation_Queue_Items')?['id']",
+                                      "item/eelp_name": "@items('Expire_Escalation_Queue_Items')?['title']",
+                                      "item/eelp_sourcemodule": 100000003,
+                                      "item/eelp_requestref": "@items('Expire_Escalation_Queue_Items')?['requestRef']",
+                                      "item/eelp_submitteremail": "@toLower(coalesce(items('Expire_Escalation_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                      "item/eelp_approveremail": "@toLower(coalesce(items('Expire_Escalation_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                      "item/eelp_approvalstage": 100000001,
                                       "item/eelp_queuestatus": 100000003
                                     },
                                     "authentication": "@parameters('$authentication')"
@@ -1731,7 +1794,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }

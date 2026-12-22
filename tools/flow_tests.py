@@ -4,7 +4,7 @@ every scenario against the generated SharePoint flow definitions with tests/flow
 All people, mailboxes and records are fictitious (example.com)."""
 import copy
 
-from schema import LISTS, unique_columns
+from schema import LISTS, required_columns, unique_columns
 
 EMP, MGR, DIR, OTHER = "employee.one@example.com", "manager.one@example.com", "director.one@example.com", "other.manager@example.com"
 NOMGR, RECEP, FIN = "employee.nomanager@example.com", "reception.desk@example.com", "finance.approver@example.com"
@@ -12,6 +12,8 @@ HR, FINBOX, ADMIN = "human-resources@example.com", "finance-operations@example.c
 DIRECTORY = {EMP: MGR, MGR: DIR, RECEP: MGR, "submitter.one@example.com": MGR, "approver.one@example.com": DIR}
 # unique columns exactly as deployed (plan uniqueColumns); own-item lists have none
 UNIQUE = {l["title"]: unique_columns(l) for l in LISTS if unique_columns(l)}
+# required columns as deployed; the simulator rejects a PostItem or PatchItem without them, like SharePoint
+REQUIRED = {l["title"]: required_columns(l["title"]) for l in LISTS}
 
 
 def leave(**kw):
@@ -71,7 +73,7 @@ S = []
 
 
 def sc(id_, title, flow, store, steps, expect, approvals=(), failures=None, groups=None):
-    S.append(dict(id=id_, title=title, flow=flow, store=store, directory=DIRECTORY, unique=UNIQUE, groups=groups or {}, approvals=list(approvals),
+    S.append(dict(id=id_, title=title, flow=flow, store=store, directory=DIRECTORY, unique=UNIQUE, required=REQUIRED, groups=groups or {}, approvals=list(approvals),
                   failures=failures or {}, steps=steps, expect=expect))
 
 
@@ -305,8 +307,9 @@ sc("MT-01", "Counters refreshed and updated in place", MF, {LR: [leave(), leave(
    [dict(run=MF, schedule=True), dict(run=MF, schedule=True)],
    [item("Operations Counters", 1, Title="Leave requests awaiting decision", EelpCounterValue=2), count("Operations Counters", {}, 12)])
 sc("MT-02", "Onboarding completed when all tasks are closed", MF, {NH: [nh(EelpRequestStatus="Approved", EelpDecisionBy=DIR), nh(ID=2, Title="NH-T-002", EelpRequestStatus="Approved", EelpDecisionBy=DIR)],
-   OT: [dict(ID=1, Title="Role orientation plan", EelpRequestRef="NH-T-001", EelpTaskState="Completed"), dict(ID=2, Title="Workspace", EelpRequestRef="NH-T-001", EelpTaskState="Cancelled"),
-        dict(ID=3, Title="Role orientation plan", EelpRequestRef="NH-T-002", EelpTaskState="In Progress")]},
+   OT: [dict(ID=1, Title="Role orientation plan", EelpRequestRef="NH-T-001", EelpTaskCategory="Manager", EelpAssignedToEmail=MGR, EelpTaskState="Completed"),
+        dict(ID=2, Title="Workspace and building access", EelpRequestRef="NH-T-001", EelpTaskCategory="Facilities", EelpAssignedToEmail="facilities@example.com", EelpTaskState="Cancelled"),
+        dict(ID=3, Title="Role orientation plan", EelpRequestRef="NH-T-002", EelpTaskCategory="Manager", EelpAssignedToEmail=MGR, EelpTaskState="In Progress")]},
    [dict(run=MF, schedule=True)], [item(NH, 1, EelpRequestStatus="Completed"), item(NH, 2, EelpRequestStatus="Approved")])
 sc("MT-03", "Visitor personal data redacted after the retention date", MF, {VI: [visit(EelpVisitorStatus="Checked Out", EelpRetentionDate="2030-02-01"),
                                                                               visit(ID=2, Title="Farah Nugraha", EelpRetentionDate="2030-06-01")]},
@@ -324,6 +327,11 @@ sc("EX-13", "IDR claim without a receipt above 500,000 IDR: returned to draft", 
    [item(EC, 1, EelpExpenseStatus="Draft"), note(EC, 1, "500000 IDR")])
 
 # ---------------------------------------------------------------- duplicate references on own-item lists (no unique column there)
+sc("LV-22", "Cancelled while the manager decision is outstanding: the escalation keeps the cancellation and applies no decision", LV,
+   {LR: [leave()], LB: [balance()]}, [RUN(LV, LR), POLL(LP, LT)],
+   [{"approvals": [MGR, DIR]}, item(LR, 1, EelpLeaveStatus="Cancelled", EelpFlowStage="Closed"), count(LT, {}, 0), item(LB, 1, EelpRemainingDays=14),
+    note(LR, 1, "cancelled the request before the decision was applied")],
+   approvals=[dict(silent(MGR), sideEffects=[{"set": [LR, 1, {"EelpLeaveStatus": "Cancelled"}]}]), ok(by=DIR)])
 sc("LV-21", "Second leave request with an existing reference: Error before approval, no ledger entry", LV,
    {LR: [leave(EelpLeaveStatus="Approved", EelpFlowStage="Finalized", EelpDecisionBy=MGR), leave(ID=2, EelpDays=2)], LB: [balance()]}, [RUN(LV, LR, 2), POLL(LP, LT)],
    [item(LR, 2, EelpLeaveStatus="Error", EelpFlowStage="Finalized"), note(LR, 2, "already used by another item"), item(LR, 1, EelpLeaveStatus="Approved"),

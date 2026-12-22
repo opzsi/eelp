@@ -273,12 +273,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -415,10 +415,10 @@
                   "approvalscenterurl": "@parameters('EELP Approvals Center URL (eelp_ApprovalsCenterUrl)')",
                   "expensethresholds": "@parameters('EELP Expense Thresholds (eelp_ExpenseThresholds)')",
                   "maxattachmentmegabytes": "@string(parameters('EELP Maximum Attachment Size (MB) (eelp_MaxAttachmentMegabytes)'))",
-                  "ishr": "@if(greater(length(coalesce(first(body('Check_Is_HR')?['value'])?['systemuserroles_association'], createArray())), 0), 'true', 'false')",
-                  "isfinance": "@if(greater(length(coalesce(first(body('Check_Is_Finance')?['value'])?['systemuserroles_association'], createArray())), 0), 'true', 'false')",
-                  "isadministrator": "@if(greater(length(coalesce(first(body('Check_Is_Administrator')?['value'])?['systemuserroles_association'], createArray())), 0), 'true', 'false')",
-                  "ismanager": "@if(greater(length(coalesce(first(body('Check_Is_Manager')?['value'])?['systemuserroles_association'], createArray())), 0), 'true', 'false')"
+                  "ishr": "@if(greater(length(coalesce(first(body('Check_Is_HR')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')",
+                  "isfinance": "@if(greater(length(coalesce(first(body('Check_Is_Finance')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')",
+                  "isadministrator": "@if(greater(length(coalesce(first(body('Check_Is_Administrator')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')",
+                  "ismanager": "@if(greater(length(coalesce(first(body('Check_Is_Manager')?['value'])?['systemuserroles_association'], json('[]'))), 0), 'true', 'false')"
                 },
                 "schema": {
                   "type": "object",
@@ -474,7 +474,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }

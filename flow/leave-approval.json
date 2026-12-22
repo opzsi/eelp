@@ -419,12 +419,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -463,7 +463,15 @@
                       "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
                       "id": "@triggerOutputs()?['body/ID']",
                       "item/EelpFlowStage/Value": "In Review",
-                      "item/EelpCorrelationId": "@{workflow()?['run']?['name']}"
+                      "item/EelpCorrelationId": "@{workflow()?['run']?['name']}",
+                      "item/Title": "@triggerOutputs()?['body/Title']",
+                      "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                      "item/EelpLeaveType/Value": "@{triggerOutputs()?['body/EelpLeaveType/Value']}",
+                      "item/EelpLeaveStart": "@triggerOutputs()?['body/EelpLeaveStart']",
+                      "item/EelpLeaveEnd": "@triggerOutputs()?['body/EelpLeaveEnd']",
+                      "item/EelpDays": "@triggerOutputs()?['body/EelpDays']",
+                      "item/EelpLeaveStatus/Value": "@{triggerOutputs()?['body/EelpLeaveStatus/Value']}",
+                      "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                     },
                     "authentication": "@parameters('$authentication')"
                   },
@@ -528,7 +536,14 @@
                           "id": "@triggerOutputs()?['body/ID']",
                           "item/EelpLeaveStatus/Value": "Error",
                           "item/EelpFlowStage/Value": "Finalized",
-                          "item/EelpAuditNote": "Reference @{triggerOutputs()?['body/Title']} is already used by another item in Leave Requests. The request was stopped before approval. Correlation ID @{workflow()?['run']?['name']}."
+                          "item/EelpAuditNote": "Reference @{triggerOutputs()?['body/Title']} is already used by another item in Leave Requests. The request was stopped before approval. Correlation ID @{workflow()?['run']?['name']}.",
+                          "item/Title": "@triggerOutputs()?['body/Title']",
+                          "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                          "item/EelpLeaveType/Value": "@{triggerOutputs()?['body/EelpLeaveType/Value']}",
+                          "item/EelpLeaveStart": "@triggerOutputs()?['body/EelpLeaveStart']",
+                          "item/EelpLeaveEnd": "@triggerOutputs()?['body/EelpLeaveEnd']",
+                          "item/EelpDays": "@triggerOutputs()?['body/EelpDays']",
+                          "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -634,7 +649,14 @@
                           "id": "@triggerOutputs()?['body/ID']",
                           "item/EelpLeaveStatus/Value": "Error",
                           "item/EelpFlowStage/Value": "Finalized",
-                          "item/EelpAuditNote": "No manager is recorded in the directory for @{triggerOutputs()?['body/EelpEmployeeEmail']}. Human Resources has been notified. Correlation ID @{workflow()?['run']?['name']}."
+                          "item/EelpAuditNote": "No manager is recorded in the directory for @{triggerOutputs()?['body/EelpEmployeeEmail']}. Human Resources has been notified. Correlation ID @{workflow()?['run']?['name']}.",
+                          "item/Title": "@triggerOutputs()?['body/Title']",
+                          "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                          "item/EelpLeaveType/Value": "@{triggerOutputs()?['body/EelpLeaveType/Value']}",
+                          "item/EelpLeaveStart": "@triggerOutputs()?['body/EelpLeaveStart']",
+                          "item/EelpLeaveEnd": "@triggerOutputs()?['body/EelpLeaveEnd']",
+                          "item/EelpDays": "@triggerOutputs()?['body/EelpDays']",
+                          "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -750,7 +772,14 @@
                             "id": "@triggerOutputs()?['body/ID']",
                             "item/EelpLeaveStatus/Value": "Error",
                             "item/EelpFlowStage/Value": "Finalized",
-                            "item/EelpAuditNote": "Manager mismatch: the request records @{triggerOutputs()?['body/EelpManagerEmail']} but the directory records @{toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], ''))} for @{triggerOutputs()?['body/EelpEmployeeEmail']}. Correlation ID @{workflow()?['run']?['name']}."
+                            "item/EelpAuditNote": "Manager mismatch: the request records @{triggerOutputs()?['body/EelpManagerEmail']} but the directory records @{toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], ''))} for @{triggerOutputs()?['body/EelpEmployeeEmail']}. Correlation ID @{workflow()?['run']?['name']}.",
+                            "item/Title": "@triggerOutputs()?['body/Title']",
+                            "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                            "item/EelpLeaveType/Value": "@{triggerOutputs()?['body/EelpLeaveType/Value']}",
+                            "item/EelpLeaveStart": "@triggerOutputs()?['body/EelpLeaveStart']",
+                            "item/EelpLeaveEnd": "@triggerOutputs()?['body/EelpLeaveEnd']",
+                            "item/EelpDays": "@triggerOutputs()?['body/EelpDays']",
+                            "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                           },
                           "authentication": "@parameters('$authentication')"
                         },
@@ -860,7 +889,14 @@
                             "id": "@triggerOutputs()?['body/ID']",
                             "item/EelpLeaveStatus/Value": "Rejected",
                             "item/EelpFlowStage/Value": "Finalized",
-                            "item/EelpAuditNote": "Rejected automatically: @{triggerOutputs()?['body/EelpDays']} working days requested, @{coalesce(first(body('Get_Balance_Precheck')?['value'])?['EelpRemainingDays'], 0)} available. Correlation ID @{workflow()?['run']?['name']}."
+                            "item/EelpAuditNote": "Rejected automatically: @{triggerOutputs()?['body/EelpDays']} working days requested, @{coalesce(first(body('Get_Balance_Precheck')?['value'])?['EelpRemainingDays'], 0)} available. Correlation ID @{workflow()?['run']?['name']}.",
+                            "item/Title": "@triggerOutputs()?['body/Title']",
+                            "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                            "item/EelpLeaveType/Value": "@{triggerOutputs()?['body/EelpLeaveType/Value']}",
+                            "item/EelpLeaveStart": "@triggerOutputs()?['body/EelpLeaveStart']",
+                            "item/EelpLeaveEnd": "@triggerOutputs()?['body/EelpLeaveEnd']",
+                            "item/EelpDays": "@triggerOutputs()?['body/EelpDays']",
+                            "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                           },
                           "authentication": "@parameters('$authentication')"
                         },
@@ -925,11 +961,11 @@
                       },
                       "runAfter": {}
                     },
-                    "Reset_Manager_Queue_Ids": {
+                    "Reset_Manager_Queue_Items": {
                       "type": "SetVariable",
                       "inputs": {
-                        "name": "varQueueIds",
-                        "value": "@createArray()"
+                        "name": "varQueueItems",
+                        "value": "@json('[]')"
                       },
                       "runAfter": {
                         "Reset_Manager_Outcome": [
@@ -967,8 +1003,8 @@
                               "item/Title": "@{triggerOutputs()?['body/Title']}-MANAGER",
                               "item/EelpSourceModule/Value": "Leave",
                               "item/EelpRequestRef": "@{triggerOutputs()?['body/Title']}",
-                              "item/EelpSubmitterEmail": "@{toLower(triggerOutputs()?['body/EelpEmployeeEmail'])}",
-                              "item/EelpApproverEmail": "@{toLower(trim(items('For_each_Manager_Approver')))}",
+                              "item/EelpSubmitterEmail": "@{toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                              "item/EelpApproverEmail": "@{toLower(coalesce(toLower(trim(items('For_each_Manager_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                               "item/EelpApprovalStage/Value": "Manager",
                               "item/EelpQueueStatus/Value": "Submitted",
                               "item/EelpQueueSummary": "@{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days",
@@ -982,8 +1018,14 @@
                         "Remember_Manager_Queue_Item": {
                           "type": "AppendToArrayVariable",
                           "inputs": {
-                            "name": "varQueueIds",
-                            "value": "@body('Create_Manager_Queue_Item')?['ID']"
+                            "name": "varQueueItems",
+                            "value": {
+                              "id": "@body('Create_Manager_Queue_Item')?['ID']",
+                              "title": "@body('Create_Manager_Queue_Item')?['Title']",
+                              "requestRef": "@body('Create_Manager_Queue_Item')?['EelpRequestRef']",
+                              "submitter": "@body('Create_Manager_Queue_Item')?['EelpSubmitterEmail']",
+                              "approver": "@body('Create_Manager_Queue_Item')?['EelpApproverEmail']"
+                            }
                           },
                           "runAfter": {
                             "Create_Manager_Queue_Item": [
@@ -1090,13 +1132,13 @@
                         }
                       },
                       "runAfter": {
-                        "Reset_Manager_Queue_Ids": [
+                        "Reset_Manager_Queue_Items": [
                           "Succeeded"
                         ]
                       }
                     },
                     "Start_Manager_Approval": {
-                      "type": "OpenApiConnection",
+                      "type": "OpenApiConnectionWebhook",
                       "inputs": {
                         "retryPolicy": {
                           "type": "none"
@@ -1108,13 +1150,13 @@
                         },
                         "parameters": {
                           "approvalType": "Basic",
-                          "ApprovalCreationInput/title": "Leave request @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}",
-                          "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                          "ApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Period:** @{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/EelpReason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/EelpLeaveType/Value'], 'Unpaid'), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['EelpRemainingDays']))} working days",
-                          "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
-                          "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                          "ApprovalCreationInput/enableNotifications": true,
-                          "ApprovalCreationInput/enableReassignment": false
+                          "WebhookApprovalCreationInput/title": "Leave request @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}",
+                          "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                          "WebhookApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Period:** @{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/EelpReason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/EelpLeaveType/Value'], 'Unpaid'), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['EelpRemainingDays']))} working days",
+                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                          "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                          "WebhookApprovalCreationInput/enableNotifications": true,
+                          "WebhookApprovalCreationInput/enableReassignment": false
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -1177,7 +1219,7 @@
                     },
                     "Close_Manager_Queue_Items": {
                       "type": "Foreach",
-                      "foreach": "@variables('varQueueIds')",
+                      "foreach": "@variables('varQueueItems')",
                       "runtimeConfiguration": {
                         "concurrency": {
                           "repetitions": 1
@@ -1202,7 +1244,13 @@
                             "parameters": {
                               "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                               "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                              "id": "@items('Close_Manager_Queue_Items')",
+                              "id": "@items('Close_Manager_Queue_Items')?['id']",
+                              "item/Title": "@items('Close_Manager_Queue_Items')?['title']",
+                              "item/EelpSourceModule/Value": "Leave",
+                              "item/EelpRequestRef": "@items('Close_Manager_Queue_Items')?['requestRef']",
+                              "item/EelpSubmitterEmail": "@toLower(coalesce(items('Close_Manager_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                              "item/EelpApproverEmail": "@toLower(coalesce(items('Close_Manager_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                              "item/EelpApprovalStage/Value": "Manager",
                               "item/EelpQueueStatus/Value": "@{if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')}"
                             },
                             "authentication": "@parameters('$authentication')"
@@ -1233,7 +1281,7 @@
                       "actions": {
                         "Expire_Manager_Queue_Items": {
                           "type": "Foreach",
-                          "foreach": "@variables('varQueueIds')",
+                          "foreach": "@variables('varQueueItems')",
                           "runtimeConfiguration": {
                             "concurrency": {
                               "repetitions": 1
@@ -1258,7 +1306,13 @@
                                 "parameters": {
                                   "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                   "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                  "id": "@items('Expire_Manager_Queue_Items')",
+                                  "id": "@items('Expire_Manager_Queue_Items')?['id']",
+                                  "item/Title": "@items('Expire_Manager_Queue_Items')?['title']",
+                                  "item/EelpSourceModule/Value": "Leave",
+                                  "item/EelpRequestRef": "@items('Expire_Manager_Queue_Items')?['requestRef']",
+                                  "item/EelpSubmitterEmail": "@toLower(coalesce(items('Expire_Manager_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/EelpApproverEmail": "@toLower(coalesce(items('Expire_Manager_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/EelpApprovalStage/Value": "Manager",
                                   "item/EelpQueueStatus/Value": "Expired"
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -1390,6 +1444,34 @@
                         ]
                       }
                     },
+                    "Get_Request_Before_Escalation": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                          "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
+                          "id": "@triggerOutputs()?['body/ID']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Set_Escalation_Login": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
                     "Mark_Escalated": {
                       "type": "OpenApiConnection",
                       "inputs": {
@@ -1409,12 +1491,20 @@
                           "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                           "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
                           "id": "@triggerOutputs()?['body/ID']",
-                          "item/EelpFlowStage/Value": "Escalated"
+                          "item/EelpFlowStage/Value": "Escalated",
+                          "item/Title": "@body('Get_Request_Before_Escalation')?['Title']",
+                          "item/EelpEmployeeEmail": "@body('Get_Request_Before_Escalation')?['EelpEmployeeEmail']",
+                          "item/EelpLeaveType/Value": "@{body('Get_Request_Before_Escalation')?['EelpLeaveType']?['Value']}",
+                          "item/EelpLeaveStart": "@body('Get_Request_Before_Escalation')?['EelpLeaveStart']",
+                          "item/EelpLeaveEnd": "@body('Get_Request_Before_Escalation')?['EelpLeaveEnd']",
+                          "item/EelpDays": "@body('Get_Request_Before_Escalation')?['EelpDays']",
+                          "item/EelpLeaveStatus/Value": "@{body('Get_Request_Before_Escalation')?['EelpLeaveStatus']?['Value']}",
+                          "item/EelpManagerEmail": "@body('Get_Request_Before_Escalation')?['EelpManagerEmail']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
                       "runAfter": {
-                        "Set_Escalation_Login": [
+                        "Get_Request_Before_Escalation": [
                           "Succeeded"
                         ]
                       }
@@ -1430,11 +1520,11 @@
                           },
                           "runAfter": {}
                         },
-                        "Reset_Escalation_Queue_Ids": {
+                        "Reset_Escalation_Queue_Items": {
                           "type": "SetVariable",
                           "inputs": {
-                            "name": "varQueueIds",
-                            "value": "@createArray()"
+                            "name": "varQueueItems",
+                            "value": "@json('[]')"
                           },
                           "runAfter": {
                             "Reset_Escalation_Outcome": [
@@ -1472,8 +1562,8 @@
                                   "item/Title": "@{triggerOutputs()?['body/Title']}-ESCALATION",
                                   "item/EelpSourceModule/Value": "Leave",
                                   "item/EelpRequestRef": "@{triggerOutputs()?['body/Title']}",
-                                  "item/EelpSubmitterEmail": "@{toLower(triggerOutputs()?['body/EelpEmployeeEmail'])}",
-                                  "item/EelpApproverEmail": "@{toLower(trim(items('For_each_Escalation_Approver')))}",
+                                  "item/EelpSubmitterEmail": "@{toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                                  "item/EelpApproverEmail": "@{toLower(coalesce(toLower(trim(items('For_each_Escalation_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                                   "item/EelpApprovalStage/Value": "Escalation",
                                   "item/EelpQueueStatus/Value": "Submitted",
                                   "item/EelpQueueSummary": "@{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days",
@@ -1487,8 +1577,14 @@
                             "Remember_Escalation_Queue_Item": {
                               "type": "AppendToArrayVariable",
                               "inputs": {
-                                "name": "varQueueIds",
-                                "value": "@body('Create_Escalation_Queue_Item')?['ID']"
+                                "name": "varQueueItems",
+                                "value": {
+                                  "id": "@body('Create_Escalation_Queue_Item')?['ID']",
+                                  "title": "@body('Create_Escalation_Queue_Item')?['Title']",
+                                  "requestRef": "@body('Create_Escalation_Queue_Item')?['EelpRequestRef']",
+                                  "submitter": "@body('Create_Escalation_Queue_Item')?['EelpSubmitterEmail']",
+                                  "approver": "@body('Create_Escalation_Queue_Item')?['EelpApproverEmail']"
+                                }
                               },
                               "runAfter": {
                                 "Create_Escalation_Queue_Item": [
@@ -1595,13 +1691,13 @@
                             }
                           },
                           "runAfter": {
-                            "Reset_Escalation_Queue_Ids": [
+                            "Reset_Escalation_Queue_Items": [
                               "Succeeded"
                             ]
                           }
                         },
                         "Start_Escalation_Approval": {
-                          "type": "OpenApiConnection",
+                          "type": "OpenApiConnectionWebhook",
                           "inputs": {
                             "retryPolicy": {
                               "type": "none"
@@ -1613,13 +1709,13 @@
                             },
                             "parameters": {
                               "approvalType": "Basic",
-                              "ApprovalCreationInput/title": "Escalated: Leave request @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}",
-                              "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                              "ApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Period:** @{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/EelpReason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/EelpLeaveType/Value'], 'Unpaid'), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['EelpRemainingDays']))} working days",
-                              "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
-                              "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                              "ApprovalCreationInput/enableNotifications": true,
-                              "ApprovalCreationInput/enableReassignment": false
+                              "WebhookApprovalCreationInput/title": "Escalated: Leave request @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}",
+                              "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                              "WebhookApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Period:** @{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/EelpReason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/EelpLeaveType/Value'], 'Unpaid'), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['EelpRemainingDays']))} working days",
+                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                              "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                              "WebhookApprovalCreationInput/enableNotifications": true,
+                              "WebhookApprovalCreationInput/enableReassignment": false
                             },
                             "authentication": "@parameters('$authentication')"
                           },
@@ -1682,7 +1778,7 @@
                         },
                         "Close_Escalation_Queue_Items": {
                           "type": "Foreach",
-                          "foreach": "@variables('varQueueIds')",
+                          "foreach": "@variables('varQueueItems')",
                           "runtimeConfiguration": {
                             "concurrency": {
                               "repetitions": 1
@@ -1707,7 +1803,13 @@
                                 "parameters": {
                                   "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                   "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                  "id": "@items('Close_Escalation_Queue_Items')",
+                                  "id": "@items('Close_Escalation_Queue_Items')?['id']",
+                                  "item/Title": "@items('Close_Escalation_Queue_Items')?['title']",
+                                  "item/EelpSourceModule/Value": "Leave",
+                                  "item/EelpRequestRef": "@items('Close_Escalation_Queue_Items')?['requestRef']",
+                                  "item/EelpSubmitterEmail": "@toLower(coalesce(items('Close_Escalation_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/EelpApproverEmail": "@toLower(coalesce(items('Close_Escalation_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/EelpApprovalStage/Value": "Escalation",
                                   "item/EelpQueueStatus/Value": "@{if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')}"
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -1738,7 +1840,7 @@
                           "actions": {
                             "Expire_Escalation_Queue_Items": {
                               "type": "Foreach",
-                              "foreach": "@variables('varQueueIds')",
+                              "foreach": "@variables('varQueueItems')",
                               "runtimeConfiguration": {
                                 "concurrency": {
                                   "repetitions": 1
@@ -1763,7 +1865,13 @@
                                     "parameters": {
                                       "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                       "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                      "id": "@items('Expire_Escalation_Queue_Items')",
+                                      "id": "@items('Expire_Escalation_Queue_Items')?['id']",
+                                      "item/Title": "@items('Expire_Escalation_Queue_Items')?['title']",
+                                      "item/EelpSourceModule/Value": "Leave",
+                                      "item/EelpRequestRef": "@items('Expire_Escalation_Queue_Items')?['requestRef']",
+                                      "item/EelpSubmitterEmail": "@toLower(coalesce(items('Expire_Escalation_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                      "item/EelpApproverEmail": "@toLower(coalesce(items('Expire_Escalation_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                      "item/EelpApprovalStage/Value": "Escalation",
                                       "item/EelpQueueStatus/Value": "Expired"
                                     },
                                     "authentication": "@parameters('$authentication')"
@@ -1976,7 +2084,14 @@
                                   "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
                                   "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
                                   "item/EelpManagerComment": "@{variables('varDecisionComment')}",
-                                  "item/EelpAuditNote": "@{variables('varAuditNote')}"
+                                  "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                  "item/Title": "@body('Get_Current_Request')?['Title']",
+                                  "item/EelpEmployeeEmail": "@body('Get_Current_Request')?['EelpEmployeeEmail']",
+                                  "item/EelpLeaveType/Value": "@{body('Get_Current_Request')?['EelpLeaveType']?['Value']}",
+                                  "item/EelpLeaveStart": "@body('Get_Current_Request')?['EelpLeaveStart']",
+                                  "item/EelpLeaveEnd": "@body('Get_Current_Request')?['EelpLeaveEnd']",
+                                  "item/EelpDays": "@body('Get_Current_Request')?['EelpDays']",
+                                  "item/EelpManagerEmail": "@body('Get_Current_Request')?['EelpManagerEmail']"
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
@@ -2051,7 +2166,14 @@
                                         "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
                                         "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
                                         "item/EelpManagerComment": "@{variables('varDecisionComment')}",
-                                        "item/EelpAuditNote": "@{variables('varAuditNote')}"
+                                        "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                        "item/Title": "@body('Get_Current_Request')?['Title']",
+                                        "item/EelpEmployeeEmail": "@body('Get_Current_Request')?['EelpEmployeeEmail']",
+                                        "item/EelpLeaveType/Value": "@{body('Get_Current_Request')?['EelpLeaveType']?['Value']}",
+                                        "item/EelpLeaveStart": "@body('Get_Current_Request')?['EelpLeaveStart']",
+                                        "item/EelpLeaveEnd": "@body('Get_Current_Request')?['EelpLeaveEnd']",
+                                        "item/EelpDays": "@body('Get_Current_Request')?['EelpDays']",
+                                        "item/EelpManagerEmail": "@body('Get_Current_Request')?['EelpManagerEmail']"
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -2110,7 +2232,14 @@
                                           "id": "@triggerOutputs()?['body/ID']",
                                           "item/EelpLeaveStatus/Value": "Error",
                                           "item/EelpFlowStage/Value": "Finalized",
-                                          "item/EelpAuditNote": "@{variables('varAuditNote')}No decision was recorded within 14 days. Human Resources will contact the employee."
+                                          "item/EelpAuditNote": "@{variables('varAuditNote')}No decision was recorded within 14 days. Human Resources will contact the employee.",
+                                          "item/Title": "@body('Get_Current_Request')?['Title']",
+                                          "item/EelpEmployeeEmail": "@body('Get_Current_Request')?['EelpEmployeeEmail']",
+                                          "item/EelpLeaveType/Value": "@{body('Get_Current_Request')?['EelpLeaveType']?['Value']}",
+                                          "item/EelpLeaveStart": "@body('Get_Current_Request')?['EelpLeaveStart']",
+                                          "item/EelpLeaveEnd": "@body('Get_Current_Request')?['EelpLeaveEnd']",
+                                          "item/EelpDays": "@body('Get_Current_Request')?['EelpDays']",
+                                          "item/EelpManagerEmail": "@body('Get_Current_Request')?['EelpManagerEmail']"
                                         },
                                         "authentication": "@parameters('$authentication')"
                                       },
@@ -2174,7 +2303,15 @@
                                 "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
                                 "id": "@triggerOutputs()?['body/ID']",
                                 "item/EelpFlowStage/Value": "Closed",
-                                "item/EelpAuditNote": "@{variables('varAuditNote')}The employee cancelled the request before the decision was applied; the decision was not applied."
+                                "item/EelpAuditNote": "@{variables('varAuditNote')}The employee cancelled the request before the decision was applied; the decision was not applied.",
+                                "item/Title": "@body('Get_Current_Request')?['Title']",
+                                "item/EelpEmployeeEmail": "@body('Get_Current_Request')?['EelpEmployeeEmail']",
+                                "item/EelpLeaveType/Value": "@{body('Get_Current_Request')?['EelpLeaveType']?['Value']}",
+                                "item/EelpLeaveStart": "@body('Get_Current_Request')?['EelpLeaveStart']",
+                                "item/EelpLeaveEnd": "@body('Get_Current_Request')?['EelpLeaveEnd']",
+                                "item/EelpDays": "@body('Get_Current_Request')?['EelpDays']",
+                                "item/EelpLeaveStatus/Value": "@{body('Get_Current_Request')?['EelpLeaveStatus']?['Value']}",
+                                "item/EelpManagerEmail": "@body('Get_Current_Request')?['EelpManagerEmail']"
                               },
                               "authentication": "@parameters('$authentication')"
                             },
@@ -2369,7 +2506,15 @@
                         "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
                         "id": "@triggerOutputs()?['body/ID']",
                         "item/EelpFlowStage/Value": "Closed",
-                        "item/EelpAuditNote": "Cancelled after approval on @{utcNow()}. Balance reversal checked under key @{concat(triggerOutputs()?['body/Title'], '|Reversal')}."
+                        "item/EelpAuditNote": "Cancelled after approval on @{utcNow()}. Balance reversal checked under key @{concat(triggerOutputs()?['body/Title'], '|Reversal')}.",
+                        "item/Title": "@triggerOutputs()?['body/Title']",
+                        "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                        "item/EelpLeaveType/Value": "@{triggerOutputs()?['body/EelpLeaveType/Value']}",
+                        "item/EelpLeaveStart": "@triggerOutputs()?['body/EelpLeaveStart']",
+                        "item/EelpLeaveEnd": "@triggerOutputs()?['body/EelpLeaveEnd']",
+                        "item/EelpDays": "@triggerOutputs()?['body/EelpDays']",
+                        "item/EelpLeaveStatus/Value": "@{triggerOutputs()?['body/EelpLeaveStatus/Value']}",
+                        "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                       },
                       "authentication": "@parameters('$authentication')"
                     },
@@ -2385,7 +2530,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }
@@ -2413,7 +2558,14 @@
                   "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
                   "id": "@triggerOutputs()?['body/ID']",
                   "item/EelpLeaveStatus/Value": "Error",
-                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified."
+                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified.",
+                  "item/Title": "@triggerOutputs()?['body/Title']",
+                  "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                  "item/EelpLeaveType/Value": "@{triggerOutputs()?['body/EelpLeaveType/Value']}",
+                  "item/EelpLeaveStart": "@triggerOutputs()?['body/EelpLeaveStart']",
+                  "item/EelpLeaveEnd": "@triggerOutputs()?['body/EelpLeaveEnd']",
+                  "item/EelpDays": "@triggerOutputs()?['body/EelpDays']",
+                  "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                 },
                 "authentication": "@parameters('$authentication')"
               },

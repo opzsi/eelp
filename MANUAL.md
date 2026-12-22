@@ -48,7 +48,7 @@ Semua modul memakai nilai status yang sama.
 | **Draft** | Tersimpan, tetapi belum dikirim untuk diputuskan. Lampiran ditambahkan pada tahap ini. |
 | **Submitted** | Sudah dikirim dan sedang menunggu keputusan. |
 | **Approved** | Disetujui. Proses lanjutan, misalnya pemotongan saldo atau pembayaran, berjalan otomatis. |
-| **Rejected** | Tidak disetujui. Alasannya tercantum pada kolom Decision Comment atau Audit Note. |
+| **Rejected** | Tidak disetujui. Alasannya tercantum pada kolom Decision Comment (cuti dan klaim), Approval Comment (onboarding dan dokumen), atau Audit Note. |
 | **Completed** | Seluruh pekerjaan lanjutan selesai, misalnya semua tugas onboarding. |
 | **Cancelled** | Dibatalkan oleh pemohon atau oleh Human Resources. |
 | **Error** | Pemrosesan otomatis berhenti. Kolom Audit Note menjelaskan penyebabnya, dan EELP Administrators menindaklanjutinya. |
@@ -86,7 +86,7 @@ Jumlah ditampilkan dengan kode mata uang ISO, misalnya `245.50 USD` atau `1,250,
 
 ### 5.4 My requests
 
-Layar **My requests** menampilkan cuti, klaim, dan dokumen Anda beserta status, Decision Comment, dan Audit Note. Gunakan **Cancel request** untuk membatalkan cuti yang masih berstatus **Submitted**, atau cuti berstatus **Approved** yang belum dimulai; saldo dikembalikan otomatis dalam beberapa menit. Gunakan **Cancel claim** untuk klaim yang masih berstatus **Draft** atau **Submitted**.
+Layar **My requests** menampilkan cuti, klaim, dan dokumen Anda beserta status, komentar keputusan (Decision Comment untuk cuti dan klaim, Approval Comment untuk dokumen), dan Audit Note. Gunakan **Cancel request** untuk membatalkan cuti yang masih berstatus **Submitted**, atau cuti berstatus **Approved** yang belum dimulai; saldo dikembalikan otomatis dalam beberapa menit. Gunakan **Cancel claim** untuk klaim yang masih berstatus **Draft** atau **Submitted**.
 
 ### 5.5 Approvals
 

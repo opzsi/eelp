@@ -461,6 +461,157 @@ def all_actions(acts, out=None):
 
 
 EELP = re.compile(r"\bEelp[A-Za-z0-9]+\b")
+APPROVAL_PREFIX = "WebhookApprovalCreationInput/"
+EMAIL = re.compile(r"(?<=[A-Za-z0-9._%+-])@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")  # the domain of every literal address
+
+
+def action_name_counts(definition):
+    """Every trigger and action name in the definition, nested scopes included. Power Automate requires unique names
+    across the whole definition; all_actions() keeps one entry per name and would hide a duplicate."""
+    counts = {}
+
+    def walk(acts):
+        for k, v in acts.items():
+            counts[k] = counts.get(k, 0) + 1
+            if isinstance(v.get("actions"), dict):
+                walk(v["actions"])
+            if isinstance(v.get("else"), dict):
+                walk(v["else"].get("actions", {}))
+            for c in (v.get("cases") or {}).values():
+                walk(c.get("actions", {}))
+            if isinstance(v.get("default"), dict):
+                walk(v["default"].get("actions", {}))
+    for k in definition.get("triggers", {}):
+        counts[k] = counts.get(k, 0) + 1
+    walk(definition.get("actions", {}))
+    return counts
+
+
+def check_duplicate_actions(rel, definition):
+    return ["%s: action name %s is used %d times; names must be unique in a flow." % (rel, n, c)
+            for n, c in sorted(action_name_counts(definition).items()) if c > 1]
+
+
+def check_approval_actions(rel, aa):
+    """Start and wait for an approval is a webhook action whose parameters carry the WebhookApprovalCreationInput/ prefix."""
+    out = []
+    for name, a in aa.items():
+        if not isinstance(a.get("inputs"), dict) or a["inputs"].get("host", {}).get("operationId") != "StartAndWaitForAnApproval":
+            continue
+        if a.get("type") != "OpenApiConnectionWebhook":
+            out.append("%s %s: StartAndWaitForAnApproval must have type OpenApiConnectionWebhook, found %s." % (rel, name, a.get("type")))
+        bad = sorted(k for k in a["inputs"].get("parameters", {}) if k != "approvalType" and not k.startswith(APPROVAL_PREFIX))
+        if bad:
+            out.append("%s %s: approval parameters must start with %s: %s." % (rel, name, APPROVAL_PREFIX, ", ".join(bad)))
+    return out
+
+
+def check_banned_functions(rel, text):
+    return ["%s uses createArray() without arguments; write the empty array as json('[]')." % rel] if re.search(r"createArray\(\s*\)", text) else []
+
+
+def check_mailbox_literals(rel, text):
+    """Mailboxes come from environment variables; the only literal addresses allowed are the example.com defaults."""
+    out = []
+    for m in EMAIL.finditer(text):
+        dom = m.group(1).lower()
+        if dom.startswith("odata."):  # Dataverse annotation such as eelp_leavetype@OData.Community.Display.V1.FormattedValue
+            continue
+        if dom == "opzsi.com" or dom.endswith(".opzsi.com"):
+            out.append("%s contains a personal mailbox literal (%s); use the eelp_AdministratorEmail environment variable." % (rel, m.group(0)))
+        elif dom != "example.com":
+            out.append("%s contains a mailbox literal outside example.com (%s); mailboxes come from environment variables." % (rel, m.group(0)))
+    return sorted(set(out))
+
+
+def target_list(definition, table):
+    m = re.match(r"^@parameters\('([^']+)'\)$", table or "")
+    return definition["parameters"].get(m.group(1), {}).get("defaultValue") if m else table
+
+
+def check_required_writes(rel, definition, aa):
+    """SharePoint PostItem and PatchItem: Title and every required column of the target list are written; a write to
+    another list never copies a column blindly from the trigger item; Applied Transaction Keys only by Update_Balance."""
+    out = []
+    trig = list(definition["triggers"].values())[0]
+    trig_list = target_list(definition, trig.get("inputs", {}).get("parameters", {}).get("table")) if trig.get("type") == "OpenApiConnection" else None
+    for name, a in aa.items():
+        if not isinstance(a.get("inputs"), dict) or a["inputs"].get("host", {}).get("operationId") not in ("PostItem", "PatchItem"):
+            continue
+        op, p = a["inputs"]["host"]["operationId"], a["inputs"]["parameters"]
+        title = target_list(definition, p.get("table"))
+        if title not in ALL_LISTS:
+            continue  # reported by the unknown list check
+        written = {}
+        for k, v in p.items():
+            m = re.match(r"^item/(\w+?)(/Value)?$", k)
+            if m:
+                written[m.group(1)] = v
+        for f in S.required_columns(title):
+            if f not in written or written[f] in (None, ""):
+                out.append("%s %s: %s on %s lacks required field %s." % (rel, name, op, title, f))
+        if op == "PatchItem" and title != trig_list:  # blind copy: the current value of an existing item taken from another list's trigger item
+            for f, v in written.items():
+                if isinstance(v, str) and re.match(r"^@\{?triggerOutputs\(\)\?\['body/%s(/Value)?'\]\}?$" % f, v):
+                    out.append("%s %s: %s on %s copies %s from the trigger item of %s; read it from the target item or the flow context." % (rel, name, op, title, f, trig_list))
+        if "EelpAppliedKeys" in written and not (rel.endswith("leave-balance-posting.json") and name == "Update_Balance"):
+            out.append("%s %s: Applied Transaction Keys is written only by Update_Balance." % (rel, name))
+    return out
+
+
+def check_counters(rel, definition, aa, variant):
+    """Operations counters are generated from build_flows.COUNTERS: one business-named action set per row, each bound to its list and value."""
+    out = []
+    rows = {r[0]: r for r in build_flows.COUNTERS}
+    found = {n[len("Count_"):] for n in aa if n.startswith("Count_")}
+    if found != set(rows):
+        out.append("%s: counter actions %s differ from build_flows.COUNTERS %s." % (rel, sorted(found), sorted(rows)))
+    for n in aa:
+        if re.search(r"(^|_)C\d{2}(_|$)", n):
+            out.append("%s: action %s uses a numbered counter name; use the business key from COUNTERS." % (rel, n))
+    for key, (k, name, lst, field, value, mod, aud) in rows.items():
+        a = aa.get("Count_" + key)
+        if a is None:
+            continue
+        p = a["inputs"]["parameters"]
+        flt = p.get("$filter", "")
+        if variant == "sharepoint":
+            ok = target_list(definition, p.get("table")) == lst and flt == "%s eq '%s'" % (field, value)
+        else:
+            ok = p.get("entityName") == S.dv_entityset(lst) and flt == "%s eq %d" % (S.dv_logical(field), S.option_value(field, value))
+        if not ok:
+            out.append("%s Count_%s does not count %s = %s on %s as COUNTERS defines." % (rel, key, field, value, lst))
+        for wn in ("Create_%s_Counter" % key, "Update_%s_Counter" % key):
+            w = aa.get(wn, {}).get("inputs", {}).get("parameters", {})
+            if w.get("item/Title", w.get("item/eelp_name")) != name:
+                out.append("%s %s must write the counter name '%s'." % (rel, wn, name))
+    return out
+
+
+def sample_rows_missing(source, rows):
+    """rows: (list title, {column: value}). Returns one message per row without Title or a required column."""
+    out = []
+    for title, row in rows:
+        if title not in ALL_LISTS:
+            continue
+        miss = [f for f in S.required_columns(title) if row.get(f) in (None, "", "''")]
+        if miss:
+            out.append("%s: a %s row (%s) lacks required column(s) %s." % (source, title, row.get("Title", "no Title"), ", ".join(miss)))
+    return out
+
+
+def ps_sample_rows(text):
+    rows, cur = [], None
+    for line in text.splitlines():
+        m = re.match(r"^    '([^']+)' = @\($", line)
+        if m:
+            cur = m.group(1)
+            continue
+        if cur and line.strip().startswith("@{"):
+            rows.append((cur, {k: v.strip() for k, v in re.findall(r"(\w+) = ([^;}]+)", line)}))
+        elif line.strip() == ")":
+            cur = None
+    return rows
 flow_defs, flow_names = {"sharepoint": {}, "dataverse": {}}, {}
 for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow", "dataverse"))):
     for fn in FLOW_FILES:
@@ -489,8 +640,16 @@ for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow
             err("%s: list trigger has no trigger condition." % rel)
         aa = all_actions(acts)
         text = json.dumps(d)
+        for e in check_duplicate_actions(rel, definition) + check_approval_actions(rel, aa) + check_banned_functions(rel, text) + check_mailbox_literals(rel, text):
+            err(e)
+        if variant == "sharepoint":
+            for e in check_required_writes(rel, definition, aa):
+                err(e)
+        if fn == "operations-maintenance.json":
+            for e in check_counters(rel, definition, aa, variant):
+                err(e)
         for name, a in aa.items():
-            if a.get("type") == "OpenApiConnection":
+            if a.get("type") in ("OpenApiConnection", "OpenApiConnectionWebhook"):
                 op = a["inputs"]["host"]["operationId"]
                 rp = a["inputs"].get("retryPolicy", {}).get("type")
                 if op == "StartAndWaitForAnApproval":
@@ -498,7 +657,7 @@ for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow
                         err("%s %s: approval actions must not retry." % (rel, name))
                     if a.get("limit", {}).get("timeout") != "P7D":
                         err("%s %s: approval timeout must be P7D." % (rel, name))
-                    if a["inputs"]["parameters"].get("ApprovalCreationInput/enableReassignment") is not False:
+                    if a["inputs"]["parameters"].get(APPROVAL_PREFIX + "enableReassignment") is not False:
                         err("%s %s: reassignment must be disabled so the directory approver cannot be bypassed." % (rel, name))
                 elif rp != "exponential":
                     err("%s %s: connector actions must use exponential retry." % (rel, name))
@@ -598,6 +757,17 @@ if {e["schemaName"] for e in ev["environmentVariables"]} != env_names:
 
 # ---- simulation of every scenario
 cases = json.loads(read("flow", "test-cases.json"))["cases"]
+for c in cases:  # scenario data is sample data: every stored row carries Title and the required columns
+    for e in sample_rows_missing("flow/test-cases.json %s" % c["id"], [(lst, it) for lst, its in c["store"].items() if lst != "attachments" for it in its]):
+        err(e)
+    if c.get("required") != {l["title"]: S.required_columns(l["title"]) for l in S.LISTS}:
+        err("flow/test-cases.json %s: the simulator's required columns differ from the schema." % c["id"])
+# mailbox literals: flow definitions, the solution copies and the environment variable defaults
+for dp, dn, fns in list(os.walk(os.path.join(ROOT, "flow"))) + list(os.walk(os.path.join(ROOT, "dataverse", "solution"))):
+    for f in fns:
+        rel_ = os.path.relpath(os.path.join(dp, f), ROOT)
+        for e in check_mailbox_literals(rel_, read(rel_)) + check_banned_functions(rel_, read(rel_)):
+            err(e)
 sp_defs = flow_defs["sharepoint"]
 fails = 0
 for c in cases:
@@ -837,7 +1007,7 @@ for mode, fn in SPECS.items():
         if abs(real - float(shown)) > 0.01 or real < float(need):
             err("%s: contrast '%s' stated %s, computes %.2f, needs %s." % (tag, n_.strip(), shown, real, need))
     for kw in ("Segoe UI", "Title 2", "Caption 1", "Corner radius", "Elevation", "StrokeAccessible", "44 x 44", "AccessibleLabel", "TabIndex",
-               "horizontal container", "vertical container", "LayoutWrap", "WrapCount", "varBpPhone", "varBpTablet"):
+               "horizontal container", "vertical container", "LayoutWrap", "WrapCount", "varBreakpointPhone", "varBreakpointTablet"):
         if kw.lower() not in spec.lower():
             err("%s lacks '%s'." % (tag, kw))
     if re.search(r"Property mapping", spec) or "could not be confirmed" not in spec:
@@ -913,6 +1083,24 @@ for rel in deliverable_files():
             continue
         if re.search(pat, text):
             err("%s contains %s." % (rel, what))
+# field glossary: a display name that is not the internal name in words needs a documented reason; display names are unique
+_words = lambda n: " ".join(re.findall(r"[A-Z][a-z0-9]*", n[len("Eelp"):])).lower()
+for f, spec_ in S.FIELDS.items():
+    if _words(f) != spec_["d"].lower() and f not in S.NAME_EXCEPTIONS:
+        err("Column %s is displayed as '%s' without an entry in NAME_EXCEPTIONS (field glossary, docs/naming-conventions.md section 7)." % (f, spec_["d"]))
+for f in S.NAME_EXCEPTIONS:
+    if f not in S.FIELDS or _words(f) == S.FIELDS[f]["d"].lower():
+        err("NAME_EXCEPTIONS lists %s, whose display name matches its internal name or which does not exist." % f)
+_disp = {}
+for f, spec_ in S.FIELDS.items():
+    _disp.setdefault(spec_["d"].lower(), []).append(f)
+for d_, fs in sorted(_disp.items()):
+    if len(fs) > 1:
+        err("Site columns %s share the display name '%s'." % (", ".join(fs), S.FIELDS[fs[0]]["d"]))
+for l in S.LISTS:
+    names_ = [S.display(l["title"], f) for f in ["Title"] + [x for x, _ in l["fields"]]]
+    if len(set(n.lower() for n in names_)) != len(names_):
+        err("List %s shows two columns with the same display name." % l["title"])
 for f, ch in list_choices.items():
     if "Pending" in ch or "Done" in ch:
         err("Choice column %s still offers Pending or Done." % f)
@@ -988,6 +1176,8 @@ if exists("scripts", "Import-SampleData.ps1"):
     for lt in S.ORIGINAL_LISTS + ["Leave Balance Transactions", "Approval Matrix"]:
         if lt not in blocks_:
             err("Import-SampleData.ps1 has no sample data for %s." % lt)
+    for e in sample_rows_missing("scripts/Import-SampleData.ps1", ps_sample_rows(s)):
+        err(e)
     for m in re.finditer(r"(Eelp\w+) = '([^']*)'", s):
         ch = list_choices.get(m.group(1))
         if ch and m.group(2) not in ch:
@@ -1102,6 +1292,17 @@ for dp, dn, fns in os.walk(ROOT):
         for pat in BANNED:
             if re.search(pat, text, re.I):
                 err("Unprofessional or unfinished wording '%s' in %s." % (pat, rel))
+try:  # tracked build output or tenant backups (defect: __pycache__ and eelp-backup folders in the owner workspace)
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, timeout=60).stdout.splitlines()
+    for t_ in tracked:
+        if re.search(r"(^|/)(__pycache__/|eelp-backup[^/]*/)|\.pyc$", t_):
+            err("%s is tracked by git; build output and release backups must stay untracked." % t_)
+    gi = read(".gitignore") if exists(".gitignore") else ""
+    for need in ("__pycache__/", "*.pyc", "eelp-backup*/"):
+        if need not in gi.splitlines():
+            err(".gitignore lacks %s." % need)
+except Exception as e:  # noqa
+    notes.append("tracked file check skipped: %s" % e)
 if exists("spfx"):
     err("spfx/ must not exist: SPFx is out of scope.")
 try:

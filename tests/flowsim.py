@@ -8,7 +8,7 @@ and the 7 day approval timeout are exercised without waiting.
 
 What it does not prove: connector operation identifiers and parameter names against the live connectors,
 OData beyond `eq`/`ne`/`lt` joined by `and`, polling latency, platform retry behaviour. Those remain live checks."""
-import copy, datetime, re
+import copy, datetime, json, re
 
 BASE_TIME = datetime.datetime(2030, 3, 4, 8, 0, 0)
 
@@ -247,6 +247,8 @@ class Ctx:
             return a[0]
         if name == "createArray":
             return list(a)
+        if name == "json":
+            return json.loads(a[0]) if isinstance(a[0], str) else a[0]
         if name == "startsWith":
             return str(a[0]).startswith(str(a[1]))
         if name == "trim":
@@ -335,8 +337,9 @@ class Ctx:
 # ------------------------------------------------------------------ mocks
 class World:
     """In-memory tenant: SharePoint lists, directory, groups, approvals script, mailbox."""
-    def __init__(self, fields, store=None, directory=None, groups=None, approvals=None, failures=None, unique=None):
+    def __init__(self, fields, store=None, directory=None, groups=None, approvals=None, failures=None, unique=None, required=None):
         self.fields = fields  # internal name -> type info
+        self.required = required or {}  # list title -> fields PostItem and PatchItem must carry
         self.unique = unique or {}  # list title -> unique columns (EnforceUniqueValues)
         self.lists = {}
         for title, items in (store or {}).items():
@@ -349,6 +352,12 @@ class World:
         self.failures = dict(failures or {})
         self.mails, self.approval_calls, self.grants, self.attachments, self.files, self.errors = [], [], [], {}, [], []
         self.clock = 0.0
+
+    def check_required(self, action, op, title, vals):
+        """SharePoint PostItem and PatchItem reject a request without Title or any required column (empty counts as missing)."""
+        missing = [f for f in self.required.get(title, []) if vals.get(f) in (None, "")]
+        if missing:
+            raise FlowError("%s %s on %s lacks required field(s) %s" % (action, op, title, ", ".join(missing)))
 
     def lst(self, title):
         if title not in self.lists:
@@ -455,6 +464,8 @@ class Run:
             if it is None:
                 raise FlowError("item %s not found in %s" % (p["id"], p["table"]))
             return {"body": w.render(p["table"], it)}, t
+        if op in ("PostItem", "PatchItem"):
+            self.w.check_required(name, op, p["table"], item_fields(p))
         if op == "PostItem":
             vals = item_fields(p)
             vals.setdefault("Created", fmt_ts(self.now()))
@@ -506,8 +517,12 @@ class Run:
                 raise FlowError("directory: no manager for %s" % p["id"])
             return {"body": {"mail": mgr, "userPrincipalName": mgr}}, t
         if op == "StartAndWaitForAnApproval":
-            call = dict(assignedTo=p["ApprovalCreationInput/assignedTo"], title=p["ApprovalCreationInput/title"], hours=t,
-                        reassignment=p.get("ApprovalCreationInput/enableReassignment"))
+            if a.get("type") != "OpenApiConnectionWebhook":
+                raise FlowError("%s: StartAndWaitForAnApproval must be an OpenApiConnectionWebhook action" % name)
+            if "WebhookApprovalCreationInput/assignedTo" not in p:
+                raise FlowError("%s: approval parameters must use the WebhookApprovalCreationInput/ prefix" % name)
+            call = dict(assignedTo=p["WebhookApprovalCreationInput/assignedTo"], title=p["WebhookApprovalCreationInput/title"], hours=t,
+                        reassignment=p.get("WebhookApprovalCreationInput/enableReassignment"))
             w.approval_calls.append(call)
             if not w.approval_script:
                 raise FlowError("approval requested but the scenario scripts no response")
@@ -519,6 +534,8 @@ class Run:
                     w.attachments.pop(tuple(eff["removeAttachments"]), None)
                 if eff.get("set"):
                     lt, iid, vals = eff["set"]
+                    if iid not in w.lst(lt)["items"]:
+                        raise FlowError("approval side effect sets %s/%s, which does not exist" % (lt, iid))
                     w.lst(lt)["items"][iid].update(vals)
             limit = iso_hours(a.get("limit", {}).get("timeout", "P30D"))
             hours = s.get("hours", 1)
@@ -618,7 +635,7 @@ class Run:
             if typ == "Response":
                 self.response = ctx.value(a["inputs"]["body"])
                 return "Succeeded", t
-            if typ == "OpenApiConnection":
+            if typ in ("OpenApiConnection", "OpenApiConnectionWebhook"):
                 res = self.connector(name, a, t)
                 if res[0] == "TIMEOUT":
                     self.log.append((name, "TimedOut"))
@@ -656,7 +673,7 @@ class Simulator:
     def __init__(self, definitions, fields, scenario):
         self.defs = definitions
         self.w = World(fields, scenario.get("store"), scenario.get("directory"), scenario.get("groups"), scenario.get("approvals"), scenario.get("failures"),
-                       unique=scenario.get("unique"))
+                       unique=scenario.get("unique"), required=scenario.get("required"))
         self.hours = 0.0
         self.runs = []
         self.seen = {}
@@ -736,6 +753,8 @@ def run_scenario(definitions, fields, sc):
                 sim.hours += st["advance"]
             elif "set" in st:
                 lst, iid, vals = st["set"]
+                if iid not in sim.w.lst(lst)["items"]:
+                    raise FlowError("step sets %s/%s, which does not exist (an earlier run did not create it)" % (lst, iid))
                 sim.w.lst(lst)["items"][iid].update(vals)
             elif "poll" in st:
                 sim.poll(st["poll"], st["list"])

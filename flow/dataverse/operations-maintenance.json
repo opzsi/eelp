@@ -274,12 +274,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -294,7 +294,7 @@
         "Scope_Main": {
           "type": "Scope",
           "actions": {
-            "Count_C01": {
+            "Count_Pending_Leave": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -318,7 +318,7 @@
               },
               "runAfter": {}
             },
-            "Get_Counter_C01": {
+            "Get_Pending_Leave_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -341,21 +341,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C01": [
+                "Count_Pending_Leave": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C01_Exists": {
+            "Condition_Pending_Leave_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C01')?['value'])",
+                  "@length(body('Get_Pending_Leave_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C01": {
+                "Update_Pending_Leave_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -372,8 +372,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C01')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C01')?['value'])",
+                      "recordId": "@first(body('Get_Pending_Leave_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Leave requests awaiting decision",
+                      "item/eelp_sourcemodule": 100000001,
+                      "item/eelp_counteraudience": 100000000,
+                      "item/eelp_countervalue": "@length(body('Count_Pending_Leave')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -382,7 +385,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C01": {
+                  "Create_Pending_Leave_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -402,7 +405,7 @@
                         "item/eelp_name": "Leave requests awaiting decision",
                         "item/eelp_sourcemodule": 100000001,
                         "item/eelp_counteraudience": 100000000,
-                        "item/eelp_countervalue": "@length(body('Count_C01')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Pending_Leave')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -411,12 +414,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C01": [
+                "Get_Pending_Leave_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C02": {
+            "Count_Leave_Errors": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -439,12 +442,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C01_Exists": [
+                "Condition_Pending_Leave_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C02": {
+            "Get_Leave_Errors_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -467,21 +470,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C02": [
+                "Count_Leave_Errors": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C02_Exists": {
+            "Condition_Leave_Errors_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C02')?['value'])",
+                  "@length(body('Get_Leave_Errors_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C02": {
+                "Update_Leave_Errors_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -498,8 +501,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C02')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C02')?['value'])",
+                      "recordId": "@first(body('Get_Leave_Errors_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Leave requests needing attention",
+                      "item/eelp_sourcemodule": 100000001,
+                      "item/eelp_counteraudience": 100000000,
+                      "item/eelp_countervalue": "@length(body('Count_Leave_Errors')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -508,7 +514,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C02": {
+                  "Create_Leave_Errors_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -528,7 +534,7 @@
                         "item/eelp_name": "Leave requests needing attention",
                         "item/eelp_sourcemodule": 100000001,
                         "item/eelp_counteraudience": 100000000,
-                        "item/eelp_countervalue": "@length(body('Count_C02')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Leave_Errors')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -537,12 +543,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C02": [
+                "Get_Leave_Errors_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C03": {
+            "Count_Balance_Transaction_Errors": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -565,12 +571,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C02_Exists": [
+                "Condition_Leave_Errors_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C03": {
+            "Get_Balance_Transaction_Errors_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -593,21 +599,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C03": [
+                "Count_Balance_Transaction_Errors": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C03_Exists": {
+            "Condition_Balance_Transaction_Errors_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C03')?['value'])",
+                  "@length(body('Get_Balance_Transaction_Errors_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C03": {
+                "Update_Balance_Transaction_Errors_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -624,8 +630,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C03')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C03')?['value'])",
+                      "recordId": "@first(body('Get_Balance_Transaction_Errors_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Balance transactions needing attention",
+                      "item/eelp_sourcemodule": 100000001,
+                      "item/eelp_counteraudience": 100000000,
+                      "item/eelp_countervalue": "@length(body('Count_Balance_Transaction_Errors')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -634,7 +643,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C03": {
+                  "Create_Balance_Transaction_Errors_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -654,7 +663,7 @@
                         "item/eelp_name": "Balance transactions needing attention",
                         "item/eelp_sourcemodule": 100000001,
                         "item/eelp_counteraudience": 100000000,
-                        "item/eelp_countervalue": "@length(body('Count_C03')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Balance_Transaction_Errors')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -663,12 +672,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C03": [
+                "Get_Balance_Transaction_Errors_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C04": {
+            "Count_Pending_Onboarding": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -691,12 +700,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C03_Exists": [
+                "Condition_Balance_Transaction_Errors_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C04": {
+            "Get_Pending_Onboarding_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -719,21 +728,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C04": [
+                "Count_Pending_Onboarding": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C04_Exists": {
+            "Condition_Pending_Onboarding_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C04')?['value'])",
+                  "@length(body('Get_Pending_Onboarding_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C04": {
+                "Update_Pending_Onboarding_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -750,8 +759,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C04')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C04')?['value'])",
+                      "recordId": "@first(body('Get_Pending_Onboarding_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Onboarding requests awaiting decision",
+                      "item/eelp_sourcemodule": 100000000,
+                      "item/eelp_counteraudience": 100000000,
+                      "item/eelp_countervalue": "@length(body('Count_Pending_Onboarding')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -760,7 +772,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C04": {
+                  "Create_Pending_Onboarding_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -780,7 +792,7 @@
                         "item/eelp_name": "Onboarding requests awaiting decision",
                         "item/eelp_sourcemodule": 100000000,
                         "item/eelp_counteraudience": 100000000,
-                        "item/eelp_countervalue": "@length(body('Count_C04')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Pending_Onboarding')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -789,12 +801,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C04": [
+                "Get_Pending_Onboarding_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C05": {
+            "Count_Blocked_Onboarding_Tasks": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -817,12 +829,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C04_Exists": [
+                "Condition_Pending_Onboarding_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C05": {
+            "Get_Blocked_Onboarding_Tasks_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -845,21 +857,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C05": [
+                "Count_Blocked_Onboarding_Tasks": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C05_Exists": {
+            "Condition_Blocked_Onboarding_Tasks_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C05')?['value'])",
+                  "@length(body('Get_Blocked_Onboarding_Tasks_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C05": {
+                "Update_Blocked_Onboarding_Tasks_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -876,8 +888,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C05')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C05')?['value'])",
+                      "recordId": "@first(body('Get_Blocked_Onboarding_Tasks_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Onboarding tasks blocked",
+                      "item/eelp_sourcemodule": 100000000,
+                      "item/eelp_counteraudience": 100000000,
+                      "item/eelp_countervalue": "@length(body('Count_Blocked_Onboarding_Tasks')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -886,7 +901,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C05": {
+                  "Create_Blocked_Onboarding_Tasks_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -906,7 +921,7 @@
                         "item/eelp_name": "Onboarding tasks blocked",
                         "item/eelp_sourcemodule": 100000000,
                         "item/eelp_counteraudience": 100000000,
-                        "item/eelp_countervalue": "@length(body('Count_C05')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Blocked_Onboarding_Tasks')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -915,12 +930,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C05": [
+                "Get_Blocked_Onboarding_Tasks_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C06": {
+            "Count_Expected_Visitors": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -943,12 +958,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C05_Exists": [
+                "Condition_Blocked_Onboarding_Tasks_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C06": {
+            "Get_Expected_Visitors_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -971,21 +986,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C06": [
+                "Count_Expected_Visitors": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C06_Exists": {
+            "Condition_Expected_Visitors_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C06')?['value'])",
+                  "@length(body('Get_Expected_Visitors_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C06": {
+                "Update_Expected_Visitors_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -1002,8 +1017,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C06')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C06')?['value'])",
+                      "recordId": "@first(body('Get_Expected_Visitors_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Visitors expected",
+                      "item/eelp_sourcemodule": 100000004,
+                      "item/eelp_counteraudience": 100000000,
+                      "item/eelp_countervalue": "@length(body('Count_Expected_Visitors')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -1012,7 +1030,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C06": {
+                  "Create_Expected_Visitors_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -1032,7 +1050,7 @@
                         "item/eelp_name": "Visitors expected",
                         "item/eelp_sourcemodule": 100000004,
                         "item/eelp_counteraudience": 100000000,
-                        "item/eelp_countervalue": "@length(body('Count_C06')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Expected_Visitors')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -1041,12 +1059,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C06": [
+                "Get_Expected_Visitors_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C07": {
+            "Count_Pending_Documents": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1069,12 +1087,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C06_Exists": [
+                "Condition_Expected_Visitors_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C07": {
+            "Get_Pending_Documents_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1097,21 +1115,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C07": [
+                "Count_Pending_Documents": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C07_Exists": {
+            "Condition_Pending_Documents_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C07')?['value'])",
+                  "@length(body('Get_Pending_Documents_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C07": {
+                "Update_Pending_Documents_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -1128,8 +1146,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C07')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C07')?['value'])",
+                      "recordId": "@first(body('Get_Pending_Documents_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Documents awaiting decision",
+                      "item/eelp_sourcemodule": 100000003,
+                      "item/eelp_counteraudience": 100000000,
+                      "item/eelp_countervalue": "@length(body('Count_Pending_Documents')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -1138,7 +1159,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C07": {
+                  "Create_Pending_Documents_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -1158,7 +1179,7 @@
                         "item/eelp_name": "Documents awaiting decision",
                         "item/eelp_sourcemodule": 100000003,
                         "item/eelp_counteraudience": 100000000,
-                        "item/eelp_countervalue": "@length(body('Count_C07')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Pending_Documents')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -1167,12 +1188,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C07": [
+                "Get_Pending_Documents_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C08": {
+            "Count_Pending_Expenses": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1195,12 +1216,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C07_Exists": [
+                "Condition_Pending_Documents_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C08": {
+            "Get_Pending_Expenses_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1223,21 +1244,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C08": [
+                "Count_Pending_Expenses": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C08_Exists": {
+            "Condition_Pending_Expenses_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C08')?['value'])",
+                  "@length(body('Get_Pending_Expenses_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C08": {
+                "Update_Pending_Expenses_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -1254,8 +1275,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C08')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C08')?['value'])",
+                      "recordId": "@first(body('Get_Pending_Expenses_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Expense claims awaiting decision",
+                      "item/eelp_sourcemodule": 100000002,
+                      "item/eelp_counteraudience": 100000001,
+                      "item/eelp_countervalue": "@length(body('Count_Pending_Expenses')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -1264,7 +1288,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C08": {
+                  "Create_Pending_Expenses_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -1284,7 +1308,7 @@
                         "item/eelp_name": "Expense claims awaiting decision",
                         "item/eelp_sourcemodule": 100000002,
                         "item/eelp_counteraudience": 100000001,
-                        "item/eelp_countervalue": "@length(body('Count_C08')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Pending_Expenses')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -1293,12 +1317,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C08": [
+                "Get_Pending_Expenses_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C09": {
+            "Count_Unpaid_Expenses": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1321,12 +1345,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C08_Exists": [
+                "Condition_Pending_Expenses_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C09": {
+            "Get_Unpaid_Expenses_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1349,21 +1373,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C09": [
+                "Count_Unpaid_Expenses": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C09_Exists": {
+            "Condition_Unpaid_Expenses_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C09')?['value'])",
+                  "@length(body('Get_Unpaid_Expenses_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C09": {
+                "Update_Unpaid_Expenses_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -1380,8 +1404,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C09')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C09')?['value'])",
+                      "recordId": "@first(body('Get_Unpaid_Expenses_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Expense claims awaiting payment",
+                      "item/eelp_sourcemodule": 100000002,
+                      "item/eelp_counteraudience": 100000001,
+                      "item/eelp_countervalue": "@length(body('Count_Unpaid_Expenses')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -1390,7 +1417,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C09": {
+                  "Create_Unpaid_Expenses_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -1410,7 +1437,7 @@
                         "item/eelp_name": "Expense claims awaiting payment",
                         "item/eelp_sourcemodule": 100000002,
                         "item/eelp_counteraudience": 100000001,
-                        "item/eelp_countervalue": "@length(body('Count_C09')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Unpaid_Expenses')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -1419,12 +1446,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C09": [
+                "Get_Unpaid_Expenses_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C10": {
+            "Count_Expense_Errors": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1447,12 +1474,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C09_Exists": [
+                "Condition_Unpaid_Expenses_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C10": {
+            "Get_Expense_Errors_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1475,21 +1502,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C10": [
+                "Count_Expense_Errors": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C10_Exists": {
+            "Condition_Expense_Errors_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C10')?['value'])",
+                  "@length(body('Get_Expense_Errors_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C10": {
+                "Update_Expense_Errors_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -1506,8 +1533,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C10')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C10')?['value'])",
+                      "recordId": "@first(body('Get_Expense_Errors_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Expense claims needing attention",
+                      "item/eelp_sourcemodule": 100000002,
+                      "item/eelp_counteraudience": 100000001,
+                      "item/eelp_countervalue": "@length(body('Count_Expense_Errors')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -1516,7 +1546,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C10": {
+                  "Create_Expense_Errors_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -1536,7 +1566,7 @@
                         "item/eelp_name": "Expense claims needing attention",
                         "item/eelp_sourcemodule": 100000002,
                         "item/eelp_counteraudience": 100000001,
-                        "item/eelp_countervalue": "@length(body('Count_C10')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Expense_Errors')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -1545,12 +1575,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C10": [
+                "Get_Expense_Errors_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C11": {
+            "Count_Available_Assets": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1573,12 +1603,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C10_Exists": [
+                "Condition_Expense_Errors_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C11": {
+            "Get_Available_Assets_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1601,21 +1631,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C11": [
+                "Count_Available_Assets": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C11_Exists": {
+            "Condition_Available_Assets_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C11')?['value'])",
+                  "@length(body('Get_Available_Assets_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C11": {
+                "Update_Available_Assets_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -1632,8 +1662,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C11')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C11')?['value'])",
+                      "recordId": "@first(body('Get_Available_Assets_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Assets available",
+                      "item/eelp_sourcemodule": 100000005,
+                      "item/eelp_counteraudience": 100000002,
+                      "item/eelp_countervalue": "@length(body('Count_Available_Assets')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -1642,7 +1675,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C11": {
+                  "Create_Available_Assets_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -1662,7 +1695,7 @@
                         "item/eelp_name": "Assets available",
                         "item/eelp_sourcemodule": 100000005,
                         "item/eelp_counteraudience": 100000002,
-                        "item/eelp_countervalue": "@length(body('Count_C11')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Available_Assets')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -1671,12 +1704,12 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C11": [
+                "Get_Available_Assets_Counter": [
                   "Succeeded"
                 ]
               }
             },
-            "Count_C12": {
+            "Count_Expired_Approvals": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1699,12 +1732,12 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C11_Exists": [
+                "Condition_Available_Assets_Counter_Exists": [
                   "Succeeded"
                 ]
               }
             },
-            "Get_Counter_C12": {
+            "Get_Expired_Approvals_Counter": {
               "type": "OpenApiConnection",
               "inputs": {
                 "retryPolicy": {
@@ -1727,21 +1760,21 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Count_C12": [
+                "Count_Expired_Approvals": [
                   "Succeeded"
                 ]
               }
             },
-            "Condition_Counter_C12_Exists": {
+            "Condition_Expired_Approvals_Counter_Exists": {
               "type": "If",
               "expression": {
                 "greater": [
-                  "@length(body('Get_Counter_C12')?['value'])",
+                  "@length(body('Get_Expired_Approvals_Counter')?['value'])",
                   0
                 ]
               },
               "actions": {
-                "Update_Counter_C12": {
+                "Update_Expired_Approvals_Counter": {
                   "type": "OpenApiConnection",
                   "inputs": {
                     "retryPolicy": {
@@ -1758,8 +1791,11 @@
                     },
                     "parameters": {
                       "entityName": "eelp_operationscounters",
-                      "recordId": "@first(body('Get_Counter_C12')?['value'])?['eelp_operationscounterid']",
-                      "item/eelp_countervalue": "@length(body('Count_C12')?['value'])",
+                      "recordId": "@first(body('Get_Expired_Approvals_Counter')?['value'])?['eelp_operationscounterid']",
+                      "item/eelp_name": "Approval tasks expired",
+                      "item/eelp_sourcemodule": 100000006,
+                      "item/eelp_counteraudience": 100000002,
+                      "item/eelp_countervalue": "@length(body('Count_Expired_Approvals')?['value'])",
                       "item/eelp_refreshedon": "@{utcNow()}"
                     },
                     "authentication": "@parameters('$authentication')"
@@ -1768,7 +1804,7 @@
               },
               "else": {
                 "actions": {
-                  "Create_Counter_C12": {
+                  "Create_Expired_Approvals_Counter": {
                     "type": "OpenApiConnection",
                     "inputs": {
                       "retryPolicy": {
@@ -1788,7 +1824,7 @@
                         "item/eelp_name": "Approval tasks expired",
                         "item/eelp_sourcemodule": 100000006,
                         "item/eelp_counteraudience": 100000002,
-                        "item/eelp_countervalue": "@length(body('Count_C12')?['value'])",
+                        "item/eelp_countervalue": "@length(body('Count_Expired_Approvals')?['value'])",
                         "item/eelp_refreshedon": "@{utcNow()}"
                       },
                       "authentication": "@parameters('$authentication')"
@@ -1797,7 +1833,7 @@
                 }
               },
               "runAfter": {
-                "Get_Counter_C12": [
+                "Get_Expired_Approvals_Counter": [
                   "Succeeded"
                 ]
               }
@@ -1825,7 +1861,7 @@
                 "authentication": "@parameters('$authentication')"
               },
               "runAfter": {
-                "Condition_Counter_C12_Exists": [
+                "Condition_Expired_Approvals_Counter_Exists": [
                   "Succeeded"
                 ]
               }
@@ -2550,7 +2586,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }

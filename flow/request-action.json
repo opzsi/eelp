@@ -419,12 +419,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -500,7 +500,14 @@
                                   "id": "@triggerBody()?['text_1']",
                                   "item/EelpLeaveStatus/Value": "Submitted",
                                   "item/EelpAuditNote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
-                                  "item/EelpFlowStage/Value": "Not Started"
+                                  "item/EelpFlowStage/Value": "Not Started",
+                                  "item/Title": "@body('Get_LeaveRequests_Request')?['Title']",
+                                  "item/EelpEmployeeEmail": "@body('Get_LeaveRequests_Request')?['EelpEmployeeEmail']",
+                                  "item/EelpLeaveType/Value": "@{body('Get_LeaveRequests_Request')?['EelpLeaveType']?['Value']}",
+                                  "item/EelpLeaveStart": "@body('Get_LeaveRequests_Request')?['EelpLeaveStart']",
+                                  "item/EelpLeaveEnd": "@body('Get_LeaveRequests_Request')?['EelpLeaveEnd']",
+                                  "item/EelpDays": "@body('Get_LeaveRequests_Request')?['EelpDays']",
+                                  "item/EelpManagerEmail": "@body('Get_LeaveRequests_Request')?['EelpManagerEmail']"
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
@@ -564,7 +571,14 @@
                                         "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
                                         "id": "@triggerBody()?['text_1']",
                                         "item/EelpLeaveStatus/Value": "Cancelled",
-                                        "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                        "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                        "item/Title": "@body('Get_LeaveRequests_Request')?['Title']",
+                                        "item/EelpEmployeeEmail": "@body('Get_LeaveRequests_Request')?['EelpEmployeeEmail']",
+                                        "item/EelpLeaveType/Value": "@{body('Get_LeaveRequests_Request')?['EelpLeaveType']?['Value']}",
+                                        "item/EelpLeaveStart": "@body('Get_LeaveRequests_Request')?['EelpLeaveStart']",
+                                        "item/EelpLeaveEnd": "@body('Get_LeaveRequests_Request')?['EelpLeaveEnd']",
+                                        "item/EelpDays": "@body('Get_LeaveRequests_Request')?['EelpDays']",
+                                        "item/EelpManagerEmail": "@body('Get_LeaveRequests_Request')?['EelpManagerEmail']"
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -628,7 +642,14 @@
                                               "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
                                               "id": "@triggerBody()?['text_1']",
                                               "item/EelpLeaveStatus/Value": "Cancelled",
-                                              "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                              "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                              "item/Title": "@body('Get_LeaveRequests_Request')?['Title']",
+                                              "item/EelpEmployeeEmail": "@body('Get_LeaveRequests_Request')?['EelpEmployeeEmail']",
+                                              "item/EelpLeaveType/Value": "@{body('Get_LeaveRequests_Request')?['EelpLeaveType']?['Value']}",
+                                              "item/EelpLeaveStart": "@body('Get_LeaveRequests_Request')?['EelpLeaveStart']",
+                                              "item/EelpLeaveEnd": "@body('Get_LeaveRequests_Request')?['EelpLeaveEnd']",
+                                              "item/EelpDays": "@body('Get_LeaveRequests_Request')?['EelpDays']",
+                                              "item/EelpManagerEmail": "@body('Get_LeaveRequests_Request')?['EelpManagerEmail']"
                                             },
                                             "authentication": "@parameters('$authentication')"
                                           },
@@ -798,7 +819,15 @@
                                   "id": "@triggerBody()?['text_1']",
                                   "item/EelpExpenseStatus/Value": "Submitted",
                                   "item/EelpAuditNote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
-                                  "item/EelpFlowStage/Value": "Not Started"
+                                  "item/EelpFlowStage/Value": "Not Started",
+                                  "item/Title": "@body('Get_ExpenseClaims_Request')?['Title']",
+                                  "item/EelpEmployeeEmail": "@body('Get_ExpenseClaims_Request')?['EelpEmployeeEmail']",
+                                  "item/EelpExpenseCategory/Value": "@{body('Get_ExpenseClaims_Request')?['EelpExpenseCategory']?['Value']}",
+                                  "item/EelpAmount": "@body('Get_ExpenseClaims_Request')?['EelpAmount']",
+                                  "item/EelpCurrencyCode/Value": "@{body('Get_ExpenseClaims_Request')?['EelpCurrencyCode']?['Value']}",
+                                  "item/EelpExpenseDate": "@body('Get_ExpenseClaims_Request')?['EelpExpenseDate']",
+                                  "item/EelpExpenseNotes": "@body('Get_ExpenseClaims_Request')?['EelpExpenseNotes']",
+                                  "item/EelpManagerEmail": "@body('Get_ExpenseClaims_Request')?['EelpManagerEmail']"
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
@@ -862,7 +891,15 @@
                                         "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
                                         "id": "@triggerBody()?['text_1']",
                                         "item/EelpExpenseStatus/Value": "Cancelled",
-                                        "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                        "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                        "item/Title": "@body('Get_ExpenseClaims_Request')?['Title']",
+                                        "item/EelpEmployeeEmail": "@body('Get_ExpenseClaims_Request')?['EelpEmployeeEmail']",
+                                        "item/EelpExpenseCategory/Value": "@{body('Get_ExpenseClaims_Request')?['EelpExpenseCategory']?['Value']}",
+                                        "item/EelpAmount": "@body('Get_ExpenseClaims_Request')?['EelpAmount']",
+                                        "item/EelpCurrencyCode/Value": "@{body('Get_ExpenseClaims_Request')?['EelpCurrencyCode']?['Value']}",
+                                        "item/EelpExpenseDate": "@body('Get_ExpenseClaims_Request')?['EelpExpenseDate']",
+                                        "item/EelpExpenseNotes": "@body('Get_ExpenseClaims_Request')?['EelpExpenseNotes']",
+                                        "item/EelpManagerEmail": "@body('Get_ExpenseClaims_Request')?['EelpManagerEmail']"
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -926,7 +963,15 @@
                                               "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
                                               "id": "@triggerBody()?['text_1']",
                                               "item/EelpExpenseStatus/Value": "Cancelled",
-                                              "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                              "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                              "item/Title": "@body('Get_ExpenseClaims_Request')?['Title']",
+                                              "item/EelpEmployeeEmail": "@body('Get_ExpenseClaims_Request')?['EelpEmployeeEmail']",
+                                              "item/EelpExpenseCategory/Value": "@{body('Get_ExpenseClaims_Request')?['EelpExpenseCategory']?['Value']}",
+                                              "item/EelpAmount": "@body('Get_ExpenseClaims_Request')?['EelpAmount']",
+                                              "item/EelpCurrencyCode/Value": "@{body('Get_ExpenseClaims_Request')?['EelpCurrencyCode']?['Value']}",
+                                              "item/EelpExpenseDate": "@body('Get_ExpenseClaims_Request')?['EelpExpenseDate']",
+                                              "item/EelpExpenseNotes": "@body('Get_ExpenseClaims_Request')?['EelpExpenseNotes']",
+                                              "item/EelpManagerEmail": "@body('Get_ExpenseClaims_Request')?['EelpManagerEmail']"
                                             },
                                             "authentication": "@parameters('$authentication')"
                                           },
@@ -1096,7 +1141,14 @@
                                   "id": "@triggerBody()?['text_1']",
                                   "item/EelpRequestStatus/Value": "Submitted",
                                   "item/EelpAuditNote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
-                                  "item/EelpFlowStage/Value": "Not Started"
+                                  "item/EelpFlowStage/Value": "Not Started",
+                                  "item/Title": "@body('Get_NewHireRequests_Request')?['Title']",
+                                  "item/EelpEmployeeName": "@body('Get_NewHireRequests_Request')?['EelpEmployeeName']",
+                                  "item/EelpJobTitle": "@body('Get_NewHireRequests_Request')?['EelpJobTitle']",
+                                  "item/EelpDepartment/Value": "@{body('Get_NewHireRequests_Request')?['EelpDepartment']?['Value']}",
+                                  "item/EelpHireStartDate": "@body('Get_NewHireRequests_Request')?['EelpHireStartDate']",
+                                  "item/EelpManagerEmail": "@body('Get_NewHireRequests_Request')?['EelpManagerEmail']",
+                                  "item/EelpApproverEmail": "@body('Get_NewHireRequests_Request')?['EelpApproverEmail']"
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
@@ -1160,7 +1212,14 @@
                                         "table": "@parameters('EELP List New Hire Requests (eelp_ListNewHireRequests)')",
                                         "id": "@triggerBody()?['text_1']",
                                         "item/EelpRequestStatus/Value": "Cancelled",
-                                        "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                        "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                        "item/Title": "@body('Get_NewHireRequests_Request')?['Title']",
+                                        "item/EelpEmployeeName": "@body('Get_NewHireRequests_Request')?['EelpEmployeeName']",
+                                        "item/EelpJobTitle": "@body('Get_NewHireRequests_Request')?['EelpJobTitle']",
+                                        "item/EelpDepartment/Value": "@{body('Get_NewHireRequests_Request')?['EelpDepartment']?['Value']}",
+                                        "item/EelpHireStartDate": "@body('Get_NewHireRequests_Request')?['EelpHireStartDate']",
+                                        "item/EelpManagerEmail": "@body('Get_NewHireRequests_Request')?['EelpManagerEmail']",
+                                        "item/EelpApproverEmail": "@body('Get_NewHireRequests_Request')?['EelpApproverEmail']"
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -1224,7 +1283,14 @@
                                               "table": "@parameters('EELP List New Hire Requests (eelp_ListNewHireRequests)')",
                                               "id": "@triggerBody()?['text_1']",
                                               "item/EelpRequestStatus/Value": "Cancelled",
-                                              "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                              "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                              "item/Title": "@body('Get_NewHireRequests_Request')?['Title']",
+                                              "item/EelpEmployeeName": "@body('Get_NewHireRequests_Request')?['EelpEmployeeName']",
+                                              "item/EelpJobTitle": "@body('Get_NewHireRequests_Request')?['EelpJobTitle']",
+                                              "item/EelpDepartment/Value": "@{body('Get_NewHireRequests_Request')?['EelpDepartment']?['Value']}",
+                                              "item/EelpHireStartDate": "@body('Get_NewHireRequests_Request')?['EelpHireStartDate']",
+                                              "item/EelpManagerEmail": "@body('Get_NewHireRequests_Request')?['EelpManagerEmail']",
+                                              "item/EelpApproverEmail": "@body('Get_NewHireRequests_Request')?['EelpApproverEmail']"
                                             },
                                             "authentication": "@parameters('$authentication')"
                                           },
@@ -1393,7 +1459,11 @@
                                   "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
                                   "id": "@triggerBody()?['text_1']",
                                   "item/EelpVisitorStatus/Value": "Cancelled",
-                                  "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                  "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                  "item/Title": "@body('Get_Visitors_Request')?['Title']",
+                                  "item/EelpHostEmail": "@body('Get_Visitors_Request')?['EelpHostEmail']",
+                                  "item/EelpVisitDate": "@body('Get_Visitors_Request')?['EelpVisitDate']",
+                                  "item/EelpPrivacyConsent": "@body('Get_Visitors_Request')?['EelpPrivacyConsent']"
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
@@ -1457,7 +1527,11 @@
                                         "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
                                         "id": "@triggerBody()?['text_1']",
                                         "item/EelpVisitorStatus/Value": "Cancelled",
-                                        "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                        "item/EelpAuditNote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                        "item/Title": "@body('Get_Visitors_Request')?['Title']",
+                                        "item/EelpHostEmail": "@body('Get_Visitors_Request')?['EelpHostEmail']",
+                                        "item/EelpVisitDate": "@body('Get_Visitors_Request')?['EelpVisitDate']",
+                                        "item/EelpPrivacyConsent": "@body('Get_Visitors_Request')?['EelpPrivacyConsent']"
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -1602,7 +1676,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }

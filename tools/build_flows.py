@@ -28,9 +28,44 @@ def i(x):  # string interpolation
     return "@{" + x + "}"
 
 
-def conn(c, op, params, retry=RETRY):
-    return {"type": "OpenApiConnection", "inputs": {"retryPolicy": retry, "host": {"connectionName": c, "operationId": op,
+def conn(c, op, params, retry=RETRY, kind="OpenApiConnection"):
+    return {"type": kind, "inputs": {"retryPolicy": retry, "host": {"connectionName": c, "operationId": op,
             "apiId": "/providers/Microsoft.PowerApps/apis/" + c}, "parameters": params, "authentication": "@parameters('$authentication')"}}
+
+
+APPROVAL_PREFIX = "WebhookApprovalCreationInput/"  # parameter prefix of StartAndWaitForAnApproval as exported by Power Automate
+
+
+def start_approval(fields):
+    """Start and wait for an approval: a webhook action (the run waits for the callback), never retried."""
+    params = {"approvalType": "Basic"}
+    params.update({APPROVAL_PREFIX + k: v for k, v in fields.items()})
+    return conn("shared_approvals", "StartAndWaitForAnApproval", params, retry=NO_RETRY, kind="OpenApiConnectionWebhook")
+
+
+EMPTY_ARRAY = "json('[]')"  # empty array literal; createArray() with no argument is not used
+COPY_EXCLUDED = {"EelpAppliedKeys"}  # multiline ledger history: written only by Update_Balance, never copied into another write
+
+
+def required_fields(title):
+    """Fields the SharePoint PatchItem and PostItem operations require for list `title`: Title and every required column."""
+    return [f for f in required_columns(title) if f not in COPY_EXCLUDED]
+
+
+TRIGGER = None  # update() source: the trigger item (only valid when the target list is the trigger list)
+
+
+def src_action(action, first=False):
+    """update() source: the item returned by a Get item / Get items action on the target list."""
+    return ("action", action, first)
+
+
+def src_loop(expr):
+    """update() source: the current loop item, e.g. items('Apply_to_each_Reminder')."""
+    return ("loop", expr)
+
+
+EXPLICIT = ("explicit",)  # update() source: the caller writes every required field itself
 
 
 def mail(to, subject, body, high=False):
@@ -172,10 +207,36 @@ class SP:
         return self.op("GetItem", dataset=self.site(), table=self.table(title), id=at(id_raw))
 
     def create(self, title, pairs):
-        return self.op("PostItem", dataset=self.site(), table=self.table(title), **self.pairs(title, pairs))
+        return self.op("PostItem", dataset=self.site(), table=self.table(title), **self.pairs(title, self.complete(title, pairs, EXPLICIT)))
 
-    def update(self, title, id_raw, pairs):
-        return self.op("PatchItem", dataset=self.site(), table=self.table(title), id=at(id_raw), **self.pairs(title, pairs))
+    trigger_list = None  # set by each list-triggered builder; TRIGGER sources are only valid for this list
+
+    def current(self, title, field, src):
+        """Raw expression for the current value of `field` on the target item, read from `src`."""
+        choice = FIELDS.get(field, {}).get("t") == "Choice"
+        if src is TRIGGER:
+            if title != self.trigger_list:
+                raise ValueError("%s: a trigger source is only valid for the trigger list %s" % (title, self.trigger_list))
+            return self.tc(field) if choice else self.t(field)
+        if src[0] == "action":
+            return self.oc(src[1], field, src[2]) if choice else self.o(src[1], field, src[2])
+        if src[0] == "loop":
+            return "%s?['%s']%s" % (src[1], field, "?['Value']" if choice else "")
+        raise ValueError("%s: required field %s is neither written nor available from the source" % (title, field))
+
+    def complete(self, title, pairs, src):
+        """Adds Title and every required field that `pairs` does not write, with the value read from `src`."""
+        written = {f for f, _, _ in pairs}
+        extra = []
+        for f in required_fields(title):
+            if f in written:
+                continue
+            raw = self.current(title, f, src)
+            extra.append((f, "cx", raw) if FIELDS.get(f, {}).get("t") == "Choice" else (f, "v", at(raw)))
+        return list(pairs) + extra
+
+    def update(self, title, id_raw, pairs, src=TRIGGER):
+        return self.op("PatchItem", dataset=self.site(), table=self.table(title), id=at(id_raw), **self.pairs(title, self.complete(title, pairs, src)))
 
     def delete(self, title, id_raw):
         return self.op("DeleteItem", dataset=self.site(), table=self.table(title), id=at(id_raw))
@@ -204,6 +265,7 @@ class SP:
         ]
 
     def trigger_changed(self, title, condition, created_only=False, runs=1):
+        self.trigger_list = title
         t = self.op("GetOnNewItems" if created_only else "GetOnChangedItems", dataset=self.site(), table=self.table(title))
         t["recurrence"] = {"frequency": "Minute", "interval": 1}
         t["splitOn"] = "@triggerOutputs()?['body/value']"
@@ -306,7 +368,8 @@ class DV(SP):
     def create(self, title, pairs):
         return self.op("CreateRecord", entityName=self.eset(title), **self.pairs(title, pairs))
 
-    def update(self, title, id_raw, pairs):
+    def update(self, title, id_raw, pairs, src=TRIGGER):
+        # UpdateRecord changes only the columns it names; Dataverse has no required-parameter rule, so src is not used
         return self.op("UpdateRecord", entityName=self.eset(title), recordId=at(id_raw), **self.pairs(title, pairs))
 
     def delete(self, title, id_raw):
@@ -329,6 +392,7 @@ class DV(SP):
         ]
 
     def trigger_changed(self, title, condition, created_only=False, runs=1):
+        self.trigger_list = title
         t = conn("shared_commondataserviceforapps", "SubscribeWebhookTrigger", {
             "subscriptionRequest/message": 1 if created_only else 4, "subscriptionRequest/entityname": self.ent(title), "subscriptionRequest/scope": 4,
             "subscriptionRequest/runas": 3})
@@ -337,12 +401,12 @@ class DV(SP):
         return t
 
     def set_document_url(self, title, id_raw, url_raw, desc_raw):
-        return self.update(title, id_raw, [("EelpDocumentUrl", "v", i(url_raw))])
+        return self.update(title, id_raw, [("EelpDocumentUrl", "v", i(url_raw))], EXPLICIT)
 
 
 # ================================================================== shared blocks
 VARS = [("varOutcome", "string", ""), ("varDecisionBy", "string", ""), ("varDecisionComment", "string", ""), ("varDecisionOn", "string", ""),
-        ("varApprover", "string", ""), ("varApproverLogin", "string", ""), ("varAuditNote", "string", ""), ("varQueueIds", "array", [])]
+        ("varApprover", "string", ""), ("varApproverLogin", "string", ""), ("varAuditNote", "string", ""), ("varQueueItems", "array", [])]
 
 
 def init_vars():
@@ -357,38 +421,60 @@ def init_vars():
 RUN = "workflow()?['run']?['name']"
 
 
+def queue_fields(key, module, stage, ref_raw, submitter_raw, approver_raw):
+    """Required Approval Queue fields of a new queue item, from the approval context: source module and stage of this
+    action, the request reference, the submitter (Administrator mailbox if empty) and one approver account."""
+    admin = P("eelp_AdministratorEmail")
+    return [("Title", "v", "%s-%s" % (i(ref_raw), key.upper())), ("EelpSourceModule", "c", module), ("EelpRequestRef", "v", i(ref_raw)),
+            ("EelpSubmitterEmail", "v", i("toLower(coalesce(%s, %s))" % (submitter_raw, admin))),
+            ("EelpApproverEmail", "v", i("toLower(coalesce(%s, variables('varApprover'), %s))" % (approver_raw, admin))),
+            ("EelpApprovalStage", "c", stage), ("EelpQueueStatus", "c", "Submitted")]
+
+
+def remembered_queue_fields(item, module, stage, status_kind, status):
+    """Required Approval Queue fields when a queue item is closed: the values stored in varQueueItems from the created
+    item (Title, reference, submitter, approver), the module and stage of this action, and the new status."""
+    admin = P("eelp_AdministratorEmail")
+    return [("Title", "v", at("%s?['title']" % item)), ("EelpSourceModule", "c", module), ("EelpRequestRef", "v", at("%s?['requestRef']" % item)),
+            ("EelpSubmitterEmail", "v", at("toLower(coalesce(%s?['submitter'], %s))" % (item, admin))),
+            ("EelpApproverEmail", "v", at("toLower(coalesce(%s?['approver'], variables('varApprover'), %s))" % (item, admin))),
+            ("EelpApprovalStage", "c", stage), ("EelpQueueStatus", status_kind, status)]
+
+
 def approval_stage(A, key, module, stage, title, details, ref_raw, submitter_raw, summary, link_raw, reminder_subject):
     """One Approval Queue item and one Read grant per approver account, then StartAndWaitForAnApproval (7 day timeout).
     varApprover holds the approver addresses for the approval (semicolon-separated for Finance), varApproverLogin the
-    sign-in names for the queue and the grant. The 3 day reminder is sent by EELP Operations Maintenance from the queue
+    sign-in names for the queue and the grant. varQueueItems remembers each queue item ID with its approver, so closing
+    the items rewrites the same approver. The 3 day reminder is sent by EELP Operations Maintenance from the queue
     item, so a decision is applied as soon as it is made. Leaves varOutcome = Approve | Reject | TimedOut."""
     loop = "For_each_%s_Approver" % key
     who = "toLower(trim(items('%s')))" % loop
-    qid = A.oid("Create_%s_Queue_Item" % key, "Approval Queue")
+    created = "Create_%s_Queue_Item" % key
+    qid = A.oid(created, "Approval Queue")
+    remembered = {"id": at(qid), "title": at(A.o(created, "Title")), "requestRef": at(A.o(created, "EelpRequestRef")),
+                  "submitter": at(A.o(created, "EelpSubmitterEmail")), "approver": at(A.o(created, "EelpApproverEmail"))}
     per = chain([
-        ("Create_%s_Queue_Item" % key, A.create("Approval Queue", [
-            ("Title", "v", "%s-%s" % (i(ref_raw), key.upper())), ("EelpSourceModule", "c", module), ("EelpRequestRef", "v", i(ref_raw)),
-            ("EelpSubmitterEmail", "v", i("toLower(%s)" % submitter_raw)), ("EelpApproverEmail", "v", i(who)),
-            ("EelpApprovalStage", "c", stage), ("EelpQueueStatus", "c", "Submitted"), ("EelpQueueSummary", "v", summary),
-            ("EelpDueDate", "v", i("addDays(utcNow(), 7, 'yyyy-MM-dd')")), ("EelpCorrelationId", "v", i(RUN))])),
-        ("Remember_%s_Queue_Item" % key, {"type": "AppendToArrayVariable", "inputs": {"name": "varQueueIds", "value": at(qid)}}),
+        (created, A.create("Approval Queue", queue_fields(key, module, stage, ref_raw, submitter_raw, who) + [
+            ("EelpQueueSummary", "v", summary), ("EelpDueDate", "v", i("addDays(utcNow(), 7, 'yyyy-MM-dd')")), ("EelpCorrelationId", "v", i(RUN))])),
+        ("Remember_%s_Queue_Item" % key, {"type": "AppendToArrayVariable", "inputs": {"name": "varQueueItems", "value": remembered}}),
     ] + A.grant(key + "_Approver", "Approval Queue", qid, who, "Read"))
     pre = chain([
         ("Reset_%s_Outcome" % key, setvar("varOutcome", "")),
-        ("Reset_%s_Queue_Ids" % key, setvar("varQueueIds", at("createArray()"))),
+        ("Reset_%s_Queue_Items" % key, setvar("varQueueItems", at(EMPTY_ARRAY))),
         (loop, {"type": "Foreach", "foreach": "@split(variables('varApproverLogin'), ';')", "runtimeConfiguration": {"concurrency": {"repetitions": 1}}, "actions": per}),
     ])
-    approval = conn("shared_approvals", "StartAndWaitForAnApproval", {
-        "approvalType": "Basic", "ApprovalCreationInput/title": title, "ApprovalCreationInput/assignedTo": i("variables('varApprover')"),
-        "ApprovalCreationInput/details": details, "ApprovalCreationInput/itemLink": i(link_raw),
-        "ApprovalCreationInput/itemLinkDescription": "Open the request", "ApprovalCreationInput/enableNotifications": True,
-        "ApprovalCreationInput/enableReassignment": False}, retry=NO_RETRY)
+    approval = start_approval({"title": title, "assignedTo": i("variables('varApprover')"), "details": details, "itemLink": i(link_raw),
+                               "itemLinkDescription": "Open the request", "enableNotifications": True, "enableReassignment": False})
     approval["limit"] = {"timeout": APPROVAL_TIMEOUT}
     acts = dict(pre)
     acts["Start_%s_Approval" % key] = after(approval, {loop: ["Succeeded"]})
     resp = "first(body('Start_%s_Approval')?['responses'])" % key
-    close = lambda name, status_kind, status: {"type": "Foreach", "foreach": "@variables('varQueueIds')", "runtimeConfiguration": {"concurrency": {"repetitions": 1}},
-                                               "actions": {name.replace("_Items", "_Item"): dict(A.update("Approval Queue", "items('%s')" % name, [("EelpQueueStatus", status_kind, status)]), runAfter={})}}
+
+    def close(name, status_kind, status):
+        it = "items('%s')" % name
+        upd = A.update("Approval Queue", "%s?['id']" % it, remembered_queue_fields(it, module, stage, status_kind, status), EXPLICIT)
+        return {"type": "Foreach", "foreach": "@variables('varQueueItems')", "runtimeConfiguration": {"concurrency": {"repetitions": 1}},
+                "actions": {name.replace("_Items", "_Item"): dict(upd, runAfter={})}}
     acts.update(chain([
         ("Set_%s_Outcome" % key, setvar("varOutcome", at("body('Start_%s_Approval')?['outcome']" % key))),
         ("Set_%s_Decision_By" % key, setvar("varDecisionBy", at("toLower(coalesce(%s?['responder']?['email'], ''))" % resp))),
@@ -460,7 +546,9 @@ def escalation(A, key_from, module, title, details, ref_raw, submitter_raw, summ
             "<p>The original approval request is closed for EELP: a response to it is no longer applied. No action is needed from you.</p>" % i(ref_raw))),
         ("Set_Escalation_Approver", setvar("varApprover", at("toLower(coalesce(body('Get_Escalation_Manager')?['mail'], body('Get_Escalation_Manager')?['userPrincipalName']))"))),
         ("Set_Escalation_Login", setvar("varApproverLogin", at("toLower(coalesce(body('Get_Escalation_Manager')?['userPrincipalName'], body('Get_Escalation_Manager')?['mail']))"))),
-        ("Mark_Escalated", A.update(title, id_raw, [(stage_field, "c", "Escalated")])),
+        # re-read after the 7 day wait: the required fields (status included) are copied from the current item, so a cancellation is never overwritten
+        ("Get_Request_Before_Escalation", A.get_item(title, id_raw)),
+        ("Mark_Escalated", A.update(title, id_raw, [(stage_field, "c", "Escalated")], src_action("Get_Request_Before_Escalation"))),
         ("Stage_Escalation", approval_stage(A, "Escalation", module, "Escalation", "Escalated: " + details[0], details[1], ref_raw, submitter_raw, summary, link_raw,
                                             "Reminder: escalated decision outstanding on %s" % i(ref_raw))),
     ])
@@ -552,25 +640,27 @@ def build_leave(A):
     still = A.is_(A.oc("Get_Current_Request", "EelpLeaveStatus"), "EelpLeaveStatus", "Submitted")
     approved = chain([
         ("Condition_Deduction_Required", cond({"equals": ["@%s" % unpaid, False]}, deduct)),
-        ("Update_Request_Approved", A.update(T, ID, decided("Approved"))),
+        ("Update_Request_Approved", A.update(T, ID, decided("Approved"), src_action("Get_Current_Request"))),
         ("Send_Approved_Email", mail(i(EMP), "Leave request approved: %s" % i(REF),
             "<p>Your request %s (%s) has been approved by %s.</p><p>Decision comment: %s</p><p>Your leave balance is updated automatically; the new balance appears in EELP Workplace within a few minutes.</p>"
             % (i(REF), summary, i("variables('varDecisionBy')"), i("variables('varDecisionComment')")))),
     ])
     rejected = chain([
-        ("Update_Request_Rejected", A.update(T, ID, decided("Rejected"))),
+        ("Update_Request_Rejected", A.update(T, ID, decided("Rejected"), src_action("Get_Current_Request"))),
         ("Send_Rejected_Email", mail(i(EMP), "Leave request not approved: %s" % i(REF),
             "<p>Your request %s (%s) was not approved by %s.</p><p>Decision comment: %s</p>" % (i(REF), summary, i("variables('varDecisionBy')"), i("variables('varDecisionComment')")))),
     ])
     expired = chain([
         ("Update_Request_Expired", A.update(T, ID, [("EelpLeaveStatus", "c", "Error"), ("EelpFlowStage", "c", "Finalized"),
-                                                     ("EelpAuditNote", "v", "%sNo decision was recorded within 14 days. Human Resources will contact the employee." % i("variables('varAuditNote')"))])),
+                                                     ("EelpAuditNote", "v", "%sNo decision was recorded within 14 days. Human Resources will contact the employee." % i("variables('varAuditNote')"))],
+                                            src_action("Get_Current_Request"))),
         ("Notify_HR_Expired", mail(at(P("eelp_HumanResourcesMailbox")), "EELP: leave request %s has no decision" % i(REF),
             "<p>Neither the manager nor the escalation manager decided on %s within 14 days. The request has status Error.</p>" % i(REF))),
     ])
     withdrawn = chain([
         ("Close_Withdrawn_Request", A.update(T, ID, [("EelpFlowStage", "c", "Closed"),
-                                                      ("EelpAuditNote", "v", "%sThe employee cancelled the request before the decision was applied; the decision was not applied." % i("variables('varAuditNote')"))])),
+                                                      ("EelpAuditNote", "v", "%sThe employee cancelled the request before the decision was applied; the decision was not applied." % i("variables('varAuditNote')"))],
+                                            src_action("Get_Current_Request"))),
     ])
     outcome = chain([
         ("Get_Current_Request", A.get_item(T, ID)),
@@ -645,28 +735,31 @@ def build_posting(A):
     new_ent = "if(%s, add(%s, %s), %s)" % (is_adj, ent, delta, ent)
     insufficient = chain([
         ("Reject_Entry_Insufficient", A.update(T, ID, [("EelpTransactionStatus", "c", "Rejected"),
-                                                        ("EelpAuditNote", "v", "Insufficient balance at posting: %s working days remaining, %s requested. No change was made." % (i(rem), i("mul(-1, %s)" % delta)))])),
+                                                        ("EelpAuditNote", "v", "Insufficient balance at posting: %s working days remaining, %s requested. No change was made." % (i(rem), i("mul(-1, %s)" % delta)))],
+                                                src_action(E))),
         ("Get_Request_For_Entry", A.get_items("Leave Requests", [("Title", "s", A.o(E, "EelpRequestRef"))])),
         ("Condition_Request_Found", cond({"greater": ["@length(%s)" % A.items("Get_Request_For_Entry"), 0]}, {
             "Flag_Request_Insufficient": A.update("Leave Requests", A.oid("Get_Request_For_Entry", "Leave Requests", True), [
-                ("EelpLeaveStatus", "c", "Error"), ("EelpAuditNote", "v", "Approved, but the balance was insufficient when the deduction was posted. Human Resources must review the request.")])})),
+                ("EelpLeaveStatus", "c", "Error"), ("EelpAuditNote", "v", "Approved, but the balance was insufficient when the deduction was posted. Human Resources must review the request.")],
+                src_action("Get_Request_For_Entry", True))})),
         ("Notify_HR_Insufficient", mail(at(P("eelp_HumanResourcesMailbox")), "EELP: insufficient balance for %s" % i(A.o(E, "EelpRequestRef")),
             "<p>The approved request %s needs %s working days, but only %s remain. The ledger entry was rejected and the balance is unchanged.</p>" % (i(A.o(E, "EelpRequestRef")), i("mul(-1, %s)" % delta), i(rem)))),
     ])
     post = chain([
         ("Update_Balance", A.update(B, A.oid("Get_Balance", B, True), [
             ("EelpRemainingDays", "v", at(new_rem)), ("EelpUsedDays", "v", at(new_used)), ("EelpEntitledDays", "v", at(new_ent)),
-            ("EelpAppliedKeys", "v", at("concat(%s, %s)" % (applied, token)))])),
+            ("EelpAppliedKeys", "v", at("concat(%s, %s)" % (applied, token)))], src_action("Get_Balance", True))),
         ("Mark_Entry_Posted", A.update(T, ID, [("EelpTransactionStatus", "c", "Posted"), ("EelpRemainingAfter", "v", at(new_rem)),
-                                                ("EelpAuditNote", "v", "Posted on %s by run %s." % (i("utcNow()"), i(RUN)))])),
+                                                ("EelpAuditNote", "v", "Posted on %s by run %s." % (i("utcNow()"), i(RUN)))], src_action(E))),
     ])
     apply_ = cond("@contains(%s, %s)" % (applied, token), {
         "Mark_Entry_Posted_Recovered": A.update(T, ID, [("EelpTransactionStatus", "c", "Posted"), ("EelpRemainingAfter", "v", at(rem)),
-                                                         ("EelpAuditNote", "v", "The balance already contained this transaction; status completed after a retry on %s." % i("utcNow()"))])},
+                                                         ("EelpAuditNote", "v", "The balance already contained this transaction; status completed after a retry on %s." % i("utcNow()"))],
+                                                 src_action(E))},
         {"Condition_Sufficient": cond("@greaterOrEquals(add(%s, %s), 0)" % (rem, delta), post, insufficient)})
     missing = chain([
         ("Mark_Entry_No_Balance", A.update(T, ID, [("EelpTransactionStatus", "c", "Error"),
-                                                    ("EelpAuditNote", "v", "No Leave Balances record exists for this employee, leave type and year.")])),
+                                                    ("EelpAuditNote", "v", "No Leave Balances record exists for this employee, leave type and year.")], src_action(E))),
         ("Notify_HR_Missing_Balance", mail(at(P("eelp_HumanResourcesMailbox")), "EELP: leave balance record missing for %s" % i(A.o(E, "EelpEmployeeEmail")),
             "<p>Ledger entry %s could not be posted because no balance record exists. Create the balance record, then set the entry status back to Submitted and resubmit the run.</p>" % i(key))),
     ])
@@ -722,10 +815,10 @@ def build_expense(A):
     finance = chain([
         ("Get_Receipts_Before_Finance", A.attachments(T, ID)),
         ("Condition_Receipt_For_Finance", cond({"greater": ["@" + A.attachment_count("Get_Receipts_Before_Finance"), 0]}, chain([
-            ("Mark_Finance_Review", A.update(T, ID, [("EelpFlowStage", "c", "Finance Review")])),
+            ("Get_Claim_Before_Finance_Review", A.get_item(T, ID)),
+            ("Mark_Finance_Review", A.update(T, ID, [("EelpFlowStage", "c", "Finance Review")], src_action("Get_Claim_Before_Finance_Review"))),
             ("Set_Finance_Approver", setvar("varApprover", at("toLower(%s)" % P("eelp_FinanceApprovers")))),
             ("Set_Finance_Login", setvar("varApproverLogin", at("toLower(%s)" % P("eelp_FinanceApprovers")))),
-            ("Reset_Finance_Outcome", setvar("varOutcome", "")),
             ("Stage_Finance", approval_stage(A, "Finance", "Expense", "Finance", "Finance review: " + details[0], details[1], REF, EMP, summary, app_link(REF),
                                              "Reminder: Finance review outstanding on %s" % i(REF))),
         ]), chain([
@@ -736,20 +829,21 @@ def build_expense(A):
     submission["Condition_Finance_Required"] = after(cond({"and": [{"equals": ["@variables('varOutcome')", "Approve"]}, {"greater": ["@" + amount, "@" + fin_th]}]}, finance),
                                                      {"Condition_Escalate": ["Succeeded"]})
     approved = chain([
-        ("Update_Claim_Approved", A.update(T, ID, decided("Approved"))),
+        ("Update_Claim_Approved", A.update(T, ID, decided("Approved"), src_action("Get_Current_Claim"))),
         ("Send_Finance_Payment_Request", mail(at(P("eelp_FinanceMailbox")), "Approved expense claim for payment: %s" % i(REF),
             "<p>Claim %s for %s is approved for payment: %s.</p><p>Approval trail: %s</p>" % (i(REF), i(EMP), money, i("variables('varAuditNote')")))),
         ("Send_Approved_Email", mail(i(EMP), "Expense claim approved: %s" % i(REF),
             "<p>Your claim %s (%s) is approved and has been sent to Finance for payment.</p><p>Decision comment: %s</p>" % (i(REF), money, i("variables('varDecisionComment')")))),
     ])
     rejected = chain([
-        ("Update_Claim_Rejected", A.update(T, ID, decided("Rejected"))),
+        ("Update_Claim_Rejected", A.update(T, ID, decided("Rejected"), src_action("Get_Current_Claim"))),
         ("Send_Rejected_Email", mail(i(EMP), "Expense claim not approved: %s" % i(REF),
             "<p>Your claim %s (%s) was not approved by %s.</p><p>Decision comment: %s</p>" % (i(REF), money, i("variables('varDecisionBy')"), i("variables('varDecisionComment')")))),
     ])
     expired = chain([
         ("Update_Claim_Error", A.update(T, ID, [("EelpExpenseStatus", "c", "Error"), ("EelpFlowStage", "c", "Finalized"),
-                                                 ("EelpAuditNote", "v", "%sThe claim stopped without a final decision. The EELP Administrators group resolves it with Finance." % i("variables('varAuditNote')"))])),
+                                                 ("EelpAuditNote", "v", "%sThe claim stopped without a final decision. The EELP Administrators group resolves it with Finance." % i("variables('varAuditNote')"))],
+                                         src_action("Get_Current_Claim"))),
         ("Notify_Finance_Error", mail(at(P("eelp_FinanceMailbox")), "EELP: expense claim %s needs attention" % i(REF),
             "<p>Claim %s stopped without a final decision. Audit trail: %s</p>" % (i(REF), i("variables('varAuditNote')")))),
     ])
@@ -759,7 +853,8 @@ def build_expense(A):
         ("Condition_Still_Submitted", cond("@" + still, {
             "Condition_Outcome_Approved": cond({"equals": ["@variables('varOutcome')", "Approve"]}, approved, {
                 "Condition_Outcome_Rejected": cond({"equals": ["@variables('varOutcome')", "Reject"]}, rejected, expired)})},
-            {"Close_Withdrawn_Claim": A.update(T, ID, [("EelpFlowStage", "c", "Closed"), ("EelpAuditNote", "v", "%sThe employee cancelled the claim before the decision was applied." % i("variables('varAuditNote')"))])})),
+            {"Close_Withdrawn_Claim": A.update(T, ID, [("EelpFlowStage", "c", "Closed"), ("EelpAuditNote", "v", "%sThe employee cancelled the claim before the decision was applied." % i("variables('varAuditNote')"))],
+                                                         src_action("Get_Current_Claim"))})),
     ])), {"Condition_Finance_Required": ["Succeeded"]})
     main = {"Process_Submission": dict(scope(submission), runAfter={})}
     return wrap(A, "EELP Expense Approval", "Checks the directory manager and the receipt, runs the manager approval (7 day timeout, 3 day reminder, escalation) and, "
@@ -976,7 +1071,7 @@ def build_asset(A):
             ("Compose_Target_Status", compose(at(target))),
             ("Condition_Status_Differs", cond({"not": {"equals": ["@" + ("coalesce(%s, '')" % asset_status if A.kind == "sharepoint" else asset_status),
                                                                   "@" + ("outputs('Compose_Target_Status')" if A.kind == "sharepoint" else A.label_to_value("EelpAssetStatus", "outputs('Compose_Target_Status')"))]}},
-                {"Update_Asset_Status": A.update(AS, asset_id, [("EelpAssetStatus", "cx", "outputs('Compose_Target_Status')")])})),
+                {"Update_Asset_Status": A.update(AS, asset_id, [("EelpAssetStatus", "cx", "outputs('Compose_Target_Status')")], src_action("Get_Asset", True))})),
             ("Condition_First_Processing", cond("@" + corr_empty, chain(A.grant("Assignee", T, ID, A.t("EelpAssigneeEmail"), "Read") + [
                 ("Stamp_Assignment", A.update(T, ID, [("EelpCorrelationId", "v", i(RUN))])),
                 ("Send_Assignment_Email", mail(i(A.t("EelpAssigneeEmail")), "Asset assigned to you: %s" % i(A.t("EelpAssetTag")),
@@ -1024,7 +1119,7 @@ def build_context(A):
     def member(n):
         if A.kind == "sharepoint":
             return "if(greater(length(body('Check_%s')?['value']), 0), 'true', 'false')" % n
-        return "if(greater(length(coalesce(first(body('Check_%s')?['value'])?['systemuserroles_association'], createArray())), 0), 'true', 'false')" % n
+        return "if(greater(length(coalesce(first(body('Check_%s')?['value'])?['systemuserroles_association'], %s)), 0), 'true', 'false')" % (n, EMPTY_ARRAY)
     body = {"hrmailbox": at(P("eelp_HumanResourcesMailbox")), "approvalscenterurl": at(P("eelp_ApprovalsCenterUrl")),
             "expensethresholds": at(P("eelp_ExpenseThresholds")),
             "maxattachmentmegabytes": at("string(%s)" % P("eelp_MaxAttachmentMegabytes")),
@@ -1114,7 +1209,7 @@ def build_submit_document(A):
     main = {"Condition_File_Valid": {"type": "If", "runAfter": {}, "expression": "@%s" % ok_type, "actions": chain([
         (item, A.get_item(T, rid)),
         ("Condition_Caller_Owns_Draft", cond("@" + owner_ok, chain(store + [
-            ("Submit_Request", A.update(T, rid, [("EelpApprovalStatus", "c", "Submitted"), ("EelpFlowStage", "c", "Not Started")])),
+            ("Submit_Request", A.update(T, rid, [("EelpApprovalStatus", "c", "Submitted"), ("EelpFlowStage", "c", "Not Started")], src_action(item))),
             ("Respond_Submitted", respond({"status": "Submitted", "message": "The document was stored and sent for approval."}))]),
             {"Respond_Not_Owner": respond({"status": "Denied", "message": "Only the submitter can send a draft document for approval."})})),
     ]), "else": {"actions": {"Respond_Invalid_File": respond({"status": "Rejected", "message": "Only PDF, DOCX, XLSX and PPTX documents are accepted."})}}}}
@@ -1159,7 +1254,7 @@ def build_request_action(A):
             acts.append(("Get_%s_Creator" % key, A.op("GetItem", entityName="systemusers", recordId=at("body('%s')?['_createdby_value']" % it))))
         tail = {"Respond_%s_Not_Allowed" % key: respond({"status": "Denied", "message": "This change is not allowed for the request in its current status."})}
         for name, (c_expr, writes) in reversed(list(branches.items())):
-            tail = {"Condition_" + name: cond("@" + c_expr, chain([("Write_" + name, A.update(T, rid, writes)),
+            tail = {"Condition_" + name: cond("@" + c_expr, chain([("Write_" + name, A.update(T, rid, writes, src_action(it))),
                                                                    ("Respond_" + name, respond({"status": "Completed", "message": "The request was updated."}))]), tail)}
         owner_ok = "equals(toLower(coalesce(%s, '')), %s)" % (owner_val, CALLER)
         cases[key] = {"case": T, "actions": chain([(it, A.get_item(T, rid))] + acts + [
@@ -1182,36 +1277,43 @@ def build_balance_access(A):
                 trig, main)
 
 
-COUNTERS = [  # name, list, field, choice value, module, audience
-    ("Leave requests awaiting decision", "Leave Requests", "EelpLeaveStatus", "Submitted", "Leave", "Human Resources"),
-    ("Leave requests needing attention", "Leave Requests", "EelpLeaveStatus", "Error", "Leave", "Human Resources"),
-    ("Balance transactions needing attention", "Leave Balance Transactions", "EelpTransactionStatus", "Error", "Leave", "Human Resources"),
-    ("Onboarding requests awaiting decision", "New Hire Requests", "EelpRequestStatus", "Submitted", "Onboarding", "Human Resources"),
-    ("Onboarding tasks blocked", "Onboarding Tasks", "EelpTaskState", "Blocked", "Onboarding", "Human Resources"),
-    ("Visitors expected", "Visitors", "EelpVisitorStatus", "Expected", "Visitor", "Human Resources"),
-    ("Documents awaiting decision", "Document Approvals", "EelpApprovalStatus", "Submitted", "Document", "Human Resources"),
-    ("Expense claims awaiting decision", "Expense Claims", "EelpExpenseStatus", "Submitted", "Expense", "Finance"),
-    ("Expense claims awaiting payment", "Expense Claims", "EelpExpenseStatus", "Approved", "Expense", "Finance"),
-    ("Expense claims needing attention", "Expense Claims", "EelpExpenseStatus", "Error", "Expense", "Finance"),
-    ("Assets available", "Assets", "EelpAssetStatus", "Available", "Asset", "Administrators"),
-    ("Approval tasks expired", "Approval Queue", "EelpQueueStatus", "Expired", "Approvals", "Administrators"),
+COUNTERS = [  # action key, counter name (Title), list, field, choice value, module, audience
+    ("Pending_Leave", "Leave requests awaiting decision", "Leave Requests", "EelpLeaveStatus", "Submitted", "Leave", "Human Resources"),
+    ("Leave_Errors", "Leave requests needing attention", "Leave Requests", "EelpLeaveStatus", "Error", "Leave", "Human Resources"),
+    ("Balance_Transaction_Errors", "Balance transactions needing attention", "Leave Balance Transactions", "EelpTransactionStatus", "Error", "Leave", "Human Resources"),
+    ("Pending_Onboarding", "Onboarding requests awaiting decision", "New Hire Requests", "EelpRequestStatus", "Submitted", "Onboarding", "Human Resources"),
+    ("Blocked_Onboarding_Tasks", "Onboarding tasks blocked", "Onboarding Tasks", "EelpTaskState", "Blocked", "Onboarding", "Human Resources"),
+    ("Expected_Visitors", "Visitors expected", "Visitors", "EelpVisitorStatus", "Expected", "Visitor", "Human Resources"),
+    ("Pending_Documents", "Documents awaiting decision", "Document Approvals", "EelpApprovalStatus", "Submitted", "Document", "Human Resources"),
+    ("Pending_Expenses", "Expense claims awaiting decision", "Expense Claims", "EelpExpenseStatus", "Submitted", "Expense", "Finance"),
+    ("Unpaid_Expenses", "Expense claims awaiting payment", "Expense Claims", "EelpExpenseStatus", "Approved", "Expense", "Finance"),
+    ("Expense_Errors", "Expense claims needing attention", "Expense Claims", "EelpExpenseStatus", "Error", "Expense", "Finance"),
+    ("Available_Assets", "Assets available", "Assets", "EelpAssetStatus", "Available", "Asset", "Administrators"),
+    ("Expired_Approvals", "Approval tasks expired", "Approval Queue", "EelpQueueStatus", "Expired", "Approvals", "Administrators"),
 ]
+
+
+def counter_actions(A, key, name, T, f, v, mod, aud):
+    """Five actions per counter, generated from one COUNTERS row. Each counter keeps its own statically bound
+    Get items action (list, filter) instead of one runtime loop over the table: a loop would need a dynamic list
+    and filter per iteration, which the SharePoint and Dataverse connectors resolve only at run time."""
+    counted, existing = "Count_%s" % key, "Get_%s_Counter" % key
+    values = [("Title", "v", name), ("EelpSourceModule", "c", mod), ("EelpCounterAudience", "c", aud),
+              ("EelpCounterValue", "v", at("length(%s)" % A.items(counted))), ("EelpRefreshedOn", "v", i("utcNow()"))]
+    return [
+        (counted, A.get_items(T, [(f, "c", v)], top=5000)),
+        (existing, A.get_items("Operations Counters", [("Title", "s", "'%s'" % name)])),
+        ("Condition_%s_Counter_Exists" % key, cond({"greater": ["@length(%s)" % A.items(existing), 0]},
+            {"Update_%s_Counter" % key: A.update("Operations Counters", A.oid(existing, "Operations Counters", True), values, EXPLICIT)},
+            {"Create_%s_Counter" % key: A.create("Operations Counters", values)})),
+    ]
 
 
 def build_maintenance(A):
     """Scheduled every 30 minutes: counters, onboarding completion, visitor redaction, queue clean-up."""
     acts = []
-    for n, (name, T, f, v, mod, aud) in enumerate(COUNTERS, 1):
-        k = "C%02d" % n
-        acts += [
-            ("Count_%s" % k, A.get_items(T, [(f, "c", v)], top=5000)),
-            ("Get_Counter_%s" % k, A.get_items("Operations Counters", [("Title", "s", "'%s'" % name)])),
-            ("Condition_Counter_%s_Exists" % k, cond({"greater": ["@length(%s)" % A.items("Get_Counter_%s" % k), 0]},
-                {"Update_Counter_%s" % k: A.update("Operations Counters", A.oid("Get_Counter_%s" % k, "Operations Counters", True), [
-                    ("EelpCounterValue", "v", at("length(%s)" % A.items("Count_%s" % k))), ("EelpRefreshedOn", "v", i("utcNow()"))])},
-                {"Create_Counter_%s" % k: A.create("Operations Counters", [("Title", "v", name), ("EelpSourceModule", "c", mod), ("EelpCounterAudience", "c", aud),
-                                                                           ("EelpCounterValue", "v", at("length(%s)" % A.items("Count_%s" % k))), ("EelpRefreshedOn", "v", i("utcNow()"))])})),
-        ]
+    for row in COUNTERS:
+        acts += counter_actions(A, *row)
     # 3 day approval reminders, sent once per open queue item
     rem = "items('Apply_to_each_Reminder')"
     due = i("addDays(utcNow(), -%d)" % REMINDER_DAYS)
@@ -1223,7 +1325,7 @@ def build_maintenance(A):
                 "<p>A decision on %s (%s) has been outstanding for %d days. If no decision is recorded by %s, the request is escalated automatically.</p>"
                 "<p>Respond in Outlook, in the Approvals app in Microsoft Teams, or in Power Automate: %s</p>"
                 % (i("%s?['%s']" % (rem, A.f("EelpRequestRef"))), i("%s?['%s']" % (rem, A.f("EelpQueueSummary"))), REMINDER_DAYS, i("%s?['%s']" % (rem, A.f("EelpDueDate"))), i(P("eelp_ApprovalsCenterUrl"))))),
-            ("Stamp_Reminder", A.update("Approval Queue", "%s?['%s']" % (rem, "ID" if A.kind == "sharepoint" else "eelp_approvaltaskid"), [("EelpReminderSentOn", "v", i("utcNow()"))])),
+            ("Stamp_Reminder", A.update("Approval Queue", "%s?['%s']" % (rem, "ID" if A.kind == "sharepoint" else "eelp_approvaltaskid"), [("EelpReminderSentOn", "v", i("utcNow()"))], src_loop(rem))),
         ])}),
     ]
     # integrity sweep: an Approved status without a recorded decision was not set by an approval flow
@@ -1235,7 +1337,8 @@ def build_maintenance(A):
              if A.kind == "sharepoint" else A.op("ListRecords", entityName=A.eset(T), **{"$filter": "%s eq %d and eelp_decisionby eq null" % (dv_logical(st), option_value(st, "Approved")), "$top": 500})),
             ("Apply_to_each_Unverified_%s" % k, {"type": "Foreach", "foreach": "@" + A.items("Get_Unverified_%s" % k), "runtimeConfiguration": {"concurrency": {"repetitions": 1}}, "actions": chain([
                 ("Flag_Unverified_%s" % k, A.update(T, "%s?['%s']" % (it, "ID" if A.kind == "sharepoint" else dv_entity(T) + "id"), [
-                    (st, "c", "Error"), ("EelpAuditNote", "v", "Status Approved was set outside the approval process on %s; no decision is recorded. EELP Administrators review the item." % i("utcNow()"))])),
+                    (st, "c", "Error"), ("EelpAuditNote", "v", "Status Approved was set outside the approval process on %s; no decision is recorded. EELP Administrators review the item." % i("utcNow()"))],
+                    src_loop(it))),
                 ("Notify_Unverified_%s" % k, mail(at(P("eelp_AdministratorEmail")), "EELP: unverified approval in %s" % T,
                     "<p>Item %s in %s had status Approved without a recorded decision. It was set to Error for review.</p>" % (i("%s?['%s']" % (it, A.f("Title"))), T), high=True)),
             ])}),
@@ -1247,7 +1350,8 @@ def build_maintenance(A):
             ("Get_Request_Tasks", A.get_items("Onboarding Tasks", [("EelpRequestRef", "s", "%s?['%s']" % (nh, A.f("Title")))], top=50)),
             ("Condition_All_Tasks_Done", cond("@true", {
                 "Complete_Request": A.update("New Hire Requests", "%s?['%s']" % (nh, "ID" if A.kind == "sharepoint" else "eelp_newhirerequestid"),
-                                             [("EelpRequestStatus", "c", "Completed"), ("EelpAuditNote", "v", "Completed on %s: all onboarding tasks are completed or cancelled." % i("utcNow()"))])})),
+                                             [("EelpRequestStatus", "c", "Completed"), ("EelpAuditNote", "v", "Completed on %s: all onboarding tasks are completed or cancelled." % i("utcNow()"))],
+                                             src_loop(nh))})),
         ])}),
     ]
     vis = "items('Apply_to_each_Expired_Visit')"
@@ -1257,7 +1361,7 @@ def build_maintenance(A):
         ("Apply_to_each_Expired_Visit", {"type": "Foreach", "foreach": "@" + A.items("Get_Expired_Visits"), "runtimeConfiguration": {"concurrency": {"repetitions": 1}}, "actions": {
             "Redact_Visitor": dict(A.update("Visitors", "%s?['%s']" % (vis, "ID" if A.kind == "sharepoint" else "eelp_visitorid"), [
                 ("Title", "v", "Redacted visitor"), ("EelpVisitorCompany", "v", ""), ("EelpVisitPurpose", "v", ""), ("EelpBadgeNumber", "v", ""),
-                ("EelpAuditNote", "v", "Personal data redacted on %s under the visitor retention rule." % i("utcNow()"))]), runAfter={})}}),
+                ("EelpAuditNote", "v", "Personal data redacted on %s under the visitor retention rule." % i("utcNow()"))], src_loop(vis)), runAfter={})}}),
     ]
     acts += [
         ("Get_Closed_Queue_Items", A.op("GetItems", dataset=A.site(), table=A.table("Approval Queue"), **{"$filter": "EelpQueueStatus ne 'Submitted' and Modified lt '%s'" % i("addDays(utcNow(), -180, 'yyyy-MM-dd')"), "$top": 500})

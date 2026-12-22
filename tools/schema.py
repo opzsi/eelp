@@ -32,7 +32,7 @@ LIFECYCLE_MEANING = {
     "Draft": "Saved by the requester and not yet sent for a decision. Attachments are added in this state.",
     "Submitted": "Sent for a decision. The approval flow owns the record until a decision is recorded.",
     "Approved": "A decision maker approved the request. Downstream processing (balance, payment, tasks) follows.",
-    "Rejected": "A decision maker or a server-side rule declined the request. The reason is in Decision Comment or Audit Note.",
+    "Rejected": "A decision maker or a server-side rule declined the request. The reason is in Decision Comment (leave, expense), Approval Comment (onboarding, documents) or Audit Note.",
     "Completed": "All follow-up work is finished. Used where a request has work after approval (onboarding, tasks).",
     "Cancelled": "Withdrawn by the requester or closed by Human Resources before completion.",
     "Error": "Automated processing stopped. The Audit Note states the cause; the EELP Administrators group resolves it.",
@@ -48,7 +48,7 @@ FIELDS = {
     "EelpHireStartDate": F(t="Date", d="Hire Start Date"),
     "EelpManagerEmail": F(t="Text", d="Manager Email"),
     "EelpRequestStatus": F(t="Choice", d="Request Status", c=LIFECYCLE, default="Draft"),
-    "EelpApprovalComment": F(t="Note", d="Decision Comment"),
+    "EelpApprovalComment": F(t="Note", d="Approval Comment"),  # was "Decision Comment", the display name of EelpManagerComment
     "EelpRequestRef": F(t="Text", d="Request Reference"),
     "EelpTaskCategory": F(t="Choice", d="Task Category", c=["IT", "HR", "Facilities", "Manager"]),
     "EelpAssignedToEmail": F(t="Text", d="Assigned To Email"),
@@ -123,6 +123,26 @@ FIELDS = {
     "EelpDepartureTime": F(t="DateTime", d="Departure Time"),
     "EelpPrivacyConsent": F(t="Boolean", d="Privacy Notice Acknowledged"),
     "EelpRetentionDate": F(t="Date", d="Personal Data Retention Date"),
+}
+# Columns whose display name is not the internal name in words. Internal names never change after deployment
+# (see the rules at the top), so the display name carries the business term; docs/naming-conventions.md section 7
+# publishes this table and tests/validate.py fails when a column differs without an entry here.
+NAME_EXCEPTIONS = {
+    "EelpRequestRef": "Ref is the abbreviation used in internal names; the display name spells out Reference.",
+    "EelpTaskState": "Deployed internal name, kept because internal names never change. TaskStatus is the built-in SharePoint task column, so the internal name uses State while users see the lifecycle word Status.",
+    "EelpDays": "Deployed internal name; the display name states the unit (working days, weekends excluded).",
+    "EelpManagerComment": "Internal name kept from deployment, when the column held the manager's comment. It holds the decision comment of the manager, the escalation manager or Finance on leave requests and expense claims.",
+    "EelpFlowStage": "Flow is a builder term; users see the processing stage of their request.",
+    "EelpExpenseNotes": "Deployed internal name; the display name states what the text must contain.",
+    "EelpDaysDelta": "Delta is a technical term; the display name says it is the signed change in working days (negative for a deduction).",
+    "EelpAppliedKeys": "Short internal name for the idempotency keys of the transactions already applied to the balance.",
+    "EelpMatrixActive": "The column belongs to an Approval Matrix rule; users see whether the rule is active.",
+    "EelpQueueStatus": "Queue is the list's role; users see the status of the decision.",
+    "EelpQueueSummary": "Queue is the list's role; the text summarises the request under decision.",
+    "EelpCounterValue": "Shown on Operations Counters, where the value is a count.",
+    "EelpCounterAudience": "Shown on Operations Counters, where the column names the audience of the counter.",
+    "EelpPrivacyConsent": "The visitor acknowledges the privacy notice; the display name avoids implying consent as the legal basis.",
+    "EelpRetentionDate": "The display name states which data the retention date applies to.",
 }
 LEGACY_VALUES = {  # value migration for the deployed site; consumed by scripts/Update-EELPRelease.ps1
     "EelpLeaveStatus": {"Pending": "Submitted"},
@@ -433,6 +453,11 @@ def dv_id(title):
 def dv_col(title, field):
     assert field == "Title" or field in field_names(title), (title, field)
     return "'%s'" % display(title, field)
+
+
+def required_columns(title):
+    """Title and every required column of list `title`; SharePoint PostItem and PatchItem must carry all of them."""
+    return ["Title"] + [f for f, req in L(title)["fields"] if req]
 
 
 def unique_columns(l):

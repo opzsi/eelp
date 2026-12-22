@@ -11,7 +11,7 @@ Every request module uses the same lifecycle values. A module adds its own state
 | Draft | Saved by the requester and not yet sent for a decision. Attachments are added in this state. |
 | Submitted | Sent for a decision. The approval flow owns the record until a decision is recorded. |
 | Approved | A decision maker approved the request. Downstream processing (balance, payment, tasks) follows. |
-| Rejected | A decision maker or a server-side rule declined the request. The reason is in Decision Comment or Audit Note. |
+| Rejected | A decision maker or a server-side rule declined the request. The reason is in Decision Comment (leave, expense), Approval Comment (onboarding, documents) or Audit Note. |
 | Completed | All follow-up work is finished. Used where a request has work after approval (onboarding, tasks). |
 | Cancelled | Withdrawn by the requester or closed by Human Resources before completion. |
 | Error | Automated processing stopped. The Audit Note states the cause; the EELP Administrators group resolves it. |
@@ -60,12 +60,16 @@ Provisioning rules (V): list `pnp:FieldRef` elements carry `DisplayName`; conten
 
 | Object | Convention | Example |
 |---|---|---|
-| App name (V) | `EELP Workplace` everywhere | |
-| Screen, control, collection, variable | See section 1 of `app/app-spec.md` | `btnLeaveSubmit_Lv` |
+| Product name | `EELP` (Enterprise Employee Lifecycle Platform); also the prefix of groups, content types, flows and security roles | `EELP Managers`, `EELP Leave Approval` |
+| App name (V) | The canvas app is `EELP Workplace` everywhere; the Dataverse solution is `EELPCore` | |
+| Screen, control, collection | See section 1 of `app/app-spec.md` | `scrHome`, `btnLeaveSubmit_Lv`, `colMyLeave` |
+| App variable | `var` + full words in PascalCase; no abbreviations | `varBreakpointPhone`, `varBreakpointTablet`, `varSpacing` |
 | Flow display name | `EELP` + business process; identical for the SharePoint and Dataverse variants | `EELP Leave Approval` |
 | Scopes (V) | `Scope_Main`, `Scope_Catch`, `Terminate_Failed` | |
-| Actions | Verb_Object | `Create_Deduction_Entry` |
-| Environment variables | `eelp_` + PascalCase | `eelp_FinanceApprovalThreshold` |
+| Actions (V) | Verb_Object in business words, unique within the flow; no numbered names | `Create_Deduction_Entry`, `Count_Pending_Leave` |
+| Flow variable | `var` + full words in PascalCase | `varApproverLogin`, `varQueueItems` |
+| Environment variables | `eelp_` + PascalCase | `eelp_ExpenseThresholds` |
+| Mailboxes in flows (V) | Only from environment variables; flow files contain no address outside `example.com` | `eelp_AdministratorEmail` |
 
 ## 5. References, amounts and dates
 
@@ -82,3 +86,51 @@ Provisioning rules (V): list `pnp:FieldRef` elements carry `DisplayName`; conten
 ## 6. Language
 
 User-facing text uses formal business English: complete sentences, no internal jargon, and each message states the condition and the next step. Labels, buttons and messages use sentence case. The Indonesian manual follows the localisation rule in `MANUAL.md` section 1.
+
+## 7. Field glossary: display names that differ from internal names
+
+Internal names never change after deployment, so where the business term moved on the display name carries it. Every column below is listed in `NAME_EXCEPTIONS` in `tools/schema.py`; the validator fails when a display name differs from its internal name without an entry (V). No two site columns share a display name (V).
+
+| Display name | Internal name | Dataverse logical name | Lists | Reason |
+|---|---|---|---|---|
+| Applied Transaction Keys | `EelpAppliedKeys` | `eelp_appliedkeys` | Leave Balances | Short internal name for the idempotency keys of the transactions already applied to the balance. |
+| Audience | `EelpCounterAudience` | `eelp_counteraudience` | Operations Counters | Shown on Operations Counters, where the column names the audience of the counter. |
+| Business Justification | `EelpExpenseNotes` | `eelp_expensenotes` | Expense Claims | Deployed internal name; the display name states what the text must contain. |
+| Count | `EelpCounterValue` | `eelp_countervalue` | Operations Counters | Shown on Operations Counters, where the value is a count. |
+| Days Change | `EelpDaysDelta` | `eelp_daysdelta` | Leave Balance Transactions | Delta is a technical term; the display name says it is the signed change in working days (negative for a deduction). |
+| Decision Comment | `EelpManagerComment` | `eelp_managercomment` | Leave Requests, Expense Claims | Internal name kept from deployment, when the column held the manager's comment. It holds the decision comment of the manager, the escalation manager or Finance on leave requests and expense claims. |
+| Decision Status | `EelpQueueStatus` | `eelp_queuestatus` | Approval Queue | Queue is the list's role; users see the status of the decision. |
+| Personal Data Retention Date | `EelpRetentionDate` | `eelp_retentiondate` | Visitors | The display name states which data the retention date applies to. |
+| Privacy Notice Acknowledged | `EelpPrivacyConsent` | `eelp_privacyconsent` | Visitors | The visitor acknowledges the privacy notice; the display name avoids implying consent as the legal basis. |
+| Processing Stage | `EelpFlowStage` | `eelp_flowstage` | New Hire Requests, Leave Requests, Visitors, Expense Claims, Document Approvals | Flow is a builder term; users see the processing stage of their request. |
+| Request Reference | `EelpRequestRef` | `eelp_requestref` | Onboarding Tasks, Visitors, Document Approvals, Leave Balance Transactions, Approval Queue | Ref is the abbreviation used in internal names; the display name spells out Reference. |
+| Request Summary | `EelpQueueSummary` | `eelp_queuesummary` | Approval Queue | Queue is the list's role; the text summarises the request under decision. |
+| Rule Active | `EelpMatrixActive` | `eelp_matrixactive` | Approval Matrix | The column belongs to an Approval Matrix rule; users see whether the rule is active. |
+| Task Status | `EelpTaskState` | `eelp_taskstate` | Onboarding Tasks | Deployed internal name, kept because internal names never change. TaskStatus is the built-in SharePoint task column, so the internal name uses State while users see the lifecycle word Status. |
+| Working Days | `EelpDays` | `eelp_days` | Leave Requests | Deployed internal name; the display name states the unit (working days, weekends excluded). |
+
+List-level display names (the site column keeps its display name; the list shows the business role):
+
+| List | Internal name | Site column display name | List display name |
+|---|---|---|---|
+| New Hire Requests | `EelpManagerEmail` | Manager Email | Hiring Manager Email |
+
+Title column display name per list (internal name `Title`, Dataverse primary column `eelp_name`):
+
+| List | Title shown as |
+|---|---|
+| New Hire Requests | Request Reference |
+| Onboarding Tasks | Task Name |
+| Leave Requests | Request Reference |
+| Leave Balances | Balance Key |
+| Assets | Asset Tag |
+| Asset Assignments | Assignment Reference |
+| Visitors | Visitor Name |
+| Expense Claims | Claim Reference |
+| Document Approvals | Document Title |
+| Leave Balance Transactions | Transaction Reference |
+| Approval Matrix | Rule Name |
+| Approval Queue | Queue Reference |
+| Operations Counters | Counter Name |
+
+Decision comments: `EelpManagerComment` is shown as Decision Comment on Leave Requests and Expense Claims; `EelpApprovalComment` is shown as Approval Comment on New Hire Requests and Document Approvals. Release 1.2.0 displayed both columns as Decision Comment; the display names now differ so that a column picker, a view and a Dataverse form never offer two columns with one name.

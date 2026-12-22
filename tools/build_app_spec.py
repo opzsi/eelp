@@ -33,10 +33,10 @@ ICONS = {  # key -> (media name, native fallback, use)
 }
 M = lambda n: ICONS[n][0]
 
-COLS3 = "With({n: If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))"
-COLS2 = "With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))"
-WRAP2 = "If(App.Width >= varBpTablet, 2, 1)"
-PAD = "If(App.Width < varBpPhone, varSp.M, varSp.XL)"
+COLS3 = "With({n: If(App.Width >= varBreakpointTablet, 3, App.Width >= varBreakpointPhone, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))"
+COLS2 = "With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))"
+WRAP2 = "If(App.Width >= varBreakpointTablet, 2, 1)"
+PAD = "If(App.Width < varBreakpointPhone, varSpacing.M, varSpacing.XL)"
 DATE = '"dd mmm yyyy"'
 
 
@@ -244,17 +244,17 @@ def shell(s, title, icon, body):
          Ctl("conHeader_" + s, "Horizontal container", "conRoot_" + s, "Header", "Height 56, fills width"),
          Ctl("icoHeader_" + s, "Image", "conHeader_" + s, "Icon.Header", "24 x 24", icon, [("Image", M(icon))]),
          Ctl("lblTitle_" + s, "Label", "conHeader_" + s, "Label.Title", "FillPortions 1", "", [("Text", '"%s"' % title)]),
-         Ctl("lblUser_" + s, "Label", "conHeader_" + s, "Label.Caption", "Hidden on phone", "", [("Text", "varUserName"), ("Visible", "App.Width >= varBpPhone")]),
+         Ctl("lblUser_" + s, "Label", "conHeader_" + s, "Label.Caption", "Hidden on phone", "", [("Text", "varUserName"), ("Visible", "App.Width >= varBreakpointPhone")]),
          Ctl("conShell_" + s, "Horizontal container", "conRoot_" + s, "Shell", "FillPortions 1"),
          Ctl("galSideNav_" + s, "Gallery (vertical)", "conShell_" + s, "Nav.Side", "Width 240 desktop, 64 tablet, hidden phone", "",
-             [("Items", "colNavItems"), ("Visible", "App.Width >= varBpPhone"), ("Width", "If(App.Width >= varBpTablet, 240, 64)"), ("TemplateSize", "48"),
+             [("Items", "colNavItems"), ("Visible", "App.Width >= varBreakpointPhone"), ("Width", "If(App.Width >= varBreakpointTablet, 240, 64)"), ("TemplateSize", "48"),
               ("TemplateFill", 'If(ThisItem.Key = varActiveScreen, ColorFade(varTheme.Accent, 90%), RGBA(0, 0, 0, 0))'), ("OnSelect", nav_formula("galSideNav_" + s))]),
          Ctl("icoNavItem_" + s, "Image", "galSideNav_" + s, "Icon.Nav", "24 x 24, template child", "navigation items", [("Image", "ThisItem.Icon")]),
-         Ctl("lblNavItem_" + s, "Label", "galSideNav_" + s, "Label.Body", "Visible on desktop only", "", [("Text", "ThisItem.Label"), ("Visible", "App.Width >= varBpTablet")]),
+         Ctl("lblNavItem_" + s, "Label", "galSideNav_" + s, "Label.Body", "Visible on desktop only", "", [("Text", "ThisItem.Label"), ("Visible", "App.Width >= varBreakpointTablet")]),
          Ctl("conContent_" + s, "Vertical container", "conShell_" + s, "Content", "FillPortions 1, vertical scroll")]
     c += body
     c += [Ctl("galBottomNav_" + s, "Gallery (horizontal)", "conRoot_" + s, "Nav.Bottom", "Height 56, phone only", "",
-              [("Items", "Filter(colNavItems, Primary)"), ("Visible", "App.Width < varBpPhone"), ("TemplateSize", "Parent.Width / CountRows(Filter(colNavItems, Primary))"),
+              [("Items", "Filter(colNavItems, Primary)"), ("Visible", "App.Width < varBreakpointPhone"), ("TemplateSize", "Parent.Width / CountRows(Filter(colNavItems, Primary))"),
                ("OnSelect", nav_formula("galBottomNav_" + s))]),
           Ctl("icoBottomItem_" + s, "Image", "galBottomNav_" + s, "Icon.Nav", "24 x 24, centred, template child", "navigation items", [("Image", "ThisItem.Icon")])]
     return c
@@ -370,7 +370,7 @@ def build_screens():
           Ctl("conKpi_Db", "Horizontal container", "conContent_Db", "Wrap", "LayoutWrap true, gap 16"),
           Ctl("galCounters_Db", "Gallery (vertical)", "conKpi_Db", "Gallery.Cards", "WrapCount by breakpoint", "",
               [("Items", 'SortByColumns(Filter(colCounters, (Audience = "Human Resources" && varIsHr) || (Audience = "Finance" && varIsFinance) || varIsAdministrator), "Module", SortOrder.Ascending)'),
-               ("WrapCount", "If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)"), ("TemplateSize", "112"), ("Height", "If(App.Width < varBpPhone, 480, 360)")]),
+               ("WrapCount", "If(App.Width >= varBreakpointTablet, 3, App.Width >= varBreakpointPhone, 2, 1)"), ("TemplateSize", "112"), ("Height", "If(App.Width < varBreakpointPhone, 480, 360)")]),
           Ctl("lblCounterValue_Db", "Label", "galCounters_Db", "Label.Metric", "template child", "", [("Text", "Text(ThisItem.Count)")]),
           Ctl("lblCounterName_Db", "Label", "galCounters_Db", "Label.Caption", "template child", "", [("Text", 'ThisItem.Name & " (" & ThisItem.Module & ")"')]),
           empty_label("lblCountersEmpty_Db", "conContent_Db", "No operations figures are available yet. The first refresh runs within 30 minutes of the maintenance flow being turned on.", "CountRows(colCounters) = 0")]
@@ -406,7 +406,7 @@ def build_screens():
            "Fields stack one per row; buttons wrap.", "Fields in two columns.", "Fields in two columns inside a card.", shell("Lv", "New leave request", "CalendarAdd", lv))
 
     # ================================================================== My requests
-    rq = [Ctl("rdoType_Rq", "Radio", "conContent_Rq", "Input", "Horizontal on tablet and desktop", "", [("Items", '["Leave requests", "Expense claims", "Documents"]'), ("Default", '"Leave requests"'), ("Layout", "If(App.Width < varBpPhone, Layout.Vertical, Layout.Horizontal)")]),
+    rq = [Ctl("rdoType_Rq", "Radio", "conContent_Rq", "Input", "Horizontal on tablet and desktop", "", [("Items", '["Leave requests", "Expense claims", "Documents"]'), ("Default", '"Leave requests"'), ("Layout", "If(App.Width < varBreakpointPhone, Layout.Vertical, Layout.Horizontal)")]),
           card("conLeave_Rq", "conContent_Rq", None, "", 'rdoType_Rq.Selected.Value = "Leave requests"'), heading("lblLeaveTitle_Rq", "conLeave_Rq", '"Leave requests"'),
           Ctl("galLeave_Rq", "Gallery (vertical)", "conLeave_Rq", "Gallery.List", "Height 440", "", [("Items", 'SortByColumns(colLeaveRequests, "StartDate", SortOrder.Descending)'), ("TemplateSize", "112"), ("WrapCount", WRAP2)]),
           Ctl("lblLeaveRef_Rq", "Label", "galLeave_Rq", "Label.Body", "template child", "", [("Text", 'ThisItem.Ref & " | " & ThisItem.LeaveType & " leave"')]),
@@ -457,7 +457,7 @@ def build_screens():
     # ================================================================== Approvals
     ap = [Ctl("lblIntro_Ap", "Label", "conContent_Ap", "Label.Body", "Full width", "", [("Text", '"Decisions are recorded in Microsoft Approvals: in the Outlook message, in the Approvals app in Microsoft Teams, or in Power Automate through Open Approvals. This list shows what is waiting for you."')]),
           card("conList_Ap", "conContent_Ap"), heading("lblListTitle_Ap", "conList_Ap", '"Awaiting your decision (" & CountRows(colApprovals) & ")"'),
-          Ctl("galApprovals_Ap", "Gallery (vertical)", "conList_Ap", "Gallery.List", "Height 400 phone, 480 otherwise", "", [("Items", 'SortByColumns(colApprovals, "DueDate", SortOrder.Ascending)'), ("Height", "If(App.Width < varBpPhone, 400, 480)"), ("TemplateSize", "96"), ("WrapCount", WRAP2)]),
+          Ctl("galApprovals_Ap", "Gallery (vertical)", "conList_Ap", "Gallery.List", "Height 400 phone, 480 otherwise", "", [("Items", 'SortByColumns(colApprovals, "DueDate", SortOrder.Ascending)'), ("Height", "If(App.Width < varBreakpointPhone, 400, 480)"), ("TemplateSize", "96"), ("WrapCount", WRAP2)]),
           Ctl("lblApprovalRef_Ap", "Label", "galApprovals_Ap", "Label.Body", "template child", "", [("Text", 'ThisItem.Module & " | " & ThisItem.Ref & " | " & ThisItem.Stage & " decision"')]),
           Ctl("lblApprovalSummary_Ap", "Label", "galApprovals_Ap", "Label.Caption", "template child", "", [("Text", 'ThisItem.SubmitterEmail & " | " & ThisItem.Summary')]),
           Ctl("lblApprovalDue_Ap", "Label", "galApprovals_Ap", "Label.Status", "template child", "", [("Text", '"Escalates on " & Text(ThisItem.DueDate, %s)' % DATE), ("Color", "If(ThisItem.DueDate <= DateAdd(varToday, 2, TimeUnit.Days), varTheme.Warning, varTheme.Subtle)")]),
@@ -842,9 +842,9 @@ def onstart():
     first = ['// 1. Data source switch. Single configuration point: "SharePoint" (default) or "Dataverse".', 'Set(varDataSource, "SharePoint");'] if MODE == "ALL" else \
             ["// 1. Data source: %s. This build has no data source switch." % sel("", "SharePoint Online", "Microsoft Dataverse")]
     return lines(*first,
-                 "// 2. Responsive breakpoints (pixels).", "Set(varBpPhone, %d);" % BP_PHONE, "Set(varBpTablet, %d);" % BP_TABLET,
+                 "// 2. Responsive breakpoints (pixels).", "Set(varBreakpointPhone, %d);" % BP_PHONE, "Set(varBreakpointTablet, %d);" % BP_TABLET,
                  "// 3. Fluent design tokens: 4 px spacing grid and one accent colour.",
-                 "Set(varSp, {XS: 4, S: 8, M: 12, L: 16, XL: 24});",
+                 "Set(varSpacing, {XS: 4, S: 8, M: 12, L: 16, XL: 24});",
                  'Set(varTheme, {Accent: ColorValue("#0F6CBD"), AccentHover: ColorValue("#115EA3"), AccentPressed: ColorValue("#0C3B5E"), Text: ColorValue("#242424"), Subtle: ColorValue("#616161"), Surface: ColorValue("#FFFFFF"), Background: ColorValue("#F5F5F5"), Stroke: ColorValue("#E0E0E0"), StrokeAccessible: ColorValue("#616161"), Danger: ColorValue("#B10E1C"), Success: ColorValue("#107C10"), Warning: ColorValue("#BC4B09"), Radius: 8, RadiusSmall: 4});',
                  "// 4. Signed-in user and directory manager (read-only approver; never typed by the user).",
                  "Set(varUserEmail, Lower(User().Email));", "Set(varUserName, User().FullName);", "Set(varToday, Today());",
@@ -875,32 +875,32 @@ def onstart():
 # ------------------------------------------------------------------ presets
 PRESETS = [
     ("Root", [("Fill", "varTheme.Background"), ("LayoutDirection", "LayoutDirection.Vertical"), ("LayoutGap", "0")]),
-    ("Header", [("Fill", "varTheme.Surface"), ("DropShadow", "DropShadow.Light"), ("Height", "56"), ("LayoutAlignItems", "LayoutAlignItems.Center"), ("LayoutGap", "varSp.M"), ("PaddingLeft", "varSp.L"), ("PaddingRight", "varSp.L")]),
+    ("Header", [("Fill", "varTheme.Surface"), ("DropShadow", "DropShadow.Light"), ("Height", "56"), ("LayoutAlignItems", "LayoutAlignItems.Center"), ("LayoutGap", "varSpacing.M"), ("PaddingLeft", "varSpacing.L"), ("PaddingRight", "varSpacing.L")]),
     ("Shell", [("LayoutDirection", "LayoutDirection.Horizontal"), ("FillPortions", "1"), ("LayoutGap", "0")]),
-    ("Content", [("FillPortions", "1"), ("LayoutDirection", "LayoutDirection.Vertical"), ("LayoutGap", "varSp.L"), ("LayoutOverflowY", "LayoutOverflow.Scroll"), ("PaddingTop", PAD), ("PaddingBottom", PAD), ("PaddingLeft", PAD), ("PaddingRight", PAD)]),
-    ("Card", [("Fill", "varTheme.Surface"), ("DropShadow", "DropShadow.Regular"), ("RadiusTopLeft", "varTheme.Radius"), ("RadiusTopRight", "varTheme.Radius"), ("RadiusBottomLeft", "varTheme.Radius"), ("RadiusBottomRight", "varTheme.Radius"), ("PaddingTop", "varSp.L"), ("PaddingBottom", "varSp.L"), ("PaddingLeft", "varSp.L"), ("PaddingRight", "varSp.L"), ("LayoutGap", "varSp.S"), ("LayoutDirection", "LayoutDirection.Vertical"), ("Width", "Parent.Width")]),
-    ("Wrap", [("LayoutDirection", "LayoutDirection.Horizontal"), ("LayoutWrap", "true"), ("LayoutGap", "varSp.L"), ("Width", "Parent.Width")]),
-    ("Row", [("LayoutDirection", "LayoutDirection.Horizontal"), ("LayoutWrap", "true"), ("LayoutGap", "varSp.S"), ("LayoutAlignItems", "LayoutAlignItems.Center")]),
-    ("Field", [("LayoutDirection", "LayoutDirection.Vertical"), ("LayoutGap", "varSp.XS")]),
+    ("Content", [("FillPortions", "1"), ("LayoutDirection", "LayoutDirection.Vertical"), ("LayoutGap", "varSpacing.L"), ("LayoutOverflowY", "LayoutOverflow.Scroll"), ("PaddingTop", PAD), ("PaddingBottom", PAD), ("PaddingLeft", PAD), ("PaddingRight", PAD)]),
+    ("Card", [("Fill", "varTheme.Surface"), ("DropShadow", "DropShadow.Regular"), ("RadiusTopLeft", "varTheme.Radius"), ("RadiusTopRight", "varTheme.Radius"), ("RadiusBottomLeft", "varTheme.Radius"), ("RadiusBottomRight", "varTheme.Radius"), ("PaddingTop", "varSpacing.L"), ("PaddingBottom", "varSpacing.L"), ("PaddingLeft", "varSpacing.L"), ("PaddingRight", "varSpacing.L"), ("LayoutGap", "varSpacing.S"), ("LayoutDirection", "LayoutDirection.Vertical"), ("Width", "Parent.Width")]),
+    ("Wrap", [("LayoutDirection", "LayoutDirection.Horizontal"), ("LayoutWrap", "true"), ("LayoutGap", "varSpacing.L"), ("Width", "Parent.Width")]),
+    ("Row", [("LayoutDirection", "LayoutDirection.Horizontal"), ("LayoutWrap", "true"), ("LayoutGap", "varSpacing.S"), ("LayoutAlignItems", "LayoutAlignItems.Center")]),
+    ("Field", [("LayoutDirection", "LayoutDirection.Vertical"), ("LayoutGap", "varSpacing.XS")]),
     ("Label.Title", [("Font", "Font.'Segoe UI'"), ("FontWeight", "FontWeight.Semibold"), ("Size", "20"), ("Color", "varTheme.Text")]),
     ("Label.Heading", [("Font", "Font.'Segoe UI'"), ("FontWeight", "FontWeight.Semibold"), ("Size", "16"), ("Color", "varTheme.Text")]),
     ("Label.Body", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Color", "varTheme.Text")]),
-    ("Label.ReadOnly", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Color", "varTheme.Text"), ("Fill", "varTheme.Background"), ("PaddingLeft", "varSp.S"), ("Height", "If(App.Width < varBpPhone, 44, 40)"), ("Width", "Parent.Width")]),
+    ("Label.ReadOnly", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Color", "varTheme.Text"), ("Fill", "varTheme.Background"), ("PaddingLeft", "varSpacing.S"), ("Height", "If(App.Width < varBreakpointPhone, 44, 40)"), ("Width", "Parent.Width")]),
     ("Label.Caption", [("Font", "Font.'Segoe UI'"), ("Size", "12"), ("Color", "varTheme.Subtle")]),
     ("Label.Metric", [("Font", "Font.'Segoe UI'"), ("FontWeight", "FontWeight.Semibold"), ("Size", "28"), ("Color", "varTheme.Accent")]),
     ("Label.Status", [("Font", "Font.'Segoe UI'"), ("FontWeight", "FontWeight.Semibold"), ("Size", "12")]),
     ("Label.Error", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Color", "varTheme.Danger")]),
-    ("Button.Primary", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Fill", "varTheme.Accent"), ("Color", "varTheme.Surface"), ("HoverFill", "varTheme.AccentHover"), ("PressedFill", "varTheme.AccentPressed"), ("BorderThickness", "0"), ("RadiusTopLeft", "varTheme.RadiusSmall"), ("RadiusTopRight", "varTheme.RadiusSmall"), ("RadiusBottomLeft", "varTheme.RadiusSmall"), ("RadiusBottomRight", "varTheme.RadiusSmall"), ("Height", "If(App.Width < varBpPhone, 44, 40)"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2")]),
-    ("Button.Secondary", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Fill", "varTheme.Surface"), ("Color", "varTheme.Accent"), ("BorderColor", "varTheme.Accent"), ("BorderThickness", "1"), ("HoverFill", "ColorFade(varTheme.Accent, 90%)"), ("PressedFill", "ColorFade(varTheme.Accent, 80%)"), ("RadiusTopLeft", "varTheme.RadiusSmall"), ("RadiusTopRight", "varTheme.RadiusSmall"), ("RadiusBottomLeft", "varTheme.RadiusSmall"), ("RadiusBottomRight", "varTheme.RadiusSmall"), ("Height", "If(App.Width < varBpPhone, 44, 40)"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2")]),
-    ("Button.Subtle", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Fill", "RGBA(0, 0, 0, 0)"), ("Color", "varTheme.Accent"), ("BorderThickness", "0"), ("HoverFill", "ColorFade(varTheme.Accent, 90%)"), ("PressedFill", "ColorFade(varTheme.Accent, 80%)"), ("Height", "If(App.Width < varBpPhone, 44, 40)"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2")]),
-    ("Button.Danger", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Fill", "varTheme.Danger"), ("Color", "varTheme.Surface"), ("HoverFill", "ColorFade(varTheme.Danger, -10%)"), ("PressedFill", "ColorFade(varTheme.Danger, -20%)"), ("BorderThickness", "0"), ("RadiusTopLeft", "varTheme.RadiusSmall"), ("RadiusTopRight", "varTheme.RadiusSmall"), ("RadiusBottomLeft", "varTheme.RadiusSmall"), ("RadiusBottomRight", "varTheme.RadiusSmall"), ("Height", "If(App.Width < varBpPhone, 44, 40)"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2")]),
-    ("Input", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Color", "varTheme.Text"), ("Fill", "varTheme.Surface"), ("BorderColor", "varTheme.StrokeAccessible"), ("HoverBorderColor", "varTheme.Accent"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2"), ("BorderThickness", "1"), ("Height", "If(App.Width < varBpPhone, 44, 40)"), ("RadiusTopLeft", "varTheme.RadiusSmall"), ("RadiusTopRight", "varTheme.RadiusSmall"), ("RadiusBottomLeft", "varTheme.RadiusSmall"), ("RadiusBottomRight", "varTheme.RadiusSmall"), ("Width", "Parent.Width")]),
-    ("Input.Attachment", [("Width", "Parent.Width"), ("Height", "If(App.Width < varBpPhone, 120, 96)")]),
-    ("Input.Check", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Color", "varTheme.Text"), ("CheckboxBorderColor", "varTheme.StrokeAccessible"), ("CheckmarkFill", "varTheme.Surface"), ("CheckboxBackgroundFill", "If(Self.Value, varTheme.Accent, varTheme.Surface)"), ("Height", "If(App.Width < varBpPhone, 56, 44)"), ("Width", "Parent.Width")]),
-    ("Gallery.List", [("Width", "Parent.Width"), ("TemplateFill", "varTheme.Surface"), ("TemplatePadding", "varSp.S"), ("ShowScrollbar", "true")]),
-    ("Gallery.Cards", [("Width", "Parent.Width"), ("TemplateFill", "varTheme.Surface"), ("TemplatePadding", "varSp.S")]),
-    ("Nav.Side", [("Fill", "varTheme.Surface"), ("TemplatePadding", "varSp.S")]),
-    ("Nav.Bottom", [("Fill", "varTheme.Surface"), ("Height", "56"), ("Width", "Parent.Width"), ("TemplatePadding", "varSp.S"), ("TemplateFill", "RGBA(0, 0, 0, 0)")]),
+    ("Button.Primary", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Fill", "varTheme.Accent"), ("Color", "varTheme.Surface"), ("HoverFill", "varTheme.AccentHover"), ("PressedFill", "varTheme.AccentPressed"), ("BorderThickness", "0"), ("RadiusTopLeft", "varTheme.RadiusSmall"), ("RadiusTopRight", "varTheme.RadiusSmall"), ("RadiusBottomLeft", "varTheme.RadiusSmall"), ("RadiusBottomRight", "varTheme.RadiusSmall"), ("Height", "If(App.Width < varBreakpointPhone, 44, 40)"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2")]),
+    ("Button.Secondary", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Fill", "varTheme.Surface"), ("Color", "varTheme.Accent"), ("BorderColor", "varTheme.Accent"), ("BorderThickness", "1"), ("HoverFill", "ColorFade(varTheme.Accent, 90%)"), ("PressedFill", "ColorFade(varTheme.Accent, 80%)"), ("RadiusTopLeft", "varTheme.RadiusSmall"), ("RadiusTopRight", "varTheme.RadiusSmall"), ("RadiusBottomLeft", "varTheme.RadiusSmall"), ("RadiusBottomRight", "varTheme.RadiusSmall"), ("Height", "If(App.Width < varBreakpointPhone, 44, 40)"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2")]),
+    ("Button.Subtle", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Fill", "RGBA(0, 0, 0, 0)"), ("Color", "varTheme.Accent"), ("BorderThickness", "0"), ("HoverFill", "ColorFade(varTheme.Accent, 90%)"), ("PressedFill", "ColorFade(varTheme.Accent, 80%)"), ("Height", "If(App.Width < varBreakpointPhone, 44, 40)"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2")]),
+    ("Button.Danger", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Fill", "varTheme.Danger"), ("Color", "varTheme.Surface"), ("HoverFill", "ColorFade(varTheme.Danger, -10%)"), ("PressedFill", "ColorFade(varTheme.Danger, -20%)"), ("BorderThickness", "0"), ("RadiusTopLeft", "varTheme.RadiusSmall"), ("RadiusTopRight", "varTheme.RadiusSmall"), ("RadiusBottomLeft", "varTheme.RadiusSmall"), ("RadiusBottomRight", "varTheme.RadiusSmall"), ("Height", "If(App.Width < varBreakpointPhone, 44, 40)"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2")]),
+    ("Input", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Color", "varTheme.Text"), ("Fill", "varTheme.Surface"), ("BorderColor", "varTheme.StrokeAccessible"), ("HoverBorderColor", "varTheme.Accent"), ("FocusedBorderColor", "varTheme.AccentPressed"), ("FocusedBorderThickness", "2"), ("BorderThickness", "1"), ("Height", "If(App.Width < varBreakpointPhone, 44, 40)"), ("RadiusTopLeft", "varTheme.RadiusSmall"), ("RadiusTopRight", "varTheme.RadiusSmall"), ("RadiusBottomLeft", "varTheme.RadiusSmall"), ("RadiusBottomRight", "varTheme.RadiusSmall"), ("Width", "Parent.Width")]),
+    ("Input.Attachment", [("Width", "Parent.Width"), ("Height", "If(App.Width < varBreakpointPhone, 120, 96)")]),
+    ("Input.Check", [("Font", "Font.'Segoe UI'"), ("Size", "14"), ("Color", "varTheme.Text"), ("CheckboxBorderColor", "varTheme.StrokeAccessible"), ("CheckmarkFill", "varTheme.Surface"), ("CheckboxBackgroundFill", "If(Self.Value, varTheme.Accent, varTheme.Surface)"), ("Height", "If(App.Width < varBreakpointPhone, 56, 44)"), ("Width", "Parent.Width")]),
+    ("Gallery.List", [("Width", "Parent.Width"), ("TemplateFill", "varTheme.Surface"), ("TemplatePadding", "varSpacing.S"), ("ShowScrollbar", "true")]),
+    ("Gallery.Cards", [("Width", "Parent.Width"), ("TemplateFill", "varTheme.Surface"), ("TemplatePadding", "varSpacing.S")]),
+    ("Nav.Side", [("Fill", "varTheme.Surface"), ("TemplatePadding", "varSpacing.S")]),
+    ("Nav.Bottom", [("Fill", "varTheme.Surface"), ("Height", "56"), ("Width", "Parent.Width"), ("TemplatePadding", "varSpacing.S"), ("TemplateFill", "RGBA(0, 0, 0, 0)")]),
     ("Icon.Header", [("Width", "24"), ("Height", "24")]), ("Icon.Nav", [("Width", "24"), ("Height", "24")]), ("Icon.Action", [("Width", "20"), ("Height", "20")]),
     ("Icon.Card", [("Width", "24"), ("Height", "24")]),
     ("Hidden", [("Visible", "false")]),
@@ -1028,14 +1028,14 @@ def generate():
     w()
     w("### 4.1 Breakpoints")
     w()
-    w("| Breakpoint | Width | Navigation | Cards | Forms |\n|---|---|---|---|---|\n| Phone | `App.Width < varBpPhone` (%d) | Bottom navigation, five primary items, 56 px | 1 column | 1 column |\n"
-      "| Tablet | %d to %d | Navigation rail, icons only, 64 px | 2 columns | 2 columns |\n| Desktop | `App.Width >= varBpTablet` (%d) | Navigation rail with labels, 240 px | 3 columns | 2 columns |" % (BP_PHONE, BP_PHONE, BP_TABLET - 1, BP_TABLET))
+    w("| Breakpoint | Width | Navigation | Cards | Forms |\n|---|---|---|---|---|\n| Phone | `App.Width < varBreakpointPhone` (%d) | Bottom navigation, five primary items, 56 px | 1 column | 1 column |\n"
+      "| Tablet | %d to %d | Navigation rail, icons only, 64 px | 2 columns | 2 columns |\n| Desktop | `App.Width >= varBreakpointTablet` (%d) | Navigation rail with labels, 240 px | 3 columns | 2 columns |" % (BP_PHONE, BP_PHONE, BP_TABLET - 1, BP_TABLET))
     w()
     w("### 4.2 Layout rules")
     w()
     w("- Every screen uses a **vertical container** root (`conRoot_<suffix>`) with a **horizontal container** header, a **horizontal container** shell (navigation plus content) and the phone bottom navigation. No main layout control uses X or Y.")
     w("- Content is a scrolling **vertical container**. Card groups are **horizontal containers** with `LayoutWrap = true` and a width formula per breakpoint (`COLS3`, `COLS2`).")
-    w("- Padding and gaps use the 4 px grid only: 4, 8, 12, 16, 24 (`varSp`). Gallery columns use `WrapCount` per breakpoint.")
+    w("- Padding and gaps use the 4 px grid only: 4, 8, 12, 16, 24 (`varSpacing`). Gallery columns use `WrapCount` per breakpoint.")
     w("- On phone the bottom navigation shows the five primary items; the other screens are reached from Home, section Common tasks.")
     w()
     w("`COLS3`:")
@@ -1045,7 +1045,7 @@ def generate():
     w()
     w("### 4.3 Fluent design tokens")
     w()
-    w("All tokens live in `varTheme` and `varSp` (see `App.OnStart`). No control uses a literal colour, size or spacing outside this table.")
+    w("All tokens live in `varTheme` and `varSpacing` (see `App.OnStart`). No control uses a literal colour, size or spacing outside this table.")
     w()
     w("| Token | Hex | Role |\n|---|---|---|")
     for t_, h_, r_ in [("Accent", "#0F6CBD", "Brand foreground, primary button, metrics, selected navigation"), ("AccentHover", "#115EA3", "Primary button hover"),
@@ -1058,7 +1058,7 @@ def generate():
     w("| Fluent style | Size / line | Weight | Preset |\n|---|---|---|---|\n| Title 2 | 28 / 36 | Semibold | `Label.Metric` |\n| Subtitle 1 | 20 / 28 | Semibold | `Label.Title` |\n"
       "| Subtitle 2 | 16 / 22 | Semibold | `Label.Heading` |\n| Body 1 | 14 / 20 | Regular | `Label.Body`, `Label.ReadOnly`, buttons, inputs |\n| Caption 1 | 12 / 16 | Regular | `Label.Caption`, `Label.Status` |")
     w()
-    w("| Token | Value |\n|---|---|\n| Spacing | `varSp`: XS 4, S 8, M 12, L 16, XL 24 |\n| Corner radius | 8 cards, 4 buttons and inputs |\n| Stroke width | 1 default, 2 focus |\n"
+    w("| Token | Value |\n|---|---|\n| Spacing | `varSpacing`: XS 4, S 8, M 12, L 16, XL 24 |\n| Corner radius | 8 cards, 4 buttons and inputs |\n| Stroke width | 1 default, 2 focus |\n"
       "| Elevation | `DropShadow.Light` header, `DropShadow.Regular` cards, none for navigation and inputs |\n| Icon size | 24 px navigation, header, cards; 20 px actions |\n| Motion | `ScreenTransition.None` |")
     w()
     w("### 4.4 Component choice")

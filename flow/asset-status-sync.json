@@ -419,12 +419,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -538,7 +538,11 @@
                           "id": "@triggerOutputs()?['body/ID']",
                           "item/EelpAssignmentStatus/Value": "Error",
                           "item/EelpAuditNote": "Asset @{triggerOutputs()?['body/EelpAssetTag']} already has an active assignment. Return it before assigning it again.",
-                          "item/EelpCorrelationId": "@{workflow()?['run']?['name']}"
+                          "item/EelpCorrelationId": "@{workflow()?['run']?['name']}",
+                          "item/Title": "@triggerOutputs()?['body/Title']",
+                          "item/EelpAssetTag": "@triggerOutputs()?['body/EelpAssetTag']",
+                          "item/EelpAssigneeEmail": "@triggerOutputs()?['body/EelpAssigneeEmail']",
+                          "item/EelpAssignedDate": "@triggerOutputs()?['body/EelpAssignedDate']"
                         },
                         "authentication": "@parameters('$authentication')"
                       }
@@ -581,7 +585,10 @@
                                 "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                 "table": "@parameters('EELP List Assets (eelp_ListAssets)')",
                                 "id": "@first(body('Get_Asset')?['value'])?['ID']",
-                                "item/EelpAssetStatus/Value": "@{outputs('Compose_Target_Status')}"
+                                "item/EelpAssetStatus/Value": "@{outputs('Compose_Target_Status')}",
+                                "item/Title": "@first(body('Get_Asset')?['value'])?['Title']",
+                                "item/EelpAssetName": "@first(body('Get_Asset')?['value'])?['EelpAssetName']",
+                                "item/EelpAssetCategory/Value": "@{first(body('Get_Asset')?['value'])?['EelpAssetCategory']?['Value']}"
                               },
                               "authentication": "@parameters('$authentication')"
                             }
@@ -712,7 +719,12 @@
                                 "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                 "table": "@parameters('EELP List Asset Assignments (eelp_ListAssetAssignments)')",
                                 "id": "@triggerOutputs()?['body/ID']",
-                                "item/EelpCorrelationId": "@{workflow()?['run']?['name']}"
+                                "item/EelpCorrelationId": "@{workflow()?['run']?['name']}",
+                                "item/Title": "@triggerOutputs()?['body/Title']",
+                                "item/EelpAssetTag": "@triggerOutputs()?['body/EelpAssetTag']",
+                                "item/EelpAssigneeEmail": "@triggerOutputs()?['body/EelpAssigneeEmail']",
+                                "item/EelpAssignedDate": "@triggerOutputs()?['body/EelpAssignedDate']",
+                                "item/EelpAssignmentStatus/Value": "@{triggerOutputs()?['body/EelpAssignmentStatus/Value']}"
                               },
                               "authentication": "@parameters('$authentication')"
                             },
@@ -793,7 +805,11 @@
                         "id": "@triggerOutputs()?['body/ID']",
                         "item/EelpAssignmentStatus/Value": "Error",
                         "item/EelpAuditNote": "Asset tag @{triggerOutputs()?['body/EelpAssetTag']} does not exist in the asset register.",
-                        "item/EelpCorrelationId": "@{workflow()?['run']?['name']}"
+                        "item/EelpCorrelationId": "@{workflow()?['run']?['name']}",
+                        "item/Title": "@triggerOutputs()?['body/Title']",
+                        "item/EelpAssetTag": "@triggerOutputs()?['body/EelpAssetTag']",
+                        "item/EelpAssigneeEmail": "@triggerOutputs()?['body/EelpAssigneeEmail']",
+                        "item/EelpAssignedDate": "@triggerOutputs()?['body/EelpAssignedDate']"
                       },
                       "authentication": "@parameters('$authentication')"
                     }
@@ -808,7 +824,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }
@@ -836,7 +852,11 @@
                   "table": "@parameters('EELP List Asset Assignments (eelp_ListAssetAssignments)')",
                   "id": "@triggerOutputs()?['body/ID']",
                   "item/EelpAssignmentStatus/Value": "Error",
-                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified."
+                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified.",
+                  "item/Title": "@triggerOutputs()?['body/Title']",
+                  "item/EelpAssetTag": "@triggerOutputs()?['body/EelpAssetTag']",
+                  "item/EelpAssigneeEmail": "@triggerOutputs()?['body/EelpAssigneeEmail']",
+                  "item/EelpAssignedDate": "@triggerOutputs()?['body/EelpAssignedDate']"
                 },
                 "authentication": "@parameters('$authentication')"
               },

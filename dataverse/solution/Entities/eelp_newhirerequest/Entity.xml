@@ -203,7 +203,7 @@
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
           <Format>text</Format><MaxLength>4000</MaxLength>
-          <displaynames><displayname description="Decision Comment" languagecode="1033" /></displaynames>
+          <displaynames><displayname description="Approval Comment" languagecode="1033" /></displaynames>
         </attribute>
         <attribute PhysicalName="eelp_DecisionBy">
           <Type>nvarchar</Type>

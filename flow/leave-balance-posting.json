@@ -419,12 +419,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -526,7 +526,15 @@
                               "id": "@triggerOutputs()?['body/ID']",
                               "item/EelpTransactionStatus/Value": "Posted",
                               "item/EelpRemainingAfter": "@float(first(body('Get_Balance')?['value'])?['EelpRemainingDays'])",
-                              "item/EelpAuditNote": "The balance already contained this transaction; status completed after a retry on @{utcNow()}."
+                              "item/EelpAuditNote": "The balance already contained this transaction; status completed after a retry on @{utcNow()}.",
+                              "item/Title": "@body('Get_Entry')?['Title']",
+                              "item/EelpIdempotencyKey": "@body('Get_Entry')?['EelpIdempotencyKey']",
+                              "item/EelpRequestRef": "@body('Get_Entry')?['EelpRequestRef']",
+                              "item/EelpEmployeeEmail": "@body('Get_Entry')?['EelpEmployeeEmail']",
+                              "item/EelpLeaveType/Value": "@{body('Get_Entry')?['EelpLeaveType']?['Value']}",
+                              "item/EelpBalanceYear": "@body('Get_Entry')?['EelpBalanceYear']",
+                              "item/EelpTransactionType/Value": "@{body('Get_Entry')?['EelpTransactionType']?['Value']}",
+                              "item/EelpDaysDelta": "@body('Get_Entry')?['EelpDaysDelta']"
                             },
                             "authentication": "@parameters('$authentication')"
                           }
@@ -560,7 +568,11 @@
                                     "item/EelpRemainingDays": "@max(0, add(float(first(body('Get_Balance')?['value'])?['EelpRemainingDays']), float(body('Get_Entry')?['EelpDaysDelta'])))",
                                     "item/EelpUsedDays": "@if(equals(body('Get_Entry')?['EelpTransactionType']?['Value'], 'Adjustment'), float(first(body('Get_Balance')?['value'])?['EelpUsedDays']), max(0, sub(float(first(body('Get_Balance')?['value'])?['EelpUsedDays']), float(body('Get_Entry')?['EelpDaysDelta']))))",
                                     "item/EelpEntitledDays": "@if(equals(body('Get_Entry')?['EelpTransactionType']?['Value'], 'Adjustment'), add(float(first(body('Get_Balance')?['value'])?['EelpEntitledDays']), float(body('Get_Entry')?['EelpDaysDelta'])), float(first(body('Get_Balance')?['value'])?['EelpEntitledDays']))",
-                                    "item/EelpAppliedKeys": "@concat(coalesce(first(body('Get_Balance')?['value'])?['EelpAppliedKeys'], ''), concat('|', body('Get_Entry')?['EelpIdempotencyKey'], '|'))"
+                                    "item/EelpAppliedKeys": "@concat(coalesce(first(body('Get_Balance')?['value'])?['EelpAppliedKeys'], ''), concat('|', body('Get_Entry')?['EelpIdempotencyKey'], '|'))",
+                                    "item/Title": "@first(body('Get_Balance')?['value'])?['Title']",
+                                    "item/EelpEmployeeEmail": "@first(body('Get_Balance')?['value'])?['EelpEmployeeEmail']",
+                                    "item/EelpLeaveType/Value": "@{first(body('Get_Balance')?['value'])?['EelpLeaveType']?['Value']}",
+                                    "item/EelpBalanceYear": "@first(body('Get_Balance')?['value'])?['EelpBalanceYear']"
                                   },
                                   "authentication": "@parameters('$authentication')"
                                 },
@@ -587,7 +599,15 @@
                                     "id": "@triggerOutputs()?['body/ID']",
                                     "item/EelpTransactionStatus/Value": "Posted",
                                     "item/EelpRemainingAfter": "@max(0, add(float(first(body('Get_Balance')?['value'])?['EelpRemainingDays']), float(body('Get_Entry')?['EelpDaysDelta'])))",
-                                    "item/EelpAuditNote": "Posted on @{utcNow()} by run @{workflow()?['run']?['name']}."
+                                    "item/EelpAuditNote": "Posted on @{utcNow()} by run @{workflow()?['run']?['name']}.",
+                                    "item/Title": "@body('Get_Entry')?['Title']",
+                                    "item/EelpIdempotencyKey": "@body('Get_Entry')?['EelpIdempotencyKey']",
+                                    "item/EelpRequestRef": "@body('Get_Entry')?['EelpRequestRef']",
+                                    "item/EelpEmployeeEmail": "@body('Get_Entry')?['EelpEmployeeEmail']",
+                                    "item/EelpLeaveType/Value": "@{body('Get_Entry')?['EelpLeaveType']?['Value']}",
+                                    "item/EelpBalanceYear": "@body('Get_Entry')?['EelpBalanceYear']",
+                                    "item/EelpTransactionType/Value": "@{body('Get_Entry')?['EelpTransactionType']?['Value']}",
+                                    "item/EelpDaysDelta": "@body('Get_Entry')?['EelpDaysDelta']"
                                   },
                                   "authentication": "@parameters('$authentication')"
                                 },
@@ -620,7 +640,15 @@
                                       "table": "@parameters('EELP List Leave Balance Transactions (eelp_ListLeaveBalanceTransactions)')",
                                       "id": "@triggerOutputs()?['body/ID']",
                                       "item/EelpTransactionStatus/Value": "Rejected",
-                                      "item/EelpAuditNote": "Insufficient balance at posting: @{float(first(body('Get_Balance')?['value'])?['EelpRemainingDays'])} working days remaining, @{mul(-1, float(body('Get_Entry')?['EelpDaysDelta']))} requested. No change was made."
+                                      "item/EelpAuditNote": "Insufficient balance at posting: @{float(first(body('Get_Balance')?['value'])?['EelpRemainingDays'])} working days remaining, @{mul(-1, float(body('Get_Entry')?['EelpDaysDelta']))} requested. No change was made.",
+                                      "item/Title": "@body('Get_Entry')?['Title']",
+                                      "item/EelpIdempotencyKey": "@body('Get_Entry')?['EelpIdempotencyKey']",
+                                      "item/EelpRequestRef": "@body('Get_Entry')?['EelpRequestRef']",
+                                      "item/EelpEmployeeEmail": "@body('Get_Entry')?['EelpEmployeeEmail']",
+                                      "item/EelpLeaveType/Value": "@{body('Get_Entry')?['EelpLeaveType']?['Value']}",
+                                      "item/EelpBalanceYear": "@body('Get_Entry')?['EelpBalanceYear']",
+                                      "item/EelpTransactionType/Value": "@{body('Get_Entry')?['EelpTransactionType']?['Value']}",
+                                      "item/EelpDaysDelta": "@body('Get_Entry')?['EelpDaysDelta']"
                                     },
                                     "authentication": "@parameters('$authentication')"
                                   },
@@ -684,7 +712,14 @@
                                           "table": "@parameters('EELP List Leave Requests (eelp_ListLeaveRequests)')",
                                           "id": "@first(body('Get_Request_For_Entry')?['value'])?['ID']",
                                           "item/EelpLeaveStatus/Value": "Error",
-                                          "item/EelpAuditNote": "Approved, but the balance was insufficient when the deduction was posted. Human Resources must review the request."
+                                          "item/EelpAuditNote": "Approved, but the balance was insufficient when the deduction was posted. Human Resources must review the request.",
+                                          "item/Title": "@first(body('Get_Request_For_Entry')?['value'])?['Title']",
+                                          "item/EelpEmployeeEmail": "@first(body('Get_Request_For_Entry')?['value'])?['EelpEmployeeEmail']",
+                                          "item/EelpLeaveType/Value": "@{first(body('Get_Request_For_Entry')?['value'])?['EelpLeaveType']?['Value']}",
+                                          "item/EelpLeaveStart": "@first(body('Get_Request_For_Entry')?['value'])?['EelpLeaveStart']",
+                                          "item/EelpLeaveEnd": "@first(body('Get_Request_For_Entry')?['value'])?['EelpLeaveEnd']",
+                                          "item/EelpDays": "@first(body('Get_Request_For_Entry')?['value'])?['EelpDays']",
+                                          "item/EelpManagerEmail": "@first(body('Get_Request_For_Entry')?['value'])?['EelpManagerEmail']"
                                         },
                                         "authentication": "@parameters('$authentication')"
                                       }
@@ -757,7 +792,15 @@
                             "table": "@parameters('EELP List Leave Balance Transactions (eelp_ListLeaveBalanceTransactions)')",
                             "id": "@triggerOutputs()?['body/ID']",
                             "item/EelpTransactionStatus/Value": "Error",
-                            "item/EelpAuditNote": "No Leave Balances record exists for this employee, leave type and year."
+                            "item/EelpAuditNote": "No Leave Balances record exists for this employee, leave type and year.",
+                            "item/Title": "@body('Get_Entry')?['Title']",
+                            "item/EelpIdempotencyKey": "@body('Get_Entry')?['EelpIdempotencyKey']",
+                            "item/EelpRequestRef": "@body('Get_Entry')?['EelpRequestRef']",
+                            "item/EelpEmployeeEmail": "@body('Get_Entry')?['EelpEmployeeEmail']",
+                            "item/EelpLeaveType/Value": "@{body('Get_Entry')?['EelpLeaveType']?['Value']}",
+                            "item/EelpBalanceYear": "@body('Get_Entry')?['EelpBalanceYear']",
+                            "item/EelpTransactionType/Value": "@{body('Get_Entry')?['EelpTransactionType']?['Value']}",
+                            "item/EelpDaysDelta": "@body('Get_Entry')?['EelpDaysDelta']"
                           },
                           "authentication": "@parameters('$authentication')"
                         },
@@ -812,7 +855,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }
@@ -840,7 +883,15 @@
                   "table": "@parameters('EELP List Leave Balance Transactions (eelp_ListLeaveBalanceTransactions)')",
                   "id": "@triggerOutputs()?['body/ID']",
                   "item/EelpTransactionStatus/Value": "Error",
-                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified."
+                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified.",
+                  "item/Title": "@triggerOutputs()?['body/Title']",
+                  "item/EelpIdempotencyKey": "@triggerOutputs()?['body/EelpIdempotencyKey']",
+                  "item/EelpRequestRef": "@triggerOutputs()?['body/EelpRequestRef']",
+                  "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                  "item/EelpLeaveType/Value": "@{triggerOutputs()?['body/EelpLeaveType/Value']}",
+                  "item/EelpBalanceYear": "@triggerOutputs()?['body/EelpBalanceYear']",
+                  "item/EelpTransactionType/Value": "@{triggerOutputs()?['body/EelpTransactionType/Value']}",
+                  "item/EelpDaysDelta": "@triggerOutputs()?['body/EelpDaysDelta']"
                 },
                 "authentication": "@parameters('$authentication')"
               },

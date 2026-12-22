@@ -419,12 +419,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -464,7 +464,12 @@
                       "item/EelpFlowStage/Value": "In Review",
                       "item/EelpCorrelationId": "@{workflow()?['run']?['name']}",
                       "item/EelpRequestRef": "@{concat('VS-', triggerOutputs()?['body/ID'])}",
-                      "item/EelpRetentionDate": "@{addDays(triggerOutputs()?['body/EelpVisitDate'], int(parameters('EELP Visitor Retention Days (eelp_VisitorRetentionDays)')), 'yyyy-MM-dd')}"
+                      "item/EelpRetentionDate": "@{addDays(triggerOutputs()?['body/EelpVisitDate'], int(parameters('EELP Visitor Retention Days (eelp_VisitorRetentionDays)')), 'yyyy-MM-dd')}",
+                      "item/Title": "@triggerOutputs()?['body/Title']",
+                      "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
+                      "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
+                      "item/EelpVisitorStatus/Value": "@{triggerOutputs()?['body/EelpVisitorStatus/Value']}",
+                      "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
                     },
                     "authentication": "@parameters('$authentication')"
                   },
@@ -497,7 +502,11 @@
                             "id": "@triggerOutputs()?['body/ID']",
                             "item/EelpVisitorStatus/Value": "Error",
                             "item/EelpFlowStage/Value": "Finalized",
-                            "item/EelpAuditNote": "The privacy notice acknowledgement is missing. The visit cannot be confirmed."
+                            "item/EelpAuditNote": "The privacy notice acknowledgement is missing. The visit cannot be confirmed.",
+                            "item/Title": "@triggerOutputs()?['body/Title']",
+                            "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
+                            "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
+                            "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
                           },
                           "authentication": "@parameters('$authentication')"
                         },
@@ -569,7 +578,11 @@
                           "item/EelpFlowStage/Value": "Finalized",
                           "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
                           "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
-                          "item/EelpAuditNote": "Registered by the host on @{utcNow()}; no separate host confirmation is required."
+                          "item/EelpAuditNote": "Registered by the host on @{utcNow()}; no separate host confirmation is required.",
+                          "item/Title": "@triggerOutputs()?['body/Title']",
+                          "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
+                          "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
+                          "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -613,11 +626,11 @@
                             },
                             "runAfter": {}
                           },
-                          "Reset_Host_Queue_Ids": {
+                          "Reset_Host_Queue_Items": {
                             "type": "SetVariable",
                             "inputs": {
-                              "name": "varQueueIds",
-                              "value": "@createArray()"
+                              "name": "varQueueItems",
+                              "value": "@json('[]')"
                             },
                             "runAfter": {
                               "Reset_Host_Outcome": [
@@ -655,8 +668,8 @@
                                     "item/Title": "@{concat('VS-', triggerOutputs()?['body/ID'])}-HOST",
                                     "item/EelpSourceModule/Value": "Visitor",
                                     "item/EelpRequestRef": "@{concat('VS-', triggerOutputs()?['body/ID'])}",
-                                    "item/EelpSubmitterEmail": "@{toLower(triggerOutputs()?['body/Author/Email'])}",
-                                    "item/EelpApproverEmail": "@{toLower(trim(items('For_each_Host_Approver')))}",
+                                    "item/EelpSubmitterEmail": "@{toLower(coalesce(triggerOutputs()?['body/Author/Email'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                                    "item/EelpApproverEmail": "@{toLower(coalesce(toLower(trim(items('For_each_Host_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                                     "item/EelpApprovalStage/Value": "Host",
                                     "item/EelpQueueStatus/Value": "Submitted",
                                     "item/EelpQueueSummary": "Visit by @{triggerOutputs()?['body/Title']} (@{coalesce(triggerOutputs()?['body/EelpVisitorCompany'], 'no company stated')}) on @{triggerOutputs()?['body/EelpVisitDate']}: @{triggerOutputs()?['body/EelpVisitPurpose']}",
@@ -670,8 +683,14 @@
                               "Remember_Host_Queue_Item": {
                                 "type": "AppendToArrayVariable",
                                 "inputs": {
-                                  "name": "varQueueIds",
-                                  "value": "@body('Create_Host_Queue_Item')?['ID']"
+                                  "name": "varQueueItems",
+                                  "value": {
+                                    "id": "@body('Create_Host_Queue_Item')?['ID']",
+                                    "title": "@body('Create_Host_Queue_Item')?['Title']",
+                                    "requestRef": "@body('Create_Host_Queue_Item')?['EelpRequestRef']",
+                                    "submitter": "@body('Create_Host_Queue_Item')?['EelpSubmitterEmail']",
+                                    "approver": "@body('Create_Host_Queue_Item')?['EelpApproverEmail']"
+                                  }
                                 },
                                 "runAfter": {
                                   "Create_Host_Queue_Item": [
@@ -778,13 +797,13 @@
                               }
                             },
                             "runAfter": {
-                              "Reset_Host_Queue_Ids": [
+                              "Reset_Host_Queue_Items": [
                                 "Succeeded"
                               ]
                             }
                           },
                           "Start_Host_Approval": {
-                            "type": "OpenApiConnection",
+                            "type": "OpenApiConnectionWebhook",
                             "inputs": {
                               "retryPolicy": {
                                 "type": "none"
@@ -796,13 +815,13 @@
                               },
                               "parameters": {
                                 "approvalType": "Basic",
-                                "ApprovalCreationInput/title": "Visitor registration: @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']}",
-                                "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                                "ApprovalCreationInput/details": "**Visitor:** @{triggerOutputs()?['body/Title']}  \n**Company:** @{triggerOutputs()?['body/EelpVisitorCompany']}  \n**Visit date:** @{triggerOutputs()?['body/EelpVisitDate']}  \n**Purpose:** @{triggerOutputs()?['body/EelpVisitPurpose']}  \n**Registered by:** @{triggerOutputs()?['body/Author/Email']}",
-                                "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/ID']))}",
-                                "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                                "ApprovalCreationInput/enableNotifications": true,
-                                "ApprovalCreationInput/enableReassignment": false
+                                "WebhookApprovalCreationInput/title": "Visitor registration: @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']}",
+                                "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                                "WebhookApprovalCreationInput/details": "**Visitor:** @{triggerOutputs()?['body/Title']}  \n**Company:** @{triggerOutputs()?['body/EelpVisitorCompany']}  \n**Visit date:** @{triggerOutputs()?['body/EelpVisitDate']}  \n**Purpose:** @{triggerOutputs()?['body/EelpVisitPurpose']}  \n**Registered by:** @{triggerOutputs()?['body/Author/Email']}",
+                                "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/ID']))}",
+                                "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                                "WebhookApprovalCreationInput/enableNotifications": true,
+                                "WebhookApprovalCreationInput/enableReassignment": false
                               },
                               "authentication": "@parameters('$authentication')"
                             },
@@ -865,7 +884,7 @@
                           },
                           "Close_Host_Queue_Items": {
                             "type": "Foreach",
-                            "foreach": "@variables('varQueueIds')",
+                            "foreach": "@variables('varQueueItems')",
                             "runtimeConfiguration": {
                               "concurrency": {
                                 "repetitions": 1
@@ -890,7 +909,13 @@
                                   "parameters": {
                                     "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                     "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                    "id": "@items('Close_Host_Queue_Items')",
+                                    "id": "@items('Close_Host_Queue_Items')?['id']",
+                                    "item/Title": "@items('Close_Host_Queue_Items')?['title']",
+                                    "item/EelpSourceModule/Value": "Visitor",
+                                    "item/EelpRequestRef": "@items('Close_Host_Queue_Items')?['requestRef']",
+                                    "item/EelpSubmitterEmail": "@toLower(coalesce(items('Close_Host_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                    "item/EelpApproverEmail": "@toLower(coalesce(items('Close_Host_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                    "item/EelpApprovalStage/Value": "Host",
                                     "item/EelpQueueStatus/Value": "@{if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')}"
                                   },
                                   "authentication": "@parameters('$authentication')"
@@ -921,7 +946,7 @@
                             "actions": {
                               "Expire_Host_Queue_Items": {
                                 "type": "Foreach",
-                                "foreach": "@variables('varQueueIds')",
+                                "foreach": "@variables('varQueueItems')",
                                 "runtimeConfiguration": {
                                   "concurrency": {
                                     "repetitions": 1
@@ -946,7 +971,13 @@
                                       "parameters": {
                                         "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                         "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                        "id": "@items('Expire_Host_Queue_Items')",
+                                        "id": "@items('Expire_Host_Queue_Items')?['id']",
+                                        "item/Title": "@items('Expire_Host_Queue_Items')?['title']",
+                                        "item/EelpSourceModule/Value": "Visitor",
+                                        "item/EelpRequestRef": "@items('Expire_Host_Queue_Items')?['requestRef']",
+                                        "item/EelpSubmitterEmail": "@toLower(coalesce(items('Expire_Host_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                        "item/EelpApproverEmail": "@toLower(coalesce(items('Expire_Host_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                        "item/EelpApprovalStage/Value": "Host",
                                         "item/EelpQueueStatus/Value": "Expired"
                                       },
                                       "authentication": "@parameters('$authentication')"
@@ -1026,7 +1057,11 @@
                                 "item/EelpFlowStage/Value": "Finalized",
                                 "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
                                 "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
-                                "item/EelpAuditNote": "@{variables('varAuditNote')}"
+                                "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                "item/Title": "@triggerOutputs()?['body/Title']",
+                                "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
+                                "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
+                                "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
                               },
                               "authentication": "@parameters('$authentication')"
                             }
@@ -1066,7 +1101,11 @@
                                       "item/EelpFlowStage/Value": "Finalized",
                                       "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
                                       "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
-                                      "item/EelpAuditNote": "@{variables('varAuditNote')}"
+                                      "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                      "item/Title": "@triggerOutputs()?['body/Title']",
+                                      "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
+                                      "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
+                                      "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
                                     },
                                     "authentication": "@parameters('$authentication')"
                                   }
@@ -1095,7 +1134,11 @@
                                         "id": "@triggerOutputs()?['body/ID']",
                                         "item/EelpVisitorStatus/Value": "Cancelled",
                                         "item/EelpFlowStage/Value": "Finalized",
-                                        "item/EelpAuditNote": "@{variables('varAuditNote')}The host did not confirm the visit within 7 days."
+                                        "item/EelpAuditNote": "@{variables('varAuditNote')}The host did not confirm the visit within 7 days.",
+                                        "item/Title": "@triggerOutputs()?['body/Title']",
+                                        "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
+                                        "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
+                                        "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     }
@@ -1153,7 +1196,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }
@@ -1181,7 +1224,11 @@
                   "table": "@parameters('EELP List Visitors (eelp_ListVisitors)')",
                   "id": "@triggerOutputs()?['body/ID']",
                   "item/EelpVisitorStatus/Value": "Error",
-                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified."
+                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified.",
+                  "item/Title": "@triggerOutputs()?['body/Title']",
+                  "item/EelpHostEmail": "@triggerOutputs()?['body/EelpHostEmail']",
+                  "item/EelpVisitDate": "@triggerOutputs()?['body/EelpVisitDate']",
+                  "item/EelpPrivacyConsent": "@triggerOutputs()?['body/EelpPrivacyConsent']"
                 },
                 "authentication": "@parameters('$authentication')"
               },

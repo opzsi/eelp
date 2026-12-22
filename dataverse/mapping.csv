@@ -9,7 +9,7 @@ Employee Onboarding,New Hire Requests,EelpManagerEmail,eelp_newhirerequest,eelp_
 Employee Onboarding,New Hire Requests,EelpApproverEmail,eelp_newhirerequest,eelp_approveremail,Approver Email,SingleLineText
 Employee Onboarding,New Hire Requests,EelpRequestStatus,eelp_newhirerequest,eelp_requeststatus,Request Status,Choice
 Employee Onboarding,New Hire Requests,EelpFlowStage,eelp_newhirerequest,eelp_flowstage,Processing Stage,Choice
-Employee Onboarding,New Hire Requests,EelpApprovalComment,eelp_newhirerequest,eelp_approvalcomment,Decision Comment,MultilineText
+Employee Onboarding,New Hire Requests,EelpApprovalComment,eelp_newhirerequest,eelp_approvalcomment,Approval Comment,MultilineText
 Employee Onboarding,New Hire Requests,EelpDecisionBy,eelp_newhirerequest,eelp_decisionby,Decision By,SingleLineText
 Employee Onboarding,New Hire Requests,EelpDecisionOn,eelp_newhirerequest,eelp_decisionon,Decision On,DateAndTime
 Employee Onboarding,New Hire Requests,EelpCorrelationId,eelp_newhirerequest,eelp_correlationid,Correlation ID,SingleLineText
@@ -105,7 +105,7 @@ Document Approval,Document Approvals,EelpDocumentUrl,eelp_documentapproval,eelp_
 Document Approval,Document Approvals,EelpSubmitterEmail,eelp_documentapproval,eelp_submitteremail,Submitter Email,SingleLineText
 Document Approval,Document Approvals,EelpApproverEmail,eelp_documentapproval,eelp_approveremail,Approver Email,SingleLineText
 Document Approval,Document Approvals,EelpApprovalStatus,eelp_documentapproval,eelp_approvalstatus,Approval Status,Choice
-Document Approval,Document Approvals,EelpApprovalComment,eelp_documentapproval,eelp_approvalcomment,Decision Comment,MultilineText
+Document Approval,Document Approvals,EelpApprovalComment,eelp_documentapproval,eelp_approvalcomment,Approval Comment,MultilineText
 Document Approval,Document Approvals,EelpSubmittedDate,eelp_documentapproval,eelp_submitteddate,Submitted Date,DateOnly
 Document Approval,Document Approvals,EelpRequestRef,eelp_documentapproval,eelp_requestref,Request Reference,SingleLineText
 Document Approval,Document Approvals,EelpFlowStage,eelp_documentapproval,eelp_flowstage,Processing Stage,Choice

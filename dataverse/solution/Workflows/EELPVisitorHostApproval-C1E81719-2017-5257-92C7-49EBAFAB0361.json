@@ -296,12 +296,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -514,11 +514,11 @@
                             },
                             "runAfter": {}
                           },
-                          "Reset_Host_Queue_Ids": {
+                          "Reset_Host_Queue_Items": {
                             "type": "SetVariable",
                             "inputs": {
-                              "name": "varQueueIds",
-                              "value": "@createArray()"
+                              "name": "varQueueItems",
+                              "value": "@json('[]')"
                             },
                             "runAfter": {
                               "Reset_Host_Outcome": [
@@ -555,8 +555,8 @@
                                     "item/eelp_name": "@{concat('VS-', triggerOutputs()?['body/eelp_visitorid'])}-HOST",
                                     "item/eelp_sourcemodule": 100000004,
                                     "item/eelp_requestref": "@{concat('VS-', triggerOutputs()?['body/eelp_visitorid'])}",
-                                    "item/eelp_submitteremail": "@{toLower(body('Get_Creator')?['internalemailaddress'])}",
-                                    "item/eelp_approveremail": "@{toLower(trim(items('For_each_Host_Approver')))}",
+                                    "item/eelp_submitteremail": "@{toLower(coalesce(body('Get_Creator')?['internalemailaddress'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                                    "item/eelp_approveremail": "@{toLower(coalesce(toLower(trim(items('For_each_Host_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                                     "item/eelp_approvalstage": 100000003,
                                     "item/eelp_queuestatus": 100000000,
                                     "item/eelp_queuesummary": "Visit by @{triggerOutputs()?['body/eelp_name']} (@{coalesce(triggerOutputs()?['body/eelp_visitorcompany'], 'no company stated')}) on @{triggerOutputs()?['body/eelp_visitdate']}: @{triggerOutputs()?['body/eelp_visitpurpose']}",
@@ -570,8 +570,14 @@
                               "Remember_Host_Queue_Item": {
                                 "type": "AppendToArrayVariable",
                                 "inputs": {
-                                  "name": "varQueueIds",
-                                  "value": "@body('Create_Host_Queue_Item')?['eelp_approvaltaskid']"
+                                  "name": "varQueueItems",
+                                  "value": {
+                                    "id": "@body('Create_Host_Queue_Item')?['eelp_approvaltaskid']",
+                                    "title": "@body('Create_Host_Queue_Item')?['eelp_name']",
+                                    "requestRef": "@body('Create_Host_Queue_Item')?['eelp_requestref']",
+                                    "submitter": "@body('Create_Host_Queue_Item')?['eelp_submitteremail']",
+                                    "approver": "@body('Create_Host_Queue_Item')?['eelp_approveremail']"
+                                  }
                                 },
                                 "runAfter": {
                                   "Create_Host_Queue_Item": [
@@ -646,13 +652,13 @@
                               }
                             },
                             "runAfter": {
-                              "Reset_Host_Queue_Ids": [
+                              "Reset_Host_Queue_Items": [
                                 "Succeeded"
                               ]
                             }
                           },
                           "Start_Host_Approval": {
-                            "type": "OpenApiConnection",
+                            "type": "OpenApiConnectionWebhook",
                             "inputs": {
                               "retryPolicy": {
                                 "type": "none"
@@ -664,13 +670,13 @@
                               },
                               "parameters": {
                                 "approvalType": "Basic",
-                                "ApprovalCreationInput/title": "Visitor registration: @{triggerOutputs()?['body/eelp_name']} on @{triggerOutputs()?['body/eelp_visitdate']}",
-                                "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                                "ApprovalCreationInput/details": "**Visitor:** @{triggerOutputs()?['body/eelp_name']}  \n**Company:** @{triggerOutputs()?['body/eelp_visitorcompany']}  \n**Visit date:** @{triggerOutputs()?['body/eelp_visitdate']}  \n**Purpose:** @{triggerOutputs()?['body/eelp_visitpurpose']}  \n**Registered by:** @{body('Get_Creator')?['internalemailaddress']}",
-                                "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/eelp_visitorid']))}",
-                                "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                                "ApprovalCreationInput/enableNotifications": true,
-                                "ApprovalCreationInput/enableReassignment": false
+                                "WebhookApprovalCreationInput/title": "Visitor registration: @{triggerOutputs()?['body/eelp_name']} on @{triggerOutputs()?['body/eelp_visitdate']}",
+                                "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                                "WebhookApprovalCreationInput/details": "**Visitor:** @{triggerOutputs()?['body/eelp_name']}  \n**Company:** @{triggerOutputs()?['body/eelp_visitorcompany']}  \n**Visit date:** @{triggerOutputs()?['body/eelp_visitdate']}  \n**Purpose:** @{triggerOutputs()?['body/eelp_visitpurpose']}  \n**Registered by:** @{body('Get_Creator')?['internalemailaddress']}",
+                                "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/eelp_visitorid']))}",
+                                "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                                "WebhookApprovalCreationInput/enableNotifications": true,
+                                "WebhookApprovalCreationInput/enableReassignment": false
                               },
                               "authentication": "@parameters('$authentication')"
                             },
@@ -733,7 +739,7 @@
                           },
                           "Close_Host_Queue_Items": {
                             "type": "Foreach",
-                            "foreach": "@variables('varQueueIds')",
+                            "foreach": "@variables('varQueueItems')",
                             "runtimeConfiguration": {
                               "concurrency": {
                                 "repetitions": 1
@@ -757,7 +763,13 @@
                                   },
                                   "parameters": {
                                     "entityName": "eelp_approvaltasks",
-                                    "recordId": "@items('Close_Host_Queue_Items')",
+                                    "recordId": "@items('Close_Host_Queue_Items')?['id']",
+                                    "item/eelp_name": "@items('Close_Host_Queue_Items')?['title']",
+                                    "item/eelp_sourcemodule": 100000004,
+                                    "item/eelp_requestref": "@items('Close_Host_Queue_Items')?['requestRef']",
+                                    "item/eelp_submitteremail": "@toLower(coalesce(items('Close_Host_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                    "item/eelp_approveremail": "@toLower(coalesce(items('Close_Host_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                    "item/eelp_approvalstage": 100000003,
                                     "item/eelp_queuestatus": "@if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Submitted'), 100000000, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Approved'), 100000001, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Rejected'), 100000002, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Expired'), 100000003, if(equals(if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected'), 'Cancelled'), 100000004, 0)))))"
                                   },
                                   "authentication": "@parameters('$authentication')"
@@ -788,7 +800,7 @@
                             "actions": {
                               "Expire_Host_Queue_Items": {
                                 "type": "Foreach",
-                                "foreach": "@variables('varQueueIds')",
+                                "foreach": "@variables('varQueueItems')",
                                 "runtimeConfiguration": {
                                   "concurrency": {
                                     "repetitions": 1
@@ -812,7 +824,13 @@
                                       },
                                       "parameters": {
                                         "entityName": "eelp_approvaltasks",
-                                        "recordId": "@items('Expire_Host_Queue_Items')",
+                                        "recordId": "@items('Expire_Host_Queue_Items')?['id']",
+                                        "item/eelp_name": "@items('Expire_Host_Queue_Items')?['title']",
+                                        "item/eelp_sourcemodule": 100000004,
+                                        "item/eelp_requestref": "@items('Expire_Host_Queue_Items')?['requestRef']",
+                                        "item/eelp_submitteremail": "@toLower(coalesce(items('Expire_Host_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                        "item/eelp_approveremail": "@toLower(coalesce(items('Expire_Host_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                        "item/eelp_approvalstage": 100000003,
                                         "item/eelp_queuestatus": 100000003
                                       },
                                       "authentication": "@parameters('$authentication')"
@@ -1016,7 +1034,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }

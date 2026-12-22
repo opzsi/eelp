@@ -419,12 +419,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -462,7 +462,16 @@
                       "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
                       "id": "@triggerOutputs()?['body/ID']",
                       "item/EelpFlowStage/Value": "In Review",
-                      "item/EelpCorrelationId": "@{workflow()?['run']?['name']}"
+                      "item/EelpCorrelationId": "@{workflow()?['run']?['name']}",
+                      "item/Title": "@triggerOutputs()?['body/Title']",
+                      "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                      "item/EelpExpenseCategory/Value": "@{triggerOutputs()?['body/EelpExpenseCategory/Value']}",
+                      "item/EelpAmount": "@triggerOutputs()?['body/EelpAmount']",
+                      "item/EelpCurrencyCode/Value": "@{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                      "item/EelpExpenseDate": "@triggerOutputs()?['body/EelpExpenseDate']",
+                      "item/EelpExpenseNotes": "@triggerOutputs()?['body/EelpExpenseNotes']",
+                      "item/EelpExpenseStatus/Value": "@{triggerOutputs()?['body/EelpExpenseStatus/Value']}",
+                      "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                     },
                     "authentication": "@parameters('$authentication')"
                   },
@@ -527,7 +536,15 @@
                           "id": "@triggerOutputs()?['body/ID']",
                           "item/EelpExpenseStatus/Value": "Error",
                           "item/EelpFlowStage/Value": "Finalized",
-                          "item/EelpAuditNote": "Reference @{triggerOutputs()?['body/Title']} is already used by another item in Expense Claims. The request was stopped before approval. Correlation ID @{workflow()?['run']?['name']}."
+                          "item/EelpAuditNote": "Reference @{triggerOutputs()?['body/Title']} is already used by another item in Expense Claims. The request was stopped before approval. Correlation ID @{workflow()?['run']?['name']}.",
+                          "item/Title": "@triggerOutputs()?['body/Title']",
+                          "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                          "item/EelpExpenseCategory/Value": "@{triggerOutputs()?['body/EelpExpenseCategory/Value']}",
+                          "item/EelpAmount": "@triggerOutputs()?['body/EelpAmount']",
+                          "item/EelpCurrencyCode/Value": "@{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                          "item/EelpExpenseDate": "@triggerOutputs()?['body/EelpExpenseDate']",
+                          "item/EelpExpenseNotes": "@triggerOutputs()?['body/EelpExpenseNotes']",
+                          "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -633,7 +650,15 @@
                           "id": "@triggerOutputs()?['body/ID']",
                           "item/EelpExpenseStatus/Value": "Error",
                           "item/EelpFlowStage/Value": "Finalized",
-                          "item/EelpAuditNote": "No manager is recorded in the directory for @{triggerOutputs()?['body/EelpEmployeeEmail']}. Human Resources has been notified. Correlation ID @{workflow()?['run']?['name']}."
+                          "item/EelpAuditNote": "No manager is recorded in the directory for @{triggerOutputs()?['body/EelpEmployeeEmail']}. Human Resources has been notified. Correlation ID @{workflow()?['run']?['name']}.",
+                          "item/Title": "@triggerOutputs()?['body/Title']",
+                          "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                          "item/EelpExpenseCategory/Value": "@{triggerOutputs()?['body/EelpExpenseCategory/Value']}",
+                          "item/EelpAmount": "@triggerOutputs()?['body/EelpAmount']",
+                          "item/EelpCurrencyCode/Value": "@{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                          "item/EelpExpenseDate": "@triggerOutputs()?['body/EelpExpenseDate']",
+                          "item/EelpExpenseNotes": "@triggerOutputs()?['body/EelpExpenseNotes']",
+                          "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -749,7 +774,15 @@
                             "id": "@triggerOutputs()?['body/ID']",
                             "item/EelpExpenseStatus/Value": "Error",
                             "item/EelpFlowStage/Value": "Finalized",
-                            "item/EelpAuditNote": "Manager mismatch: the request records @{triggerOutputs()?['body/EelpManagerEmail']} but the directory records @{toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], ''))} for @{triggerOutputs()?['body/EelpEmployeeEmail']}. Correlation ID @{workflow()?['run']?['name']}."
+                            "item/EelpAuditNote": "Manager mismatch: the request records @{triggerOutputs()?['body/EelpManagerEmail']} but the directory records @{toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], ''))} for @{triggerOutputs()?['body/EelpEmployeeEmail']}. Correlation ID @{workflow()?['run']?['name']}.",
+                            "item/Title": "@triggerOutputs()?['body/Title']",
+                            "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                            "item/EelpExpenseCategory/Value": "@{triggerOutputs()?['body/EelpExpenseCategory/Value']}",
+                            "item/EelpAmount": "@triggerOutputs()?['body/EelpAmount']",
+                            "item/EelpCurrencyCode/Value": "@{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                            "item/EelpExpenseDate": "@triggerOutputs()?['body/EelpExpenseDate']",
+                            "item/EelpExpenseNotes": "@triggerOutputs()?['body/EelpExpenseNotes']",
+                            "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                           },
                           "authentication": "@parameters('$authentication')"
                         },
@@ -870,7 +903,15 @@
                             "id": "@triggerOutputs()?['body/ID']",
                             "item/EelpExpenseStatus/Value": "Draft",
                             "item/EelpFlowStage/Value": "Not Started",
-                            "item/EelpAuditNote": "Returned to draft on @{utcNow()}: claims above @{float(split(first(body('Select_Currency_Thresholds')), ':')[1])} @{triggerOutputs()?['body/EelpCurrencyCode/Value']} require a receipt. Attach the receipt and submit again."
+                            "item/EelpAuditNote": "Returned to draft on @{utcNow()}: claims above @{float(split(first(body('Select_Currency_Thresholds')), ':')[1])} @{triggerOutputs()?['body/EelpCurrencyCode/Value']} require a receipt. Attach the receipt and submit again.",
+                            "item/Title": "@triggerOutputs()?['body/Title']",
+                            "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                            "item/EelpExpenseCategory/Value": "@{triggerOutputs()?['body/EelpExpenseCategory/Value']}",
+                            "item/EelpAmount": "@triggerOutputs()?['body/EelpAmount']",
+                            "item/EelpCurrencyCode/Value": "@{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                            "item/EelpExpenseDate": "@triggerOutputs()?['body/EelpExpenseDate']",
+                            "item/EelpExpenseNotes": "@triggerOutputs()?['body/EelpExpenseNotes']",
+                            "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                           },
                           "authentication": "@parameters('$authentication')"
                         },
@@ -935,11 +976,11 @@
                       },
                       "runAfter": {}
                     },
-                    "Reset_Manager_Queue_Ids": {
+                    "Reset_Manager_Queue_Items": {
                       "type": "SetVariable",
                       "inputs": {
-                        "name": "varQueueIds",
-                        "value": "@createArray()"
+                        "name": "varQueueItems",
+                        "value": "@json('[]')"
                       },
                       "runAfter": {
                         "Reset_Manager_Outcome": [
@@ -977,8 +1018,8 @@
                               "item/Title": "@{triggerOutputs()?['body/Title']}-MANAGER",
                               "item/EelpSourceModule/Value": "Expense",
                               "item/EelpRequestRef": "@{triggerOutputs()?['body/Title']}",
-                              "item/EelpSubmitterEmail": "@{toLower(triggerOutputs()?['body/EelpEmployeeEmail'])}",
-                              "item/EelpApproverEmail": "@{toLower(trim(items('For_each_Manager_Approver')))}",
+                              "item/EelpSubmitterEmail": "@{toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                              "item/EelpApproverEmail": "@{toLower(coalesce(toLower(trim(items('For_each_Manager_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                               "item/EelpApprovalStage/Value": "Manager",
                               "item/EelpQueueStatus/Value": "Submitted",
                               "item/EelpQueueSummary": "Expense claim of @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
@@ -992,8 +1033,14 @@
                         "Remember_Manager_Queue_Item": {
                           "type": "AppendToArrayVariable",
                           "inputs": {
-                            "name": "varQueueIds",
-                            "value": "@body('Create_Manager_Queue_Item')?['ID']"
+                            "name": "varQueueItems",
+                            "value": {
+                              "id": "@body('Create_Manager_Queue_Item')?['ID']",
+                              "title": "@body('Create_Manager_Queue_Item')?['Title']",
+                              "requestRef": "@body('Create_Manager_Queue_Item')?['EelpRequestRef']",
+                              "submitter": "@body('Create_Manager_Queue_Item')?['EelpSubmitterEmail']",
+                              "approver": "@body('Create_Manager_Queue_Item')?['EelpApproverEmail']"
+                            }
                           },
                           "runAfter": {
                             "Create_Manager_Queue_Item": [
@@ -1100,13 +1147,13 @@
                         }
                       },
                       "runAfter": {
-                        "Reset_Manager_Queue_Ids": [
+                        "Reset_Manager_Queue_Items": [
                           "Succeeded"
                         ]
                       }
                     },
                     "Start_Manager_Approval": {
-                      "type": "OpenApiConnection",
+                      "type": "OpenApiConnectionWebhook",
                       "inputs": {
                         "retryPolicy": {
                           "type": "none"
@@ -1118,13 +1165,13 @@
                         },
                         "parameters": {
                           "approvalType": "Basic",
-                          "ApprovalCreationInput/title": "Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
-                          "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                          "ApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
-                          "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
-                          "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                          "ApprovalCreationInput/enableNotifications": true,
-                          "ApprovalCreationInput/enableReassignment": false
+                          "WebhookApprovalCreationInput/title": "Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                          "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                          "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
+                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                          "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                          "WebhookApprovalCreationInput/enableNotifications": true,
+                          "WebhookApprovalCreationInput/enableReassignment": false
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -1187,7 +1234,7 @@
                     },
                     "Close_Manager_Queue_Items": {
                       "type": "Foreach",
-                      "foreach": "@variables('varQueueIds')",
+                      "foreach": "@variables('varQueueItems')",
                       "runtimeConfiguration": {
                         "concurrency": {
                           "repetitions": 1
@@ -1212,7 +1259,13 @@
                             "parameters": {
                               "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                               "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                              "id": "@items('Close_Manager_Queue_Items')",
+                              "id": "@items('Close_Manager_Queue_Items')?['id']",
+                              "item/Title": "@items('Close_Manager_Queue_Items')?['title']",
+                              "item/EelpSourceModule/Value": "Expense",
+                              "item/EelpRequestRef": "@items('Close_Manager_Queue_Items')?['requestRef']",
+                              "item/EelpSubmitterEmail": "@toLower(coalesce(items('Close_Manager_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                              "item/EelpApproverEmail": "@toLower(coalesce(items('Close_Manager_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                              "item/EelpApprovalStage/Value": "Manager",
                               "item/EelpQueueStatus/Value": "@{if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')}"
                             },
                             "authentication": "@parameters('$authentication')"
@@ -1243,7 +1296,7 @@
                       "actions": {
                         "Expire_Manager_Queue_Items": {
                           "type": "Foreach",
-                          "foreach": "@variables('varQueueIds')",
+                          "foreach": "@variables('varQueueItems')",
                           "runtimeConfiguration": {
                             "concurrency": {
                               "repetitions": 1
@@ -1268,7 +1321,13 @@
                                 "parameters": {
                                   "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                   "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                  "id": "@items('Expire_Manager_Queue_Items')",
+                                  "id": "@items('Expire_Manager_Queue_Items')?['id']",
+                                  "item/Title": "@items('Expire_Manager_Queue_Items')?['title']",
+                                  "item/EelpSourceModule/Value": "Expense",
+                                  "item/EelpRequestRef": "@items('Expire_Manager_Queue_Items')?['requestRef']",
+                                  "item/EelpSubmitterEmail": "@toLower(coalesce(items('Expire_Manager_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/EelpApproverEmail": "@toLower(coalesce(items('Expire_Manager_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/EelpApprovalStage/Value": "Manager",
                                   "item/EelpQueueStatus/Value": "Expired"
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -1400,6 +1459,34 @@
                         ]
                       }
                     },
+                    "Get_Request_Before_Escalation": {
+                      "type": "OpenApiConnection",
+                      "inputs": {
+                        "retryPolicy": {
+                          "type": "exponential",
+                          "count": 4,
+                          "interval": "PT10S",
+                          "minimumInterval": "PT5S",
+                          "maximumInterval": "PT1H"
+                        },
+                        "host": {
+                          "connectionName": "shared_sharepointonline",
+                          "operationId": "GetItem",
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                        },
+                        "parameters": {
+                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                          "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
+                          "id": "@triggerOutputs()?['body/ID']"
+                        },
+                        "authentication": "@parameters('$authentication')"
+                      },
+                      "runAfter": {
+                        "Set_Escalation_Login": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
                     "Mark_Escalated": {
                       "type": "OpenApiConnection",
                       "inputs": {
@@ -1419,12 +1506,21 @@
                           "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                           "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
                           "id": "@triggerOutputs()?['body/ID']",
-                          "item/EelpFlowStage/Value": "Escalated"
+                          "item/EelpFlowStage/Value": "Escalated",
+                          "item/Title": "@body('Get_Request_Before_Escalation')?['Title']",
+                          "item/EelpEmployeeEmail": "@body('Get_Request_Before_Escalation')?['EelpEmployeeEmail']",
+                          "item/EelpExpenseCategory/Value": "@{body('Get_Request_Before_Escalation')?['EelpExpenseCategory']?['Value']}",
+                          "item/EelpAmount": "@body('Get_Request_Before_Escalation')?['EelpAmount']",
+                          "item/EelpCurrencyCode/Value": "@{body('Get_Request_Before_Escalation')?['EelpCurrencyCode']?['Value']}",
+                          "item/EelpExpenseDate": "@body('Get_Request_Before_Escalation')?['EelpExpenseDate']",
+                          "item/EelpExpenseNotes": "@body('Get_Request_Before_Escalation')?['EelpExpenseNotes']",
+                          "item/EelpExpenseStatus/Value": "@{body('Get_Request_Before_Escalation')?['EelpExpenseStatus']?['Value']}",
+                          "item/EelpManagerEmail": "@body('Get_Request_Before_Escalation')?['EelpManagerEmail']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
                       "runAfter": {
-                        "Set_Escalation_Login": [
+                        "Get_Request_Before_Escalation": [
                           "Succeeded"
                         ]
                       }
@@ -1440,11 +1536,11 @@
                           },
                           "runAfter": {}
                         },
-                        "Reset_Escalation_Queue_Ids": {
+                        "Reset_Escalation_Queue_Items": {
                           "type": "SetVariable",
                           "inputs": {
-                            "name": "varQueueIds",
-                            "value": "@createArray()"
+                            "name": "varQueueItems",
+                            "value": "@json('[]')"
                           },
                           "runAfter": {
                             "Reset_Escalation_Outcome": [
@@ -1482,8 +1578,8 @@
                                   "item/Title": "@{triggerOutputs()?['body/Title']}-ESCALATION",
                                   "item/EelpSourceModule/Value": "Expense",
                                   "item/EelpRequestRef": "@{triggerOutputs()?['body/Title']}",
-                                  "item/EelpSubmitterEmail": "@{toLower(triggerOutputs()?['body/EelpEmployeeEmail'])}",
-                                  "item/EelpApproverEmail": "@{toLower(trim(items('For_each_Escalation_Approver')))}",
+                                  "item/EelpSubmitterEmail": "@{toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                                  "item/EelpApproverEmail": "@{toLower(coalesce(toLower(trim(items('For_each_Escalation_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                                   "item/EelpApprovalStage/Value": "Escalation",
                                   "item/EelpQueueStatus/Value": "Submitted",
                                   "item/EelpQueueSummary": "Expense claim of @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
@@ -1497,8 +1593,14 @@
                             "Remember_Escalation_Queue_Item": {
                               "type": "AppendToArrayVariable",
                               "inputs": {
-                                "name": "varQueueIds",
-                                "value": "@body('Create_Escalation_Queue_Item')?['ID']"
+                                "name": "varQueueItems",
+                                "value": {
+                                  "id": "@body('Create_Escalation_Queue_Item')?['ID']",
+                                  "title": "@body('Create_Escalation_Queue_Item')?['Title']",
+                                  "requestRef": "@body('Create_Escalation_Queue_Item')?['EelpRequestRef']",
+                                  "submitter": "@body('Create_Escalation_Queue_Item')?['EelpSubmitterEmail']",
+                                  "approver": "@body('Create_Escalation_Queue_Item')?['EelpApproverEmail']"
+                                }
                               },
                               "runAfter": {
                                 "Create_Escalation_Queue_Item": [
@@ -1605,13 +1707,13 @@
                             }
                           },
                           "runAfter": {
-                            "Reset_Escalation_Queue_Ids": [
+                            "Reset_Escalation_Queue_Items": [
                               "Succeeded"
                             ]
                           }
                         },
                         "Start_Escalation_Approval": {
-                          "type": "OpenApiConnection",
+                          "type": "OpenApiConnectionWebhook",
                           "inputs": {
                             "retryPolicy": {
                               "type": "none"
@@ -1623,13 +1725,13 @@
                             },
                             "parameters": {
                               "approvalType": "Basic",
-                              "ApprovalCreationInput/title": "Escalated: Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
-                              "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                              "ApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
-                              "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
-                              "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                              "ApprovalCreationInput/enableNotifications": true,
-                              "ApprovalCreationInput/enableReassignment": false
+                              "WebhookApprovalCreationInput/title": "Escalated: Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                              "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                              "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
+                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                              "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                              "WebhookApprovalCreationInput/enableNotifications": true,
+                              "WebhookApprovalCreationInput/enableReassignment": false
                             },
                             "authentication": "@parameters('$authentication')"
                           },
@@ -1692,7 +1794,7 @@
                         },
                         "Close_Escalation_Queue_Items": {
                           "type": "Foreach",
-                          "foreach": "@variables('varQueueIds')",
+                          "foreach": "@variables('varQueueItems')",
                           "runtimeConfiguration": {
                             "concurrency": {
                               "repetitions": 1
@@ -1717,7 +1819,13 @@
                                 "parameters": {
                                   "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                   "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                  "id": "@items('Close_Escalation_Queue_Items')",
+                                  "id": "@items('Close_Escalation_Queue_Items')?['id']",
+                                  "item/Title": "@items('Close_Escalation_Queue_Items')?['title']",
+                                  "item/EelpSourceModule/Value": "Expense",
+                                  "item/EelpRequestRef": "@items('Close_Escalation_Queue_Items')?['requestRef']",
+                                  "item/EelpSubmitterEmail": "@toLower(coalesce(items('Close_Escalation_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/EelpApproverEmail": "@toLower(coalesce(items('Close_Escalation_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                  "item/EelpApprovalStage/Value": "Escalation",
                                   "item/EelpQueueStatus/Value": "@{if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')}"
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -1748,7 +1856,7 @@
                           "actions": {
                             "Expire_Escalation_Queue_Items": {
                               "type": "Foreach",
-                              "foreach": "@variables('varQueueIds')",
+                              "foreach": "@variables('varQueueItems')",
                               "runtimeConfiguration": {
                                 "concurrency": {
                                   "repetitions": 1
@@ -1773,7 +1881,13 @@
                                     "parameters": {
                                       "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                       "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                      "id": "@items('Expire_Escalation_Queue_Items')",
+                                      "id": "@items('Expire_Escalation_Queue_Items')?['id']",
+                                      "item/Title": "@items('Expire_Escalation_Queue_Items')?['title']",
+                                      "item/EelpSourceModule/Value": "Expense",
+                                      "item/EelpRequestRef": "@items('Expire_Escalation_Queue_Items')?['requestRef']",
+                                      "item/EelpSubmitterEmail": "@toLower(coalesce(items('Expire_Escalation_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                      "item/EelpApproverEmail": "@toLower(coalesce(items('Expire_Escalation_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                      "item/EelpApprovalStage/Value": "Escalation",
                                       "item/EelpQueueStatus/Value": "Expired"
                                     },
                                     "authentication": "@parameters('$authentication')"
@@ -1883,6 +1997,30 @@
                         ]
                       },
                       "actions": {
+                        "Get_Claim_Before_Finance_Review": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "retryPolicy": {
+                              "type": "exponential",
+                              "count": 4,
+                              "interval": "PT10S",
+                              "minimumInterval": "PT5S",
+                              "maximumInterval": "PT1H"
+                            },
+                            "host": {
+                              "connectionName": "shared_sharepointonline",
+                              "operationId": "GetItem",
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                            },
+                            "parameters": {
+                              "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                              "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
+                              "id": "@triggerOutputs()?['body/ID']"
+                            },
+                            "authentication": "@parameters('$authentication')"
+                          },
+                          "runAfter": {}
+                        },
                         "Mark_Finance_Review": {
                           "type": "OpenApiConnection",
                           "inputs": {
@@ -1902,11 +2040,24 @@
                               "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                               "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
                               "id": "@triggerOutputs()?['body/ID']",
-                              "item/EelpFlowStage/Value": "Finance Review"
+                              "item/EelpFlowStage/Value": "Finance Review",
+                              "item/Title": "@body('Get_Claim_Before_Finance_Review')?['Title']",
+                              "item/EelpEmployeeEmail": "@body('Get_Claim_Before_Finance_Review')?['EelpEmployeeEmail']",
+                              "item/EelpExpenseCategory/Value": "@{body('Get_Claim_Before_Finance_Review')?['EelpExpenseCategory']?['Value']}",
+                              "item/EelpAmount": "@body('Get_Claim_Before_Finance_Review')?['EelpAmount']",
+                              "item/EelpCurrencyCode/Value": "@{body('Get_Claim_Before_Finance_Review')?['EelpCurrencyCode']?['Value']}",
+                              "item/EelpExpenseDate": "@body('Get_Claim_Before_Finance_Review')?['EelpExpenseDate']",
+                              "item/EelpExpenseNotes": "@body('Get_Claim_Before_Finance_Review')?['EelpExpenseNotes']",
+                              "item/EelpExpenseStatus/Value": "@{body('Get_Claim_Before_Finance_Review')?['EelpExpenseStatus']?['Value']}",
+                              "item/EelpManagerEmail": "@body('Get_Claim_Before_Finance_Review')?['EelpManagerEmail']"
                             },
                             "authentication": "@parameters('$authentication')"
                           },
-                          "runAfter": {}
+                          "runAfter": {
+                            "Get_Claim_Before_Finance_Review": [
+                              "Succeeded"
+                            ]
+                          }
                         },
                         "Set_Finance_Approver": {
                           "type": "SetVariable",
@@ -1932,18 +2083,6 @@
                             ]
                           }
                         },
-                        "Reset_Finance_Outcome": {
-                          "type": "SetVariable",
-                          "inputs": {
-                            "name": "varOutcome",
-                            "value": ""
-                          },
-                          "runAfter": {
-                            "Set_Finance_Login": [
-                              "Succeeded"
-                            ]
-                          }
-                        },
                         "Stage_Finance": {
                           "type": "Scope",
                           "actions": {
@@ -1955,11 +2094,11 @@
                               },
                               "runAfter": {}
                             },
-                            "Reset_Finance_Queue_Ids": {
+                            "Reset_Finance_Queue_Items": {
                               "type": "SetVariable",
                               "inputs": {
-                                "name": "varQueueIds",
-                                "value": "@createArray()"
+                                "name": "varQueueItems",
+                                "value": "@json('[]')"
                               },
                               "runAfter": {
                                 "Reset_Finance_Outcome": [
@@ -1997,8 +2136,8 @@
                                       "item/Title": "@{triggerOutputs()?['body/Title']}-FINANCE",
                                       "item/EelpSourceModule/Value": "Expense",
                                       "item/EelpRequestRef": "@{triggerOutputs()?['body/Title']}",
-                                      "item/EelpSubmitterEmail": "@{toLower(triggerOutputs()?['body/EelpEmployeeEmail'])}",
-                                      "item/EelpApproverEmail": "@{toLower(trim(items('For_each_Finance_Approver')))}",
+                                      "item/EelpSubmitterEmail": "@{toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
+                                      "item/EelpApproverEmail": "@{toLower(coalesce(toLower(trim(items('For_each_Finance_Approver'))), variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))}",
                                       "item/EelpApprovalStage/Value": "Finance",
                                       "item/EelpQueueStatus/Value": "Submitted",
                                       "item/EelpQueueSummary": "Expense claim of @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
@@ -2012,8 +2151,14 @@
                                 "Remember_Finance_Queue_Item": {
                                   "type": "AppendToArrayVariable",
                                   "inputs": {
-                                    "name": "varQueueIds",
-                                    "value": "@body('Create_Finance_Queue_Item')?['ID']"
+                                    "name": "varQueueItems",
+                                    "value": {
+                                      "id": "@body('Create_Finance_Queue_Item')?['ID']",
+                                      "title": "@body('Create_Finance_Queue_Item')?['Title']",
+                                      "requestRef": "@body('Create_Finance_Queue_Item')?['EelpRequestRef']",
+                                      "submitter": "@body('Create_Finance_Queue_Item')?['EelpSubmitterEmail']",
+                                      "approver": "@body('Create_Finance_Queue_Item')?['EelpApproverEmail']"
+                                    }
                                   },
                                   "runAfter": {
                                     "Create_Finance_Queue_Item": [
@@ -2120,13 +2265,13 @@
                                 }
                               },
                               "runAfter": {
-                                "Reset_Finance_Queue_Ids": [
+                                "Reset_Finance_Queue_Items": [
                                   "Succeeded"
                                 ]
                               }
                             },
                             "Start_Finance_Approval": {
-                              "type": "OpenApiConnection",
+                              "type": "OpenApiConnectionWebhook",
                               "inputs": {
                                 "retryPolicy": {
                                   "type": "none"
@@ -2138,13 +2283,13 @@
                                 },
                                 "parameters": {
                                   "approvalType": "Basic",
-                                  "ApprovalCreationInput/title": "Finance review: Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
-                                  "ApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                                  "ApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
-                                  "ApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
-                                  "ApprovalCreationInput/itemLinkDescription": "Open the request",
-                                  "ApprovalCreationInput/enableNotifications": true,
-                                  "ApprovalCreationInput/enableReassignment": false
+                                  "WebhookApprovalCreationInput/title": "Finance review: Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                                  "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
+                                  "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
+                                  "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                                  "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
+                                  "WebhookApprovalCreationInput/enableNotifications": true,
+                                  "WebhookApprovalCreationInput/enableReassignment": false
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
@@ -2207,7 +2352,7 @@
                             },
                             "Close_Finance_Queue_Items": {
                               "type": "Foreach",
-                              "foreach": "@variables('varQueueIds')",
+                              "foreach": "@variables('varQueueItems')",
                               "runtimeConfiguration": {
                                 "concurrency": {
                                   "repetitions": 1
@@ -2232,7 +2377,13 @@
                                     "parameters": {
                                       "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                       "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                      "id": "@items('Close_Finance_Queue_Items')",
+                                      "id": "@items('Close_Finance_Queue_Items')?['id']",
+                                      "item/Title": "@items('Close_Finance_Queue_Items')?['title']",
+                                      "item/EelpSourceModule/Value": "Expense",
+                                      "item/EelpRequestRef": "@items('Close_Finance_Queue_Items')?['requestRef']",
+                                      "item/EelpSubmitterEmail": "@toLower(coalesce(items('Close_Finance_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                      "item/EelpApproverEmail": "@toLower(coalesce(items('Close_Finance_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                      "item/EelpApprovalStage/Value": "Finance",
                                       "item/EelpQueueStatus/Value": "@{if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')}"
                                     },
                                     "authentication": "@parameters('$authentication')"
@@ -2263,7 +2414,7 @@
                               "actions": {
                                 "Expire_Finance_Queue_Items": {
                                   "type": "Foreach",
-                                  "foreach": "@variables('varQueueIds')",
+                                  "foreach": "@variables('varQueueItems')",
                                   "runtimeConfiguration": {
                                     "concurrency": {
                                       "repetitions": 1
@@ -2288,7 +2439,13 @@
                                         "parameters": {
                                           "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                           "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                          "id": "@items('Expire_Finance_Queue_Items')",
+                                          "id": "@items('Expire_Finance_Queue_Items')?['id']",
+                                          "item/Title": "@items('Expire_Finance_Queue_Items')?['title']",
+                                          "item/EelpSourceModule/Value": "Expense",
+                                          "item/EelpRequestRef": "@items('Expire_Finance_Queue_Items')?['requestRef']",
+                                          "item/EelpSubmitterEmail": "@toLower(coalesce(items('Expire_Finance_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                          "item/EelpApproverEmail": "@toLower(coalesce(items('Expire_Finance_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
+                                          "item/EelpApprovalStage/Value": "Finance",
                                           "item/EelpQueueStatus/Value": "Expired"
                                         },
                                         "authentication": "@parameters('$authentication')"
@@ -2331,7 +2488,7 @@
                             }
                           },
                           "runAfter": {
-                            "Reset_Finance_Outcome": [
+                            "Set_Finance_Login": [
                               "Succeeded"
                             ]
                           }
@@ -2441,7 +2598,15 @@
                                   "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
                                   "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
                                   "item/EelpManagerComment": "@{variables('varDecisionComment')}",
-                                  "item/EelpAuditNote": "@{variables('varAuditNote')}"
+                                  "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                  "item/Title": "@body('Get_Current_Claim')?['Title']",
+                                  "item/EelpEmployeeEmail": "@body('Get_Current_Claim')?['EelpEmployeeEmail']",
+                                  "item/EelpExpenseCategory/Value": "@{body('Get_Current_Claim')?['EelpExpenseCategory']?['Value']}",
+                                  "item/EelpAmount": "@body('Get_Current_Claim')?['EelpAmount']",
+                                  "item/EelpCurrencyCode/Value": "@{body('Get_Current_Claim')?['EelpCurrencyCode']?['Value']}",
+                                  "item/EelpExpenseDate": "@body('Get_Current_Claim')?['EelpExpenseDate']",
+                                  "item/EelpExpenseNotes": "@body('Get_Current_Claim')?['EelpExpenseNotes']",
+                                  "item/EelpManagerEmail": "@body('Get_Current_Claim')?['EelpManagerEmail']"
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
@@ -2541,7 +2706,15 @@
                                         "item/EelpDecisionBy": "@{variables('varDecisionBy')}",
                                         "item/EelpDecisionOn": "@{variables('varDecisionOn')}",
                                         "item/EelpManagerComment": "@{variables('varDecisionComment')}",
-                                        "item/EelpAuditNote": "@{variables('varAuditNote')}"
+                                        "item/EelpAuditNote": "@{variables('varAuditNote')}",
+                                        "item/Title": "@body('Get_Current_Claim')?['Title']",
+                                        "item/EelpEmployeeEmail": "@body('Get_Current_Claim')?['EelpEmployeeEmail']",
+                                        "item/EelpExpenseCategory/Value": "@{body('Get_Current_Claim')?['EelpExpenseCategory']?['Value']}",
+                                        "item/EelpAmount": "@body('Get_Current_Claim')?['EelpAmount']",
+                                        "item/EelpCurrencyCode/Value": "@{body('Get_Current_Claim')?['EelpCurrencyCode']?['Value']}",
+                                        "item/EelpExpenseDate": "@body('Get_Current_Claim')?['EelpExpenseDate']",
+                                        "item/EelpExpenseNotes": "@body('Get_Current_Claim')?['EelpExpenseNotes']",
+                                        "item/EelpManagerEmail": "@body('Get_Current_Claim')?['EelpManagerEmail']"
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -2600,7 +2773,15 @@
                                           "id": "@triggerOutputs()?['body/ID']",
                                           "item/EelpExpenseStatus/Value": "Error",
                                           "item/EelpFlowStage/Value": "Finalized",
-                                          "item/EelpAuditNote": "@{variables('varAuditNote')}The claim stopped without a final decision. The EELP Administrators group resolves it with Finance."
+                                          "item/EelpAuditNote": "@{variables('varAuditNote')}The claim stopped without a final decision. The EELP Administrators group resolves it with Finance.",
+                                          "item/Title": "@body('Get_Current_Claim')?['Title']",
+                                          "item/EelpEmployeeEmail": "@body('Get_Current_Claim')?['EelpEmployeeEmail']",
+                                          "item/EelpExpenseCategory/Value": "@{body('Get_Current_Claim')?['EelpExpenseCategory']?['Value']}",
+                                          "item/EelpAmount": "@body('Get_Current_Claim')?['EelpAmount']",
+                                          "item/EelpCurrencyCode/Value": "@{body('Get_Current_Claim')?['EelpCurrencyCode']?['Value']}",
+                                          "item/EelpExpenseDate": "@body('Get_Current_Claim')?['EelpExpenseDate']",
+                                          "item/EelpExpenseNotes": "@body('Get_Current_Claim')?['EelpExpenseNotes']",
+                                          "item/EelpManagerEmail": "@body('Get_Current_Claim')?['EelpManagerEmail']"
                                         },
                                         "authentication": "@parameters('$authentication')"
                                       },
@@ -2664,7 +2845,16 @@
                                 "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
                                 "id": "@triggerOutputs()?['body/ID']",
                                 "item/EelpFlowStage/Value": "Closed",
-                                "item/EelpAuditNote": "@{variables('varAuditNote')}The employee cancelled the claim before the decision was applied."
+                                "item/EelpAuditNote": "@{variables('varAuditNote')}The employee cancelled the claim before the decision was applied.",
+                                "item/Title": "@body('Get_Current_Claim')?['Title']",
+                                "item/EelpEmployeeEmail": "@body('Get_Current_Claim')?['EelpEmployeeEmail']",
+                                "item/EelpExpenseCategory/Value": "@{body('Get_Current_Claim')?['EelpExpenseCategory']?['Value']}",
+                                "item/EelpAmount": "@body('Get_Current_Claim')?['EelpAmount']",
+                                "item/EelpCurrencyCode/Value": "@{body('Get_Current_Claim')?['EelpCurrencyCode']?['Value']}",
+                                "item/EelpExpenseDate": "@body('Get_Current_Claim')?['EelpExpenseDate']",
+                                "item/EelpExpenseNotes": "@body('Get_Current_Claim')?['EelpExpenseNotes']",
+                                "item/EelpExpenseStatus/Value": "@{body('Get_Current_Claim')?['EelpExpenseStatus']?['Value']}",
+                                "item/EelpManagerEmail": "@body('Get_Current_Claim')?['EelpManagerEmail']"
                               },
                               "authentication": "@parameters('$authentication')"
                             }
@@ -2689,7 +2879,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }
@@ -2717,7 +2907,15 @@
                   "table": "@parameters('EELP List Expense Claims (eelp_ListExpenseClaims)')",
                   "id": "@triggerOutputs()?['body/ID']",
                   "item/EelpExpenseStatus/Value": "Error",
-                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified."
+                  "item/EelpAuditNote": "Automated processing failed in run @{workflow()?['run']?['name']}. The EELP Administrators group has been notified.",
+                  "item/Title": "@triggerOutputs()?['body/Title']",
+                  "item/EelpEmployeeEmail": "@triggerOutputs()?['body/EelpEmployeeEmail']",
+                  "item/EelpExpenseCategory/Value": "@{triggerOutputs()?['body/EelpExpenseCategory/Value']}",
+                  "item/EelpAmount": "@triggerOutputs()?['body/EelpAmount']",
+                  "item/EelpCurrencyCode/Value": "@{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
+                  "item/EelpExpenseDate": "@triggerOutputs()?['body/EelpExpenseDate']",
+                  "item/EelpExpenseNotes": "@triggerOutputs()?['body/EelpExpenseNotes']",
+                  "item/EelpManagerEmail": "@triggerOutputs()?['body/EelpManagerEmail']"
                 },
                 "authentication": "@parameters('$authentication')"
               },

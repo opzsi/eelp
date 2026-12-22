@@ -420,12 +420,12 @@
             ]
           }
         },
-        "Initialize_QueueIds": {
+        "Initialize_QueueItems": {
           "type": "InitializeVariable",
           "inputs": {
             "variables": [
               {
-                "name": "varQueueIds",
+                "name": "varQueueItems",
                 "type": "array",
                 "value": []
               }
@@ -754,7 +754,14 @@
                           "table": "@parameters('EELP List Document Approvals (eelp_ListDocumentApprovals)')",
                           "id": "@triggerBody()?['text']",
                           "item/EelpApprovalStatus/Value": "Submitted",
-                          "item/EelpFlowStage/Value": "Not Started"
+                          "item/EelpFlowStage/Value": "Not Started",
+                          "item/Title": "@body('Get_Request')?['Title']",
+                          "item/EelpDocumentType/Value": "@{body('Get_Request')?['EelpDocumentType']?['Value']}",
+                          "item/EelpDepartment/Value": "@{body('Get_Request')?['EelpDepartment']?['Value']}",
+                          "item/EelpDocumentVersion": "@body('Get_Request')?['EelpDocumentVersion']",
+                          "item/EelpSubmitterEmail": "@body('Get_Request')?['EelpSubmitterEmail']",
+                          "item/EelpApproverEmail": "@body('Get_Request')?['EelpApproverEmail']",
+                          "item/EelpRequestRef": "@body('Get_Request')?['EelpRequestRef']"
                         },
                         "authentication": "@parameters('$authentication')"
                       },
@@ -866,7 +873,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueIds": [
+            "Initialize_QueueItems": [
               "Succeeded"
             ]
           }

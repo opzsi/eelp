@@ -196,11 +196,21 @@ def naming():
       "| Column logical name | `eelp_` + SharePoint name without `Eelp`, lower case | `eelp_leavestatus` |\n| Column display name | Identical to the SharePoint display name | `Leave Status` |\n"
       "| Alternate key | Business key named after its columns | `Idempotency Key` |" % OPTION_VALUE_PREFIX)
     w()
+    env_example = "eelp_ExpenseThresholds"
+    assert env_example in [e[0] for e in ENV_VARS], env_example  # the documented example must exist
     w("## 4. Power Apps and Power Automate")
     w()
-    w("| Object | Convention | Example |\n|---|---|---|\n| App name (V) | `%s` everywhere | |\n| Screen, control, collection, variable | See section 1 of `app/app-spec.md` | `btnLeaveSubmit_Lv` |\n"
-      "| Flow display name | `EELP` + business process; identical for the SharePoint and Dataverse variants | `EELP Leave Approval` |\n| Scopes (V) | `Scope_Main`, `Scope_Catch`, `Terminate_Failed` | |\n"
-      "| Actions | Verb_Object | `Create_Deduction_Entry` |\n| Environment variables | `eelp_` + PascalCase | `eelp_FinanceApprovalThreshold` |" % APP_NAME)
+    w("| Object | Convention | Example |\n|---|---|---|")
+    w("| Product name | `EELP` (Enterprise Employee Lifecycle Platform); also the prefix of groups, content types, flows and security roles | `EELP Managers`, `EELP Leave Approval` |")
+    w("| App name (V) | The canvas app is `%s` everywhere; the Dataverse solution is `%s` | |" % (APP_NAME, SOLUTION_UNIQUE_NAME))
+    w("| Screen, control, collection | See section 1 of `app/app-spec.md` | `scrHome`, `btnLeaveSubmit_Lv`, `colMyLeave` |")
+    w("| App variable | `var` + full words in PascalCase; no abbreviations | `varBreakpointPhone`, `varBreakpointTablet`, `varSpacing` |")
+    w("| Flow display name | `EELP` + business process; identical for the SharePoint and Dataverse variants | `EELP Leave Approval` |")
+    w("| Scopes (V) | `Scope_Main`, `Scope_Catch`, `Terminate_Failed` | |")
+    w("| Actions (V) | Verb_Object in business words, unique within the flow; no numbered names | `Create_Deduction_Entry`, `Count_Pending_Leave` |")
+    w("| Flow variable | `var` + full words in PascalCase | `varApproverLogin`, `varQueueItems` |")
+    w("| Environment variables | `eelp_` + PascalCase | `%s` |" % env_example)
+    w("| Mailboxes in flows (V) | Only from environment variables; flow files contain no address outside `example.com` | `eelp_AdministratorEmail` |")
     w()
     w("## 5. References, amounts and dates")
     w()
@@ -221,6 +231,33 @@ def naming():
     w()
     w("User-facing text uses formal business English: complete sentences, no internal jargon, and each message states the condition and the next step. "
       "Labels, buttons and messages use sentence case. The Indonesian manual follows the localisation rule in `MANUAL.md` section 1.")
+    w()
+    w("## 7. Field glossary: display names that differ from internal names")
+    w()
+    w("Internal names never change after deployment, so where the business term moved on the display name carries it. "
+      "Every column below is listed in `NAME_EXCEPTIONS` in `tools/schema.py`; the validator fails when a display name differs from its internal name without an entry (V). "
+      "No two site columns share a display name (V).")
+    w()
+    w("| Display name | Internal name | Dataverse logical name | Lists | Reason |\n|---|---|---|---|---|")
+    for f in sorted(NAME_EXCEPTIONS, key=lambda x: FIELDS[x]["d"]):
+        lists = ", ".join(l["title"] for l in LISTS if f in [x for x, _ in l["fields"]])
+        w("| %s | `%s` | `%s` | %s | %s |" % (FIELDS[f]["d"], f, dv_logical(f), lists, NAME_EXCEPTIONS[f]))
+    w()
+    w("List-level display names (the site column keeps its display name; the list shows the business role):")
+    w()
+    w("| List | Internal name | Site column display name | List display name |\n|---|---|---|---|")
+    for l in LISTS:
+        for f, d in sorted(l.get("display", {}).items()):
+            w("| %s | `%s` | %s | %s |" % (l["title"], f, FIELDS[f]["d"], d))
+    w()
+    w("Title column display name per list (internal name `Title`, Dataverse primary column `eelp_name`):")
+    w()
+    w("| List | Title shown as |\n|---|---|")
+    for l in LISTS:
+        w("| %s | %s |" % (l["title"], l["title_display"]))
+    w()
+    w("Decision comments: `EelpManagerComment` is shown as Decision Comment on Leave Requests and Expense Claims; `EelpApprovalComment` is shown as Approval Comment on New Hire Requests and Document Approvals. "
+      "Release 1.2.0 displayed both columns as Decision Comment; the display names now differ so that a column picker, a view and a Dataverse form never offer two columns with one name.")
     w()
     return "\n".join(o)
 

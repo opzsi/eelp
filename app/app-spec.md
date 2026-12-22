@@ -74,29 +74,29 @@ The 18 icons are bundled as SVG files in `app/media/` with the exact media names
 
 | Breakpoint | Width | Navigation | Cards | Forms |
 |---|---|---|---|---|
-| Phone | `App.Width < varBpPhone` (640) | Bottom navigation, five primary items, 56 px | 1 column | 1 column |
+| Phone | `App.Width < varBreakpointPhone` (640) | Bottom navigation, five primary items, 56 px | 1 column | 1 column |
 | Tablet | 640 to 1023 | Navigation rail, icons only, 64 px | 2 columns | 2 columns |
-| Desktop | `App.Width >= varBpTablet` (1024) | Navigation rail with labels, 240 px | 3 columns | 2 columns |
+| Desktop | `App.Width >= varBreakpointTablet` (1024) | Navigation rail with labels, 240 px | 3 columns | 2 columns |
 
 ### 4.2 Layout rules
 
 - Every screen uses a **vertical container** root (`conRoot_<suffix>`) with a **horizontal container** header, a **horizontal container** shell (navigation plus content) and the phone bottom navigation. No main layout control uses X or Y.
 - Content is a scrolling **vertical container**. Card groups are **horizontal containers** with `LayoutWrap = true` and a width formula per breakpoint (`COLS3`, `COLS2`).
-- Padding and gaps use the 4 px grid only: 4, 8, 12, 16, 24 (`varSp`). Gallery columns use `WrapCount` per breakpoint.
+- Padding and gaps use the 4 px grid only: 4, 8, 12, 16, 24 (`varSpacing`). Gallery columns use `WrapCount` per breakpoint.
 - On phone the bottom navigation shows the five primary items; the other screens are reached from Home, section Common tasks.
 
 `COLS3`:
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 3, App.Width >= varBreakpointPhone, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 `COLS2`:
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 ### 4.3 Fluent design tokens
 
-All tokens live in `varTheme` and `varSp` (see `App.OnStart`). No control uses a literal colour, size or spacing outside this table.
+All tokens live in `varTheme` and `varSpacing` (see `App.OnStart`). No control uses a literal colour, size or spacing outside this table.
 
 | Token | Hex | Role |
 |---|---|---|
@@ -123,7 +123,7 @@ All tokens live in `varTheme` and `varSp` (see `App.OnStart`). No control uses a
 
 | Token | Value |
 |---|---|
-| Spacing | `varSp`: XS 4, S 8, M 12, L 16, XL 24 |
+| Spacing | `varSpacing`: XS 4, S 8, M 12, L 16, XL 24 |
 | Corner radius | 8 cards, 4 buttons and inputs |
 | Stroke width | 1 default, 2 focus |
 | Elevation | `DropShadow.Light` header, `DropShadow.Regular` cards, none for navigation and inputs |
@@ -166,9 +166,9 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **DropShadow**: `DropShadow.Light`
 - **Height**: `56`
 - **LayoutAlignItems**: `LayoutAlignItems.Center`
-- **LayoutGap**: `varSp.M`
-- **PaddingLeft**: `varSp.L`
-- **PaddingRight**: `varSp.L`
+- **LayoutGap**: `varSpacing.M`
+- **PaddingLeft**: `varSpacing.L`
+- **PaddingRight**: `varSpacing.L`
 
 #### Preset `Shell`
 
@@ -180,12 +180,12 @@ The build baseline is native and modern Power Apps controls styled with the toke
 
 - **FillPortions**: `1`
 - **LayoutDirection**: `LayoutDirection.Vertical`
-- **LayoutGap**: `varSp.L`
+- **LayoutGap**: `varSpacing.L`
 - **LayoutOverflowY**: `LayoutOverflow.Scroll`
-- **PaddingTop**: `If(App.Width < varBpPhone, varSp.M, varSp.XL)`
-- **PaddingBottom**: `If(App.Width < varBpPhone, varSp.M, varSp.XL)`
-- **PaddingLeft**: `If(App.Width < varBpPhone, varSp.M, varSp.XL)`
-- **PaddingRight**: `If(App.Width < varBpPhone, varSp.M, varSp.XL)`
+- **PaddingTop**: `If(App.Width < varBreakpointPhone, varSpacing.M, varSpacing.XL)`
+- **PaddingBottom**: `If(App.Width < varBreakpointPhone, varSpacing.M, varSpacing.XL)`
+- **PaddingLeft**: `If(App.Width < varBreakpointPhone, varSpacing.M, varSpacing.XL)`
+- **PaddingRight**: `If(App.Width < varBreakpointPhone, varSpacing.M, varSpacing.XL)`
 
 #### Preset `Card`
 
@@ -195,11 +195,11 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **RadiusTopRight**: `varTheme.Radius`
 - **RadiusBottomLeft**: `varTheme.Radius`
 - **RadiusBottomRight**: `varTheme.Radius`
-- **PaddingTop**: `varSp.L`
-- **PaddingBottom**: `varSp.L`
-- **PaddingLeft**: `varSp.L`
-- **PaddingRight**: `varSp.L`
-- **LayoutGap**: `varSp.S`
+- **PaddingTop**: `varSpacing.L`
+- **PaddingBottom**: `varSpacing.L`
+- **PaddingLeft**: `varSpacing.L`
+- **PaddingRight**: `varSpacing.L`
+- **LayoutGap**: `varSpacing.S`
 - **LayoutDirection**: `LayoutDirection.Vertical`
 - **Width**: `Parent.Width`
 
@@ -207,20 +207,20 @@ The build baseline is native and modern Power Apps controls styled with the toke
 
 - **LayoutDirection**: `LayoutDirection.Horizontal`
 - **LayoutWrap**: `true`
-- **LayoutGap**: `varSp.L`
+- **LayoutGap**: `varSpacing.L`
 - **Width**: `Parent.Width`
 
 #### Preset `Row`
 
 - **LayoutDirection**: `LayoutDirection.Horizontal`
 - **LayoutWrap**: `true`
-- **LayoutGap**: `varSp.S`
+- **LayoutGap**: `varSpacing.S`
 - **LayoutAlignItems**: `LayoutAlignItems.Center`
 
 #### Preset `Field`
 
 - **LayoutDirection**: `LayoutDirection.Vertical`
-- **LayoutGap**: `varSp.XS`
+- **LayoutGap**: `varSpacing.XS`
 
 #### Preset `Label.Title`
 
@@ -248,8 +248,8 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **Size**: `14`
 - **Color**: `varTheme.Text`
 - **Fill**: `varTheme.Background`
-- **PaddingLeft**: `varSp.S`
-- **Height**: `If(App.Width < varBpPhone, 44, 40)`
+- **PaddingLeft**: `varSpacing.S`
+- **Height**: `If(App.Width < varBreakpointPhone, 44, 40)`
 - **Width**: `Parent.Width`
 
 #### Preset `Label.Caption`
@@ -290,7 +290,7 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **RadiusTopRight**: `varTheme.RadiusSmall`
 - **RadiusBottomLeft**: `varTheme.RadiusSmall`
 - **RadiusBottomRight**: `varTheme.RadiusSmall`
-- **Height**: `If(App.Width < varBpPhone, 44, 40)`
+- **Height**: `If(App.Width < varBreakpointPhone, 44, 40)`
 - **FocusedBorderColor**: `varTheme.AccentPressed`
 - **FocusedBorderThickness**: `2`
 
@@ -308,7 +308,7 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **RadiusTopRight**: `varTheme.RadiusSmall`
 - **RadiusBottomLeft**: `varTheme.RadiusSmall`
 - **RadiusBottomRight**: `varTheme.RadiusSmall`
-- **Height**: `If(App.Width < varBpPhone, 44, 40)`
+- **Height**: `If(App.Width < varBreakpointPhone, 44, 40)`
 - **FocusedBorderColor**: `varTheme.AccentPressed`
 - **FocusedBorderThickness**: `2`
 
@@ -321,7 +321,7 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **BorderThickness**: `0`
 - **HoverFill**: `ColorFade(varTheme.Accent, 90%)`
 - **PressedFill**: `ColorFade(varTheme.Accent, 80%)`
-- **Height**: `If(App.Width < varBpPhone, 44, 40)`
+- **Height**: `If(App.Width < varBreakpointPhone, 44, 40)`
 - **FocusedBorderColor**: `varTheme.AccentPressed`
 - **FocusedBorderThickness**: `2`
 
@@ -338,7 +338,7 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **RadiusTopRight**: `varTheme.RadiusSmall`
 - **RadiusBottomLeft**: `varTheme.RadiusSmall`
 - **RadiusBottomRight**: `varTheme.RadiusSmall`
-- **Height**: `If(App.Width < varBpPhone, 44, 40)`
+- **Height**: `If(App.Width < varBreakpointPhone, 44, 40)`
 - **FocusedBorderColor**: `varTheme.AccentPressed`
 - **FocusedBorderThickness**: `2`
 
@@ -353,7 +353,7 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **FocusedBorderColor**: `varTheme.AccentPressed`
 - **FocusedBorderThickness**: `2`
 - **BorderThickness**: `1`
-- **Height**: `If(App.Width < varBpPhone, 44, 40)`
+- **Height**: `If(App.Width < varBreakpointPhone, 44, 40)`
 - **RadiusTopLeft**: `varTheme.RadiusSmall`
 - **RadiusTopRight**: `varTheme.RadiusSmall`
 - **RadiusBottomLeft**: `varTheme.RadiusSmall`
@@ -363,7 +363,7 @@ The build baseline is native and modern Power Apps controls styled with the toke
 #### Preset `Input.Attachment`
 
 - **Width**: `Parent.Width`
-- **Height**: `If(App.Width < varBpPhone, 120, 96)`
+- **Height**: `If(App.Width < varBreakpointPhone, 120, 96)`
 
 #### Preset `Input.Check`
 
@@ -373,33 +373,33 @@ The build baseline is native and modern Power Apps controls styled with the toke
 - **CheckboxBorderColor**: `varTheme.StrokeAccessible`
 - **CheckmarkFill**: `varTheme.Surface`
 - **CheckboxBackgroundFill**: `If(Self.Value, varTheme.Accent, varTheme.Surface)`
-- **Height**: `If(App.Width < varBpPhone, 56, 44)`
+- **Height**: `If(App.Width < varBreakpointPhone, 56, 44)`
 - **Width**: `Parent.Width`
 
 #### Preset `Gallery.List`
 
 - **Width**: `Parent.Width`
 - **TemplateFill**: `varTheme.Surface`
-- **TemplatePadding**: `varSp.S`
+- **TemplatePadding**: `varSpacing.S`
 - **ShowScrollbar**: `true`
 
 #### Preset `Gallery.Cards`
 
 - **Width**: `Parent.Width`
 - **TemplateFill**: `varTheme.Surface`
-- **TemplatePadding**: `varSp.S`
+- **TemplatePadding**: `varSpacing.S`
 
 #### Preset `Nav.Side`
 
 - **Fill**: `varTheme.Surface`
-- **TemplatePadding**: `varSp.S`
+- **TemplatePadding**: `varSpacing.S`
 
 #### Preset `Nav.Bottom`
 
 - **Fill**: `varTheme.Surface`
 - **Height**: `56`
 - **Width**: `Parent.Width`
-- **TemplatePadding**: `varSp.S`
+- **TemplatePadding**: `varSpacing.S`
 - **TemplateFill**: `RGBA(0, 0, 0, 0)`
 
 #### Preset `Icon.Header`
@@ -487,10 +487,10 @@ All screens bind to these collections only. Column names are identical for every
 // 1. Data source switch. Single configuration point: "SharePoint" (default) or "Dataverse".
 Set(varDataSource, "SharePoint");
 // 2. Responsive breakpoints (pixels).
-Set(varBpPhone, 640);
-Set(varBpTablet, 1024);
+Set(varBreakpointPhone, 640);
+Set(varBreakpointTablet, 1024);
 // 3. Fluent design tokens: 4 px spacing grid and one accent colour.
-Set(varSp, {XS: 4, S: 8, M: 12, L: 16, XL: 24});
+Set(varSpacing, {XS: 4, S: 8, M: 12, L: 16, XL: 24});
 Set(varTheme, {Accent: ColorValue("#0F6CBD"), AccentHover: ColorValue("#115EA3"), AccentPressed: ColorValue("#0C3B5E"), Text: ColorValue("#242424"), Subtle: ColorValue("#616161"), Surface: ColorValue("#FFFFFF"), Background: ColorValue("#F5F5F5"), Stroke: ColorValue("#E0E0E0"), StrokeAccessible: ColorValue("#616161"), Danger: ColorValue("#B10E1C"), Success: ColorValue("#107C10"), Warning: ColorValue("#BC4B09"), Radius: 8, RadiusSmall: 4});
 // 4. Signed-in user and directory manager (read-only approver; never typed by the user).
 Set(varUserEmail, Lower(User().Email));
@@ -559,9 +559,9 @@ IfError(
       ClearCollect(colApprovals, ForAll(Filter('EELP Approval Queue', 'Approver Email' = varUserEmail, 'Decision Status' = 'Decision Status (EELP Approval Queue)'.Submitted) As r, {ItemId: Text(r.'EELP Approval Task'), Ref: r.'Request Reference', Module: Text(r.'Source Module'), SubmitterEmail: r.'Submitter Email', Stage: Text(r.'Approval Stage'), Summary: r.'Request Summary', DueDate: r.'Due Date', Status: Text(r.'Decision Status')})),
       ClearCollect(colMyAssets, ForAll(Filter('EELP Asset Assignments', 'Assignee Email' = varUserEmail) As r, With({ast: LookUp('EELP Assets', 'Asset Tag' = r.'Asset Tag')}, {ItemId: Text(r.'EELP Asset Assignment'), AssetTag: r.'Asset Tag', AssetName: Coalesce(ast.'Asset Name', r.'Asset Tag'), Category: Text(ast.'Asset Category'), SerialNumber: ast.'Serial Number', AssignedDate: r.'Assigned Date', ReturnDate: r.'Return Date', Status: Text(r.'Assignment Status')}))),
       ClearCollect(colVisitors, ForAll(Filter('EELP Visitors', 'Visit Date' >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: Text(r.'EELP Visitor'), VisitorName: r.'Visitor Name', Company: r.'Visitor Company', HostEmail: r.'Host Email', VisitDate: r.'Visit Date', Purpose: r.'Visit Purpose', Status: Text(r.'Visitor Status'), BadgeNumber: r.'Badge Number', ArrivalTime: r.'Arrival Time', DepartureTime: r.'Departure Time'})),
-      ClearCollect(colNewHires, ForAll(Filter('EELP New Hire Requests', 'Hiring Manager Email' = varUserEmail) As r, {ItemId: Text(r.'EELP New Hire Request'), Ref: r.'Request Reference', EmployeeName: r.'Employee Name', JobTitle: r.'Job Title', Department: Text(r.'Department'), StartDate: r.'Hire Start Date', ApproverEmail: r.'Approver Email', Status: Text(r.'Request Status'), DecisionComment: r.'Decision Comment', ModifiedOn: r.'Modified On'})),
+      ClearCollect(colNewHires, ForAll(Filter('EELP New Hire Requests', 'Hiring Manager Email' = varUserEmail) As r, {ItemId: Text(r.'EELP New Hire Request'), Ref: r.'Request Reference', EmployeeName: r.'Employee Name', JobTitle: r.'Job Title', Department: Text(r.'Department'), StartDate: r.'Hire Start Date', ApproverEmail: r.'Approver Email', Status: Text(r.'Request Status'), DecisionComment: r.'Approval Comment', ModifiedOn: r.'Modified On'})),
       ClearCollect(colTasks, ForAll(Filter('EELP Onboarding Tasks', 'Assigned To Email' = varUserEmail) As r, {ItemId: Text(r.'EELP Onboarding Task'), TaskName: r.'Task Name', RequestRef: r.'Request Reference', Category: Text(r.'Task Category'), Status: Text(r.'Task Status'), DueDate: r.'Due Date'})),
-      ClearCollect(colDocuments, ForAll(Filter('EELP Document Approvals', 'Submitter Email' = varUserEmail) As r, {ItemId: Text(r.'EELP Document Approval'), Title: r.'Document Title', Ref: r.'Request Reference', DocumentType: Text(r.'Document Type'), Department: Text(r.'Department'), Version: r.'Document Version', ExpiryDate: r.'Expiry Date', ApproverEmail: r.'Approver Email', Status: Text(r.'Approval Status'), DecisionComment: r.'Decision Comment', ModifiedOn: r.'Modified On'})),
+      ClearCollect(colDocuments, ForAll(Filter('EELP Document Approvals', 'Submitter Email' = varUserEmail) As r, {ItemId: Text(r.'EELP Document Approval'), Title: r.'Document Title', Ref: r.'Request Reference', DocumentType: Text(r.'Document Type'), Department: Text(r.'Department'), Version: r.'Document Version', ExpiryDate: r.'Expiry Date', ApproverEmail: r.'Approver Email', Status: Text(r.'Approval Status'), DecisionComment: r.'Approval Comment', ModifiedOn: r.'Modified On'})),
       ClearCollect(colMatrix, ForAll(Filter('EELP Approval Matrix', 'Rule Active' = true) As r, {DocumentType: Text(r.'Document Type'), Department: Text(r.'Department'), ApproverEmail: r.'Approver Email'})),
       If(varCanViewOperations, ClearCollect(colCounters, ForAll('EELP Operations Counters' As r, {Name: r.'Counter Name', Module: Text(r.'Source Module'), Count: r.'Count', Audience: Text(r.'Audience'), RefreshedOn: r.'Refreshed On'})), Clear(colCounters)),
       If(varIsAdministrator, ClearCollect(colAvailableAssets, ForAll(Filter('EELP Assets', 'Asset Status' = 'Asset Status (EELP Assets)'.Available) As r, {AssetTag: r.'Asset Tag', AssetName: r.'Asset Name', Category: Text(r.'Asset Category')})), Clear(colAvailableAssets)),
@@ -828,7 +828,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Hm` (Gallery (vertical))
@@ -839,11 +839,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -885,7 +885,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblGreeting_Hm` (Label)
@@ -928,7 +928,7 @@ varLoadError
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 3, App.Width >= varBreakpointPhone, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `icoRequestsCard_Hm` (Image)
@@ -978,7 +978,7 @@ Navigate(scrMyRequests, ScreenTransition.None)
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 3, App.Width >= varBreakpointPhone, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `icoDecisionsCard_Hm` (Image)
@@ -1028,7 +1028,7 @@ Navigate(scrManagerApprovals, ScreenTransition.None)
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 3, App.Width >= varBreakpointPhone, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `icoTasksCard_Hm` (Image)
@@ -1078,7 +1078,7 @@ Navigate(scrOnboarding, ScreenTransition.None)
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 3, App.Width >= varBreakpointPhone, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `icoVisitorsCard_Hm` (Image)
@@ -1306,9 +1306,9 @@ IfError(
       ClearCollect(colApprovals, ForAll(Filter('EELP Approval Queue', 'Approver Email' = varUserEmail, 'Decision Status' = 'Decision Status (EELP Approval Queue)'.Submitted) As r, {ItemId: Text(r.'EELP Approval Task'), Ref: r.'Request Reference', Module: Text(r.'Source Module'), SubmitterEmail: r.'Submitter Email', Stage: Text(r.'Approval Stage'), Summary: r.'Request Summary', DueDate: r.'Due Date', Status: Text(r.'Decision Status')})),
       ClearCollect(colMyAssets, ForAll(Filter('EELP Asset Assignments', 'Assignee Email' = varUserEmail) As r, With({ast: LookUp('EELP Assets', 'Asset Tag' = r.'Asset Tag')}, {ItemId: Text(r.'EELP Asset Assignment'), AssetTag: r.'Asset Tag', AssetName: Coalesce(ast.'Asset Name', r.'Asset Tag'), Category: Text(ast.'Asset Category'), SerialNumber: ast.'Serial Number', AssignedDate: r.'Assigned Date', ReturnDate: r.'Return Date', Status: Text(r.'Assignment Status')}))),
       ClearCollect(colVisitors, ForAll(Filter('EELP Visitors', 'Visit Date' >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: Text(r.'EELP Visitor'), VisitorName: r.'Visitor Name', Company: r.'Visitor Company', HostEmail: r.'Host Email', VisitDate: r.'Visit Date', Purpose: r.'Visit Purpose', Status: Text(r.'Visitor Status'), BadgeNumber: r.'Badge Number', ArrivalTime: r.'Arrival Time', DepartureTime: r.'Departure Time'})),
-      ClearCollect(colNewHires, ForAll(Filter('EELP New Hire Requests', 'Hiring Manager Email' = varUserEmail) As r, {ItemId: Text(r.'EELP New Hire Request'), Ref: r.'Request Reference', EmployeeName: r.'Employee Name', JobTitle: r.'Job Title', Department: Text(r.'Department'), StartDate: r.'Hire Start Date', ApproverEmail: r.'Approver Email', Status: Text(r.'Request Status'), DecisionComment: r.'Decision Comment', ModifiedOn: r.'Modified On'})),
+      ClearCollect(colNewHires, ForAll(Filter('EELP New Hire Requests', 'Hiring Manager Email' = varUserEmail) As r, {ItemId: Text(r.'EELP New Hire Request'), Ref: r.'Request Reference', EmployeeName: r.'Employee Name', JobTitle: r.'Job Title', Department: Text(r.'Department'), StartDate: r.'Hire Start Date', ApproverEmail: r.'Approver Email', Status: Text(r.'Request Status'), DecisionComment: r.'Approval Comment', ModifiedOn: r.'Modified On'})),
       ClearCollect(colTasks, ForAll(Filter('EELP Onboarding Tasks', 'Assigned To Email' = varUserEmail) As r, {ItemId: Text(r.'EELP Onboarding Task'), TaskName: r.'Task Name', RequestRef: r.'Request Reference', Category: Text(r.'Task Category'), Status: Text(r.'Task Status'), DueDate: r.'Due Date'})),
-      ClearCollect(colDocuments, ForAll(Filter('EELP Document Approvals', 'Submitter Email' = varUserEmail) As r, {ItemId: Text(r.'EELP Document Approval'), Title: r.'Document Title', Ref: r.'Request Reference', DocumentType: Text(r.'Document Type'), Department: Text(r.'Department'), Version: r.'Document Version', ExpiryDate: r.'Expiry Date', ApproverEmail: r.'Approver Email', Status: Text(r.'Approval Status'), DecisionComment: r.'Decision Comment', ModifiedOn: r.'Modified On'})),
+      ClearCollect(colDocuments, ForAll(Filter('EELP Document Approvals', 'Submitter Email' = varUserEmail) As r, {ItemId: Text(r.'EELP Document Approval'), Title: r.'Document Title', Ref: r.'Request Reference', DocumentType: Text(r.'Document Type'), Department: Text(r.'Department'), Version: r.'Document Version', ExpiryDate: r.'Expiry Date', ApproverEmail: r.'Approver Email', Status: Text(r.'Approval Status'), DecisionComment: r.'Approval Comment', ModifiedOn: r.'Modified On'})),
       ClearCollect(colMatrix, ForAll(Filter('EELP Approval Matrix', 'Rule Active' = true) As r, {DocumentType: Text(r.'Document Type'), Department: Text(r.'Department'), ApproverEmail: r.'Approver Email'})),
       If(varCanViewOperations, ClearCollect(colCounters, ForAll('EELP Operations Counters' As r, {Name: r.'Counter Name', Module: Text(r.'Source Module'), Count: r.'Count', Audience: Text(r.'Audience'), RefreshedOn: r.'Refreshed On'})), Clear(colCounters)),
       If(varIsAdministrator, ClearCollect(colAvailableAssets, ForAll(Filter('EELP Assets', 'Asset Status' = 'Asset Status (EELP Assets)'.Available) As r, {AssetTag: r.'Asset Tag', AssetName: r.'Asset Name', Category: Text(r.'Asset Category')})), Clear(colAvailableAssets)),
@@ -1327,7 +1327,7 @@ If(IsBlank(varLoadError), Notify("Your data is up to date.", NotificationType.Su
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblBalancesTitle_Hm` (Label)
@@ -1377,7 +1377,7 @@ CountRows(Filter(colLeaveBalances, BalanceYear = Year(varToday))) = 0
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblRecentTitle_Hm` (Label)
@@ -1435,7 +1435,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -1572,7 +1572,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Db` (Gallery (vertical))
@@ -1583,11 +1583,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -1629,7 +1629,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblIntro_Db` (Label)
@@ -1647,7 +1647,7 @@ SortByColumns(Filter(colCounters, (Audience = "Human Resources" && varIsHr) || (
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)
+If(App.Width >= varBreakpointTablet, 3, App.Width >= varBreakpointPhone, 2, 1)
 ```
 **TemplateSize**
 ```powerfx
@@ -1655,7 +1655,7 @@ If(App.Width >= varBpTablet, 3, App.Width >= varBpPhone, 2, 1)
 ```
 **Height**
 ```powerfx
-If(App.Width < varBpPhone, 480, 360)
+If(App.Width < varBreakpointPhone, 480, 360)
 ```
 
 #### `lblCounterValue_Db` (Label)
@@ -1713,7 +1713,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -1907,7 +1907,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Lv` (Gallery (vertical))
@@ -1918,11 +1918,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -1964,7 +1964,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblFormTitle_Lv` (Label)
@@ -1978,7 +1978,7 @@ App.Width >= varBpTablet
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapType_Lv` (Label)
@@ -2011,7 +2011,7 @@ Select(btnLeaveRecalc_Lv)
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapApprover_Lv` (Label)
@@ -2032,7 +2032,7 @@ If(varHasManager, varManagerName & " (" & varManagerEmail & ")", "Not recorded")
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapStart_Lv` (Label)
@@ -2065,7 +2065,7 @@ Select(btnLeaveRecalc_Lv)
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapEnd_Lv` (Label)
@@ -2280,7 +2280,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -2459,7 +2459,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Rq` (Gallery (vertical))
@@ -2470,11 +2470,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -2516,7 +2516,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `rdoType_Rq` (Radio)
@@ -2531,7 +2531,7 @@ App.Width >= varBpTablet
 ```
 **Layout**
 ```powerfx
-If(App.Width < varBpPhone, Layout.Vertical, Layout.Horizontal)
+If(App.Width < varBreakpointPhone, Layout.Vertical, Layout.Horizontal)
 ```
 
 #### `conLeave_Rq` (Vertical container)
@@ -2560,7 +2560,7 @@ SortByColumns(colLeaveRequests, "StartDate", SortOrder.Descending)
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblLeaveRef_Rq` (Label)
@@ -2672,7 +2672,7 @@ SortByColumns(colExpenseClaims, "ExpenseDate", SortOrder.Descending)
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblExpenseRef_Rq` (Label)
@@ -2784,7 +2784,7 @@ SortByColumns(colDocuments, "ModifiedOn", SortOrder.Descending)
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblDocumentRef_Rq` (Label)
@@ -2824,7 +2824,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -3023,7 +3023,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Ex` (Gallery (vertical))
@@ -3034,11 +3034,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -3080,7 +3080,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblFormTitle_Ex` (Label)
@@ -3094,7 +3094,7 @@ App.Width >= varBpTablet
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapCategory_Ex` (Label)
@@ -3123,7 +3123,7 @@ true
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapApprover_Ex` (Label)
@@ -3144,7 +3144,7 @@ If(varHasManager, varManagerName & " (" & varManagerEmail & ")", "Not recorded")
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapAmount_Ex` (Label)
@@ -3169,7 +3169,7 @@ TextFormat.Number
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapCurrency_Ex` (Label)
@@ -3198,7 +3198,7 @@ true
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapDate_Ex` (Label)
@@ -3402,7 +3402,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -3550,7 +3550,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Ap` (Gallery (vertical))
@@ -3561,11 +3561,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -3607,7 +3607,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblIntro_Ap` (Label)
@@ -3632,7 +3632,7 @@ SortByColumns(colApprovals, "DueDate", SortOrder.Ascending)
 ```
 **Height**
 ```powerfx
-If(App.Width < varBpPhone, 400, 480)
+If(App.Width < varBreakpointPhone, 400, 480)
 ```
 **TemplateSize**
 ```powerfx
@@ -3640,7 +3640,7 @@ If(App.Width < varBpPhone, 400, 480)
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblApprovalRef_Ap` (Label)
@@ -3731,7 +3731,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -3939,7 +3939,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Ob` (Gallery (vertical))
@@ -3950,11 +3950,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -3996,7 +3996,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `conForm_Ob` (Vertical container)
@@ -4017,7 +4017,7 @@ varIsManager
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapName_Ob` (Label)
@@ -4042,7 +4042,7 @@ With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L 
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapEmail_Ob` (Label)
@@ -4067,7 +4067,7 @@ With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L 
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapJobTitle_Ob` (Label)
@@ -4088,7 +4088,7 @@ With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L 
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapDepartment_Ob` (Label)
@@ -4117,7 +4117,7 @@ true
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapStart_Ob` (Label)
@@ -4146,7 +4146,7 @@ Year(varToday) + 1
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapApprover_Ob` (Label)
@@ -4253,7 +4253,7 @@ SortByColumns(colNewHires, "StartDate", SortOrder.Descending)
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblNewHireRef_Ob` (Label)
@@ -4293,7 +4293,7 @@ SortByColumns(Filter(colTasks, Status <> "Completed" && Status <> "Cancelled"), 
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblTaskName_Ob` (Label)
@@ -4371,7 +4371,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -4563,7 +4563,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_As` (Gallery (vertical))
@@ -4574,11 +4574,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -4620,7 +4620,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblMineTitle_As` (Label)
@@ -4642,7 +4642,7 @@ Filter(colMyAssets, Status = "Active")
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblAssetName_As` (Label)
@@ -4688,7 +4688,7 @@ varIsAdministrator
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapAsset_As` (Label)
@@ -4717,7 +4717,7 @@ true
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapAssignee_As` (Label)
@@ -4754,7 +4754,7 @@ true
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapAssignDate_As` (Label)
@@ -4854,7 +4854,7 @@ SortByColumns(colActiveAssignments, "AssignedDate", SortOrder.Descending)
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblActiveRef_As` (Label)
@@ -4945,7 +4945,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -5145,7 +5145,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Vs` (Gallery (vertical))
@@ -5156,11 +5156,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -5202,7 +5202,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblFormTitle_Vs` (Label)
@@ -5216,7 +5216,7 @@ App.Width >= varBpTablet
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapName_Vs` (Label)
@@ -5237,7 +5237,7 @@ With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L 
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapCompany_Vs` (Label)
@@ -5258,7 +5258,7 @@ With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L 
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapDate_Vs` (Label)
@@ -5287,7 +5287,7 @@ Year(varToday) + 1
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapHost_Vs` (Label)
@@ -5433,7 +5433,7 @@ SortByColumns(If(varIsHr || varIsAdministrator, Filter(colVisitors, VisitDate = 
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblVisitorName_Vs` (Label)
@@ -5578,7 +5578,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -5774,7 +5774,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Dc` (Gallery (vertical))
@@ -5785,11 +5785,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -5831,7 +5831,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblFormTitle_Dc` (Label)
@@ -5845,7 +5845,7 @@ App.Width >= varBpTablet
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapTitle_Dc` (Label)
@@ -5866,7 +5866,7 @@ With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L 
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapType_Dc` (Label)
@@ -5899,7 +5899,7 @@ Set(varDocApprover, LookUp(colMatrix, DocumentType = ddDocType_Dc.Selected.Value
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapDepartment_Dc` (Label)
@@ -5932,7 +5932,7 @@ Set(varDocApprover, LookUp(colMatrix, DocumentType = ddDocType_Dc.Selected.Value
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapVersion_Dc` (Label)
@@ -5957,7 +5957,7 @@ With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L 
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapExpiry_Dc` (Label)
@@ -5986,7 +5986,7 @@ Year(varToday) + 5
 
 **Width**
 ```powerfx
-With({n: If(App.Width >= varBpTablet, 2, 1)}, RoundDown((Parent.Width - varSp.L * (n - 1)) / n, 0))
+With({n: If(App.Width >= varBreakpointTablet, 2, 1)}, RoundDown((Parent.Width - varSpacing.L * (n - 1)) / n, 0))
 ```
 
 #### `lblCapApprover_Dc` (Label)
@@ -6110,7 +6110,7 @@ SortByColumns(colDocuments, "ModifiedOn", SortOrder.Descending)
 ```
 **WrapCount**
 ```powerfx
-If(App.Width >= varBpTablet, 2, 1)
+If(App.Width >= varBreakpointTablet, 2, 1)
 ```
 
 #### `lblDocName_Dc` (Label)
@@ -6150,7 +6150,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
@@ -6292,7 +6292,7 @@ varUserName
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 
 #### `galSideNav_Ad` (Gallery (vertical))
@@ -6303,11 +6303,11 @@ colNavItems
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpPhone
+App.Width >= varBreakpointPhone
 ```
 **Width**
 ```powerfx
-If(App.Width >= varBpTablet, 240, 64)
+If(App.Width >= varBreakpointTablet, 240, 64)
 ```
 **TemplateSize**
 ```powerfx
@@ -6349,7 +6349,7 @@ ThisItem.Label
 ```
 **Visible**
 ```powerfx
-App.Width >= varBpTablet
+App.Width >= varBreakpointTablet
 ```
 
 #### `lblDiagTitle_Ad` (Label)
@@ -6442,7 +6442,7 @@ Filter(colNavItems, Primary)
 ```
 **Visible**
 ```powerfx
-App.Width < varBpPhone
+App.Width < varBreakpointPhone
 ```
 **TemplateSize**
 ```powerfx
