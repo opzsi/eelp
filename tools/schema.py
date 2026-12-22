@@ -460,6 +460,28 @@ def required_columns(title):
     return ["Title"] + [f for f, req in L(title)["fields"] if req]
 
 
+def is_blank(value):
+    """True when a seed value would leave a column empty: missing, None, or a string that is empty or only whitespace."""
+    return value is None or (isinstance(value, str) and not value.strip())
+
+
+def seed_row_problems(title, row):
+    """Problems of one seed row for list `title` (dict column -> value): every required column (Title included) must hold a
+    non-blank value and every choice column a declared choice. SharePoint CSOM (Add-PnPListItem) does not enforce required
+    columns, so a blank seed value reaches the list and breaks the GetItems response schema of the flows (live defect:
+    an Assets row without EelpAssetName). Returns (column, message) pairs; empty when the row is valid."""
+    out = []
+    required = required_columns(title) if any(l["title"] == title for l in LISTS) else []  # the library has no required column
+    for f in required:
+        if is_blank(row.get(f)):
+            out.append((f, "required field %s is %s" % (f, "missing" if f not in row else "null" if row[f] is None else "empty (%r)" % (row[f],))))
+    for f, v in row.items():
+        d = FIELDS.get(f)
+        if d and d["t"] == "Choice" and not is_blank(v) and v not in d["c"]:
+            out.append((f, "field %s has %r, which is not a choice (%s)" % (f, v, ", ".join(d["c"]))))
+    return out
+
+
 def unique_columns(l):
     """List-level unique columns (EnforceUniqueValues) for list l; read by the plan and the flow test scenarios."""
     return (["Title"] if l["unique_title"] else []) + [f for f, _ in l["fields"] if FIELDS[f].get("unique")]

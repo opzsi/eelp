@@ -110,6 +110,19 @@ $data = [ordered]@{
     )
 }
 
+# Every required column of the list (Required="true" in the template) must hold a non-blank value.
+# Add-PnPListItem does not enforce required columns, so a blank value would reach the list and break the
+# GetItems response schema of the flows (live defect: an Assets row without EelpAssetName).
+function Assert-EELPSeedRow {
+    param([string]$ListTitle, [int]$RowNumber, [hashtable]$Row, [string[]]$Required)
+    foreach ($column in $Required) {
+        $value = if ($Row.ContainsKey($column)) { $Row[$column] } else { $null }
+        if ($null -eq $value -or ($value -is [string] -and [string]::IsNullOrWhiteSpace($value))) {
+            throw "Sample data: list '$ListTitle' row $RowNumber (Title '$($Row['Title'])'): required field $column is missing or empty."
+        }
+    }
+}
+
 # Validate every column against the template before doing anything else.
 $templatePath = Join-Path (Join-Path $PSScriptRoot '..') (Join-Path 'template' 'eelp.pnp.xml')
 [xml]$xml = Get-Content -LiteralPath $templatePath -Raw
@@ -118,11 +131,16 @@ $ns.AddNamespace('pnp', 'http://schemas.dev.office.com/PnP/2022/09/ProvisioningS
 foreach ($listTitle in $data.Keys) {
     $listNode = $xml.SelectSingleNode("//pnp:Lists/pnp:ListInstance[@Title='$listTitle']", $ns)
     if ($null -eq $listNode) { throw "List '$listTitle' is not defined in the template." }
-    $known = @($listNode.SelectNodes('pnp:FieldRefs/pnp:FieldRef', $ns) | ForEach-Object { $_.GetAttribute('Name') })
+    $fieldRefs = @($listNode.SelectNodes('pnp:FieldRefs/pnp:FieldRef', $ns))
+    $known = @($fieldRefs | ForEach-Object { $_.GetAttribute('Name') })
+    $required = @($fieldRefs | Where-Object { $_.GetAttribute('Required') -eq 'true' } | ForEach-Object { $_.GetAttribute('Name') })
+    $rowNumber = 0
     foreach ($row in $data[$listTitle]) {
+        $rowNumber++
         foreach ($key in $row.Keys) {
             if ($known -notcontains $key) { throw "Column '$key' is not defined for list '$listTitle'." }
         }
+        Assert-EELPSeedRow -ListTitle $listTitle -RowNumber $rowNumber -Row $row -Required $required
     }
 }
 

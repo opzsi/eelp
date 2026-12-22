@@ -4,7 +4,7 @@ every scenario against the generated SharePoint flow definitions with tests/flow
 All people, mailboxes and records are fictitious (example.com)."""
 import copy
 
-from schema import LISTS, required_columns, unique_columns
+from schema import LISTS, required_columns, seed_row_problems, unique_columns
 
 EMP, MGR, DIR, OTHER = "employee.one@example.com", "manager.one@example.com", "director.one@example.com", "other.manager@example.com"
 NOMGR, RECEP, FIN = "employee.nomanager@example.com", "reception.desk@example.com", "finance.approver@example.com"
@@ -73,6 +73,11 @@ S = []
 
 
 def sc(id_, title, flow, store, steps, expect, approvals=(), failures=None, groups=None):
+    # generator guard: every stored row is seed data and must carry every required column with a non-blank, valid value
+    bad = ["list '%s' row %d (ID %s, Title %r): %s" % (lst, n, r.get("ID"), r.get("Title"), msg)
+           for lst, rows in store.items() if lst != "attachments" for n, r in enumerate(rows, 1) for _, msg in seed_row_problems(lst, r)]
+    if bad:
+        raise ValueError("Scenario %s has invalid seed rows: %s" % (id_, "; ".join(bad)))
     S.append(dict(id=id_, title=title, flow=flow, store=store, directory=DIRECTORY, unique=UNIQUE, required=REQUIRED, groups=groups or {}, approvals=list(approvals),
                   failures=failures or {}, steps=steps, expect=expect))
 
@@ -275,11 +280,11 @@ sc("AS-05", "Lost: asset Retired", AF, {AT: [dict(ASSET, EelpAssetStatus="Assign
 # live defect 2026-12-22: Update_Asset_Status wrote the assignment reference (trigger Title) over the asset tag, and the
 # assignment then went to Error. The simulator also fails any cross-list update that changes the target Title.
 SMOKE_ASSETS = [dict(ASSET), dict(ASSET, ID=2, Title="AST-0002", EelpAssetName="Monitor 27 inch", EelpAssetCategory="Monitor"),
-                dict(ASSET, ID=3, Title="AST-0003", EelpAssetName="Docking station", EelpAssetCategory="Accessory")]
+                dict(ASSET, ID=3, Title="AST-0003", EelpAssetName="Docking station", EelpAssetCategory="Other")]
 SMOKE_ASG = asg(Title="ASG-SMOKE", EelpAssetTag="AST-0003")
 sc("AS-06", "Assignment ASG-SMOKE of asset AST-0003: asset keeps Title AST-0003, status Assigned, assignment not Error", AF,
    {AT: SMOKE_ASSETS, AA: [SMOKE_ASG]}, [RUN(AF, AA), RUN(AF, AA)],
-   [item(AT, 3, Title="AST-0003", EelpAssetStatus="Assigned", EelpAssetName="Docking station", EelpAssetCategory="Accessory"),
+   [item(AT, 3, Title="AST-0003", EelpAssetStatus="Assigned", EelpAssetName="Docking station", EelpAssetCategory="Other"),
     item(AT, 1, Title="AST-0001", EelpAssetStatus="Available"), item(AT, 2, Title="AST-0002", EelpAssetStatus="Available"),
     item(AA, 1, Title="ASG-SMOKE", EelpAssetTag="AST-0003", EelpAssignmentStatus="Active"), count(AT, {"Title": "ASG-SMOKE"}, 0),
     count(AA, {"EelpAssignmentStatus": "Error"}, 0), mails(EMP, "Asset assigned to you: AST-0003"), {"runs": ["Succeeded"]}, {"fired": [True, False]}])

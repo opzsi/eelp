@@ -661,30 +661,68 @@ def check_counters(rel, definition, aa, variant):
     return out
 
 
-def sample_rows_missing(source, rows):
-    """rows: (list title, {column: value}). Returns one message per row without Title or a required column."""
+def seed_row_errors(source, rows):
+    """rows: (list title, row label, {column: value}) for every seed row of one source. Returns one message per bad field,
+    naming the source, the list, the row and the field. Blank means missing, None, empty or whitespace only (S.is_blank)."""
     out = []
-    for title, row in rows:
-        if title not in ALL_LISTS:
+    for title, label, row in rows:
+        if title not in ALL_LISTS and title != LIBRARY:
+            out.append("%s: %s targets unknown list '%s'." % (source, label, title))
             continue
-        miss = [f for f in S.required_columns(title) if row.get(f) in (None, "", "''")]
-        if miss:
-            out.append("%s: a %s row (%s) lacks required column(s) %s." % (source, title, row.get("Title", "no Title"), ", ".join(miss)))
+        for _, msg in S.seed_row_problems(title, row):
+            out.append("%s: list '%s' %s: %s." % (source, title, label, msg))
     return out
 
 
+PS_UNSET = object()  # a PowerShell expression that evaluates to nothing ($null or an undefined variable)
+
+
+def ps_value(expr, known_vars):
+    """Static value of a sample-data expression in Import-SampleData.ps1, enough to tell blank from filled."""
+    e = expr.strip()
+    if len(e) >= 2 and e[0] == e[-1] == "'":
+        return e[1:-1].replace("''", "'")
+    if len(e) >= 2 and e[0] == e[-1] == '"':
+        body = e[1:-1]
+        for v in re.findall(r"\$(\w+)", body):
+            if v.lower() not in known_vars:
+                return PS_UNSET  # under StrictMode the import throws; here it would expand to nothing
+        return body
+    m = re.match(r"^\$(\w+)", e)
+    if m:
+        v = m.group(1).lower()
+        if v == "null" or v not in known_vars:
+            return PS_UNSET
+        return True if v == "true" else False if v == "false" else e
+    return e
+
+
 def ps_sample_rows(text):
-    rows, cur = [], None
-    for line in text.splitlines():
+    """(list title, row label, {column: value}) for every @{ } row in the $data table of Import-SampleData.ps1, plus a list
+    of rows the parser cannot read (so no row escapes the required-field check)."""
+    known = {m.lower() for m in re.findall(r"^\$(\w+)\s*=", text, re.M)} | {"true", "false"}
+    known |= {m.lower() for m in re.findall(r"\[string\]\$(\w+)", text)}
+    rows, unreadable, cur, n = [], [], None, 0
+    pair = re.compile(r"(\w+)\s*=\s*('(?:[^']|'')*'|\"[^\"]*\"|[^;}]+?)\s*(?=;|\}\s*,?\s*$)")
+    for ln, line in enumerate(text.splitlines(), 1):
         m = re.match(r"^    '([^']+)' = @\($", line)
         if m:
-            cur = m.group(1)
+            cur, n = m.group(1), 0
             continue
-        if cur and line.strip().startswith("@{"):
-            rows.append((cur, {k: v.strip() for k, v in re.findall(r"(\w+) = ([^;}]+)", line)}))
-        elif line.strip() == ")":
+        st = line.strip()
+        if cur and st.startswith("@{"):
+            n += 1
+            if not re.match(r"^@\{.*\}\s*,?$", st):
+                unreadable.append("scripts/Import-SampleData.ps1 line %d: list '%s' row %d is not a single-line @{ ... } row; the required-field check cannot read it." % (ln, cur, n))
+                continue
+            body = st[2:st.rstrip(",").rstrip().rfind("}")]
+            vals = {k: ps_value(v, known) for k, v in pair.findall(body + "}")}
+            vals = {k: (None if v is PS_UNSET else v) for k, v in vals.items()}
+            label = "row %d (line %d, Title %r)" % (n, ln, vals.get("Title"))
+            rows.append((cur, label, vals))
+        elif st == ")":
             cur = None
-    return rows
+    return rows, unreadable
 flow_defs, flow_names = {"sharepoint": {}, "dataverse": {}}, {}
 for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow", "dataverse"))):
     for fn in FLOW_FILES:
@@ -833,8 +871,13 @@ if {e["schemaName"] for e in ev["environmentVariables"]} != env_names:
 
 # ---- simulation of every scenario
 cases = json.loads(read("flow", "test-cases.json"))["cases"]
-for c in cases:  # scenario data is sample data: every stored row carries Title and the required columns
-    for e in sample_rows_missing("flow/test-cases.json %s" % c["id"], [(lst, it) for lst, its in c["store"].items() if lst != "attachments" for it in its]):
+seed_rows_checked = 0
+for c in cases:  # scenario data is seed data: every stored row carries Title and every required column, non-blank and valid
+    rows_ = [(lst, "row %d (ID %s, Title %r)" % (n, it.get("ID"), it.get("Title")), it)
+             for lst, its in c["store"].items() if lst != "attachments" for n, it in enumerate(its, 1)]
+    seed_rows_checked += len(rows_)
+    stats["seed rows checked for required fields (flow/test-cases.json)"] = seed_rows_checked
+    for e in seed_row_errors("flow/test-cases.json %s" % c["id"], rows_):
         err(e)
     if c.get("required") != {l["title"]: S.required_columns(l["title"]) for l in S.LISTS}:
         err("flow/test-cases.json %s: the simulator's required columns differ from the schema." % c["id"])
@@ -1265,8 +1308,15 @@ if exists("scripts", "Import-SampleData.ps1"):
     for lt in S.ORIGINAL_LISTS + ["Leave Balance Transactions", "Approval Matrix"]:
         if lt not in blocks_:
             err("Import-SampleData.ps1 has no sample data for %s." % lt)
-    for e in sample_rows_missing("scripts/Import-SampleData.ps1", ps_sample_rows(s)):
+    ps_rows, ps_unreadable = ps_sample_rows(s)
+    for e in ps_unreadable + seed_row_errors("scripts/Import-SampleData.ps1", ps_rows):
         err(e)
+    for lt in blocks_:
+        if not any(r[0] == lt for r in ps_rows):
+            err("Import-SampleData.ps1: list '%s' has a block but no readable row." % lt)
+    stats["seed rows checked for required fields (Import-SampleData.ps1)"] = len(ps_rows)
+    if "Assert-EELPSeedRow" not in s or s.find("Assert-EELPSeedRow") > s.find("if ($DryRun)"):
+        err("scripts/Import-SampleData.ps1 must check required columns of every row (Assert-EELPSeedRow) before the DryRun exit.")
     for m in re.finditer(r"(Eelp\w+) = '([^']*)'", s):
         ch = list_choices.get(m.group(1))
         if ch and m.group(2) not in ch:
