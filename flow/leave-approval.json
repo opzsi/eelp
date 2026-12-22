@@ -111,11 +111,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -567,7 +567,7 @@
                         "parameters": {
                           "emailMessage/To": "@{triggerOutputs()?['body/EelpEmployeeEmail']};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
                           "emailMessage/Subject": "EELP: duplicate reference @{triggerOutputs()?['body/Title']}",
-                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/Title']} in Leave Requests was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP Workplace; a new reference is generated. EELP Administrators have been informed.</p>",
+                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/Title']} in Leave Requests was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP; a new reference is generated. EELP Administrators have been informed.</p>",
                           "emailMessage/Importance": "High"
                         },
                         "authentication": "@parameters('$authentication')"
@@ -711,22 +711,7 @@
                 },
                 "Condition_Manager_Matches": {
                   "type": "If",
-                  "expression": {
-                    "and": [
-                      {
-                        "equals": [
-                          "@equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/EelpManagerEmail'], '')))",
-                          true
-                        ]
-                      },
-                      {
-                        "equals": [
-                          "@not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], ''))))",
-                          true
-                        ]
-                      }
-                    ]
-                  },
+                  "expression": "@and(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/EelpManagerEmail'], ''))), not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], '')))))",
                   "actions": {
                     "Set_Manager_Approver": {
                       "type": "SetVariable",
@@ -1153,7 +1138,7 @@
                           "WebhookApprovalCreationInput/title": "Leave request @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}",
                           "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                           "WebhookApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Period:** @{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/EelpReason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/EelpLeaveType/Value'], 'Unpaid'), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['EelpRemainingDays']))} working days",
-                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
                           "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                           "WebhookApprovalCreationInput/enableNotifications": true,
                           "WebhookApprovalCreationInput/enableReassignment": false
@@ -1712,7 +1697,7 @@
                               "WebhookApprovalCreationInput/title": "Escalated: Leave request @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}",
                               "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                               "WebhookApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Period:** @{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/EelpReason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/EelpLeaveType/Value'], 'Unpaid'), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['EelpRemainingDays']))} working days",
-                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
                               "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                               "WebhookApprovalCreationInput/enableNotifications": true,
                               "WebhookApprovalCreationInput/enableReassignment": false
@@ -1971,12 +1956,7 @@
                           "actions": {
                             "Condition_Deduction_Required": {
                               "type": "If",
-                              "expression": {
-                                "equals": [
-                                  "@equals(triggerOutputs()?['body/EelpLeaveType/Value'], 'Unpaid')",
-                                  false
-                                ]
-                              },
+                              "expression": "@not(equals(triggerOutputs()?['body/EelpLeaveType/Value'], 'Unpaid'))",
                               "actions": {
                                 "Get_Existing_Deduction": {
                                   "type": "OpenApiConnection",
@@ -2119,7 +2099,7 @@
                                 "parameters": {
                                   "emailMessage/To": "@{triggerOutputs()?['body/EelpEmployeeEmail']}",
                                   "emailMessage/Subject": "Leave request approved: @{triggerOutputs()?['body/Title']}",
-                                  "emailMessage/Body": "<p>Your request @{triggerOutputs()?['body/Title']} (@{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days) has been approved by @{variables('varDecisionBy')}.</p><p>Decision comment: @{variables('varDecisionComment')}</p><p>Your leave balance is updated automatically; the new balance appears in EELP Workplace within a few minutes.</p>",
+                                  "emailMessage/Body": "<p>Your request @{triggerOutputs()?['body/Title']} (@{triggerOutputs()?['body/EelpLeaveType/Value']} leave, @{triggerOutputs()?['body/EelpLeaveStart']} to @{triggerOutputs()?['body/EelpLeaveEnd']}, @{triggerOutputs()?['body/EelpDays']} working days) has been approved by @{variables('varDecisionBy')}.</p><p>Decision comment: @{variables('varDecisionComment')}</p><p>Your leave balance is updated automatically; the new balance appears in EELP within a few minutes.</p>",
                                   "emailMessage/Importance": "Normal"
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -2391,28 +2371,7 @@
                   },
                   "Condition_Reversal_Required": {
                     "type": "If",
-                    "expression": {
-                      "and": [
-                        {
-                          "greater": [
-                            "@length(body('Get_Posted_Deduction')?['value'])",
-                            0
-                          ]
-                        },
-                        {
-                          "equals": [
-                            "@length(body('Get_Existing_Reversal')?['value'])",
-                            0
-                          ]
-                        },
-                        {
-                          "equals": [
-                            "@equals(first(body('Get_Posted_Deduction')?['value'])?['EelpTransactionStatus']?['Value'], 'Rejected')",
-                            false
-                          ]
-                        }
-                      ]
-                    },
+                    "expression": "@and(greater(length(body('Get_Posted_Deduction')?['value']), 0), equals(length(body('Get_Existing_Reversal')?['value']), 0), not(equals(first(body('Get_Posted_Deduction')?['value'])?['EelpTransactionStatus']?['Value'], 'Rejected')))",
                     "actions": {
                       "Create_Reversal_Entry": {
                         "type": "OpenApiConnection",

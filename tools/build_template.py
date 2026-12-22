@@ -81,7 +81,7 @@ def build_template(out):
          '<pnp:Provisioning xmlns:pnp="%s">' % PNP,
          '  <pnp:Preferences Generator="EELP tools/build.py" />',
          '  <pnp:Templates ID="CONTAINER-EELP">',
-         '    <pnp:ProvisioningTemplate ID="EELP-TEMPLATE" Version="%s" BaseSiteTemplate="SITEPAGEPUBLISHING#0" Scope="RootSite" DisplayName="EELP Workplace site template">' % ".".join(SOLUTION_VERSION.split(".")[:2]),
+         '    <pnp:ProvisioningTemplate ID="EELP-TEMPLATE" Version="%s" BaseSiteTemplate="SITEPAGEPUBLISHING#0" Scope="RootSite" DisplayName="EELP site template">' % ".".join(SOLUTION_VERSION.split(".")[:2]),
          '      <pnp:Security>',
          '        <pnp:SiteGroups>']
     for name, desc in GROUPS:

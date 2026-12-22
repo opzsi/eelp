@@ -4,10 +4,10 @@
 <pnp:Provisioning xmlns:pnp="http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema">
   <pnp:Preferences Generator="EELP tools/build.py" />
   <pnp:Templates ID="CONTAINER-EELP">
-    <pnp:ProvisioningTemplate ID="EELP-TEMPLATE" Version="1.2" BaseSiteTemplate="SITEPAGEPUBLISHING#0" Scope="RootSite" DisplayName="EELP Workplace site template">
+    <pnp:ProvisioningTemplate ID="EELP-TEMPLATE" Version="1.2" BaseSiteTemplate="SITEPAGEPUBLISHING#0" Scope="RootSite" DisplayName="EELP site template">
       <pnp:Security>
         <pnp:SiteGroups>
-          <pnp:SiteGroup Title="EELP Employees" Description="All employees who use EELP Workplace. Submit and read their own requests." Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />
+          <pnp:SiteGroup Title="EELP Employees" Description="All employees who use EELP. Submit and read their own requests." Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />
           <pnp:SiteGroup Title="EELP Managers" Description="People managers. Raise new hire requests and receive approval tasks for their direct reports." Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />
           <pnp:SiteGroup Title="EELP HR" Description="Human Resources. Manage onboarding, leave balances, visitors and document approvals." Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />
           <pnp:SiteGroup Title="EELP Finance" Description="Finance. Review high-value expense claims, record payment and read operations counters." Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />

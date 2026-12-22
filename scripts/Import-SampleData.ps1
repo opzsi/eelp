@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     All records are fictitious. Addresses use the reserved domain example.com unless -DemoUserEmail,
-    -DemoManagerEmail or -DemoDirectorEmail are supplied, which lets a tester see the data in EELP Workplace.
+    -DemoManagerEmail or -DemoDirectorEmail are supplied, which lets a tester see the data in EELP.
     The manager address must be the demo user's manager in Microsoft Entra ID, otherwise the approval flows
     stop the sample requests with a manager mismatch, as designed.
     Existing items with the same Title are skipped, so the script can be re-run safely.
@@ -150,7 +150,7 @@ try {
             Write-Host "Created: $listTitle / $($row.Title)" -ForegroundColor Green
         }
     }
-    Write-Host 'Sample data import completed. Draft requests can be submitted from EELP Workplace to exercise the approval flows.' -ForegroundColor Green
+    Write-Host 'Sample data import completed. Draft requests can be submitted from EELP to exercise the approval flows.' -ForegroundColor Green
 }
 finally {
     Disconnect-PnPOnline -ErrorAction SilentlyContinue

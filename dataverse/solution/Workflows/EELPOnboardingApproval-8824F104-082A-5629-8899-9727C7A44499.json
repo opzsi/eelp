@@ -103,11 +103,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -425,7 +425,7 @@
                         "parameters": {
                           "emailMessage/To": "@{triggerOutputs()?['body/eelp_manageremail']};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
                           "emailMessage/Subject": "EELP: duplicate reference @{triggerOutputs()?['body/eelp_name']}",
-                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/eelp_name']} in New Hire Requests was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP Workplace; a new reference is generated. EELP Administrators have been informed.</p>",
+                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/eelp_name']} in New Hire Requests was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP; a new reference is generated. EELP Administrators have been informed.</p>",
                           "emailMessage/Importance": "High"
                         },
                         "authentication": "@parameters('$authentication')"
@@ -588,28 +588,7 @@
                 },
                 "Condition_Manager_Matches": {
                   "type": "If",
-                  "expression": {
-                    "and": [
-                      {
-                        "equals": [
-                          "@equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_approveremail'], '')))",
-                          true
-                        ]
-                      },
-                      {
-                        "equals": [
-                          "@not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_manageremail'], ''))))",
-                          true
-                        ]
-                      },
-                      {
-                        "equals": [
-                          "@equals(toLower(coalesce(body('Get_Creator')?['internalemailaddress'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_manageremail'], '')))",
-                          true
-                        ]
-                      }
-                    ]
-                  },
+                  "expression": "@and(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_approveremail'], ''))), not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_manageremail'], '')))), equals(toLower(coalesce(body('Get_Creator')?['internalemailaddress'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_manageremail'], ''))))",
                   "actions": {
                     "Set_Manager_Approver": {
                       "type": "SetVariable",
@@ -878,7 +857,7 @@
                           "WebhookApprovalCreationInput/title": "Onboarding approval @{triggerOutputs()?['body/eelp_name']}: @{triggerOutputs()?['body/eelp_employeename']}",
                           "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                           "WebhookApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/eelp_name']}  \n**New employee:** @{triggerOutputs()?['body/eelp_employeename']}  \n**Job title:** @{triggerOutputs()?['body/eelp_jobtitle']}  \n**Department:** @{triggerOutputs()?['body/eelp_department@OData.Community.Display.V1.FormattedValue']}  \n**Start date:** @{triggerOutputs()?['body/eelp_hirestartdate']}  \n**Hiring manager:** @{triggerOutputs()?['body/eelp_manageremail']}",
-                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
+                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
                           "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                           "WebhookApprovalCreationInput/enableNotifications": true,
                           "WebhookApprovalCreationInput/enableReassignment": false
@@ -1392,7 +1371,7 @@
                               "WebhookApprovalCreationInput/title": "Escalated: Onboarding approval @{triggerOutputs()?['body/eelp_name']}: @{triggerOutputs()?['body/eelp_employeename']}",
                               "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                               "WebhookApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/eelp_name']}  \n**New employee:** @{triggerOutputs()?['body/eelp_employeename']}  \n**Job title:** @{triggerOutputs()?['body/eelp_jobtitle']}  \n**Department:** @{triggerOutputs()?['body/eelp_department@OData.Community.Display.V1.FormattedValue']}  \n**Start date:** @{triggerOutputs()?['body/eelp_hirestartdate']}  \n**Hiring manager:** @{triggerOutputs()?['body/eelp_manageremail']}",
-                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
+                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
                               "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                               "WebhookApprovalCreationInput/enableNotifications": true,
                               "WebhookApprovalCreationInput/enableReassignment": false

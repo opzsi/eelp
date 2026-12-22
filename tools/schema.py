@@ -10,7 +10,7 @@ import uuid
 
 NS_GUID = uuid.UUID("6f1d2c3e-0000-4000-8000-00000000e1f9")  # fixed namespace, synthetic
 
-APP_NAME = "EELP Workplace"
+APP_NAME = "EELP"
 SOLUTION_UNIQUE_NAME = "EELPCore"
 SOLUTION_VERSION = "1.2.0.0"
 PUBLISHER_PREFIX = "eelp"
@@ -168,7 +168,7 @@ AUDIT = [("EelpDecisionBy", False), ("EelpDecisionOn", False), ("EelpCorrelation
 # is enforced by the app check and the duplicate reference check of the approval flows (docs/naming-conventions.md).
 G_EMP, G_MGR, G_HR, G_FIN, G_ADM = "EELP Employees", "EELP Managers", "EELP HR", "EELP Finance", "EELP Administrators"
 GROUPS = [
-    (G_EMP, "All employees who use EELP Workplace. Submit and read their own requests."),
+    (G_EMP, "All employees who use EELP. Submit and read their own requests."),
     (G_MGR, "People managers. Raise new hire requests and receive approval tasks for their direct reports."),
     (G_HR, "Human Resources. Manage onboarding, leave balances, visitors and document approvals."),
     (G_FIN, "Finance. Review high-value expense claims, record payment and read operations counters."),
@@ -345,7 +345,7 @@ ENV_VARS = [  # schema name, display, type, default, description, scope (both | 
     ("eelp_FinanceApprovers", "EELP Finance Approvers", "String", "finance.approver@example.com", "Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides).", "both"),
     ("eelp_ItServiceMailbox", "EELP IT Service Mailbox", "String", "it-service@example.com", "Assignee of IT onboarding tasks.", "both"),
     ("eelp_FacilitiesMailbox", "EELP Facilities Mailbox", "String", "facilities@example.com", "Assignee of Facilities onboarding tasks.", "both"),
-    ("eelp_ApplicationUrl", "EELP Workplace URL", "String", "https://apps.powerapps.com/", "Deep link to the published EELP Workplace app.", "both"),
+    ("eelp_ApplicationUrl", "EELP App URL", "String", "https://apps.powerapps.com/", "Deep link to the published EELP app.", "both"),
     ("eelp_ApprovalsCenterUrl", "EELP Approvals Center URL", "String", "https://make.powerautomate.com/approvals/received", "Where approvers record decisions outside Outlook and Teams.", "both"),
     ("eelp_ExpenseThresholds", "EELP Expense Thresholds", "String", "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
      "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.", "both"),

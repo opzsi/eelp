@@ -4,7 +4,7 @@
   "properties": {
     "displayName": "EELP Get User Context",
     "state": "Stopped",
-    "description": "Called by EELP Workplace at start. Returns configuration from environment variables and the caller's EELP group membership. The app uses the result only to show or hide screens; data access is enforced by list permissions and security roles. Dataverse variant.",
+    "description": "Called by EELP at start. Returns configuration from environment variables and the caller's EELP group membership. The app uses the result only to show or hide screens; data access is enforced by list permissions and security roles. Dataverse variant.",
     "connectionReferences": {
       "shared_commondataserviceforapps": {
         "runtimeSource": "embedded",
@@ -103,11 +103,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },

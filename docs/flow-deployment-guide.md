@@ -23,10 +23,10 @@ Applies to the thirteen cloud flows in `flow/` (SharePoint variant, default) and
 | EELP Document Approval | `document-approval.json` | Document Approvals; Submitted with stage Not Started | Approver from the Approval Matrix, approval, library file status |
 | EELP Visitor Host Approval | `visitor-host-approval.json` | Visitors; Submitted with stage Not Started | Privacy check, retention date, host confirmation |
 | EELP Asset Status Sync | `asset-status-sync.json` | Asset Assignments created or modified | Asset register status, double-assignment block, assignee read grant |
-| EELP Get User Context | `get-user-context.json` | Called by EELP Workplace (Power Apps) | Configuration values and EELP group membership |
-| EELP Attach File | `attach-file.json` | Called by EELP Workplace | Type and size check, stores one file on the caller's draft |
-| EELP Submit Document | `submit-document.json` | Called by EELP Workplace | Stores the document in the department folder and submits it |
-| EELP Request Action | `request-action.json` | Called by EELP Workplace | Submits or cancels the caller's own request after checking ownership and the allowed transition |
+| EELP Get User Context | `get-user-context.json` | Called by EELP (Power Apps) | Configuration values and EELP group membership |
+| EELP Attach File | `attach-file.json` | Called by EELP | Type and size check, stores one file on the caller's draft |
+| EELP Submit Document | `submit-document.json` | Called by EELP | Stores the document in the department folder and submits it |
+| EELP Request Action | `request-action.json` | Called by EELP | Submits or cancels the caller's own request after checking ownership and the allowed transition |
 | EELP Leave Balance Access | `leave-balance-access.json` | Leave Balances created | Gives the employee Read on their new balance row |
 | EELP Operations Maintenance | `operations-maintenance.json` | Every 30 minutes | 3 day approval reminders, integrity check for approvals set outside the flows, operations counters, onboarding completion, visitor redaction, queue clean-up |
 
@@ -68,7 +68,7 @@ Thresholds apply in the currency of the claim; amounts are never converted.
 4. Confirm the connector operation identifiers in your environment: `GetOnChangedItems`, `GetOnNewItems`, `GetItems`, `GetItem`, `PostItem`, `PatchItem`, `DeleteItem`, `GetItemAttachments`, `CreateAttachment`, `HttpRequest`, `GetFileItems`, `PatchFileItem`, `CreateFile`, `SendEmailV2`, `Manager_V2`, `StartAndWaitForAnApproval` (action type `OpenApiConnectionWebhook`, parameters prefixed `WebhookApprovalCreationInput/`, as Power Automate exports it); for Dataverse `SubscribeWebhookTrigger`, `ListRecords`, `GetItem`, `CreateRecord`, `UpdateRecord`, `DeleteRecord`, `UpdateEntityFileImageFieldContent`, `PerformUnboundAction` (GrantAccess on the document row; confirm the parameter shape).
 5. Confirm the trigger conditions under Settings, Trigger conditions.
 6. Turn the flows on in this order: Leave Balance Posting, Leave Balance Access, Asset Status Sync, Get User Context, Attach File, Request Action, Submit Document, the five approval flows, Operations Maintenance.
-7. Add the three Power Apps flows to EELP Workplace and run the acceptance tests in the app specification.
+7. Add the three Power Apps flows to EELP and run the acceptance tests in the app specification.
 
 ## 6. Approvals
 
@@ -85,7 +85,7 @@ Thresholds apply in the currency of the claim; amounts are never converted.
 | Audit | Decision By, Decision On, the decision comment (Decision Comment on leave and expense, Approval Comment on onboarding and documents), Correlation ID and Audit Note are written on the request; the Approval Queue task is closed as Approved, Rejected or Expired |
 | Retry | None on approval actions; a retry would create a second approval |
 
-Approvers find every open task on the Approvals screen of EELP Workplace; they decide in Outlook, in the Approvals app in Microsoft Teams or in the approvals center.
+Approvers find every open task on the Approvals screen of EELP; they decide in Outlook, in the Approvals app in Microsoft Teams or in the approvals center.
 
 ## 7. Server-side rules
 
@@ -140,9 +140,9 @@ Live closing test: import into a test environment and repeat LV-01, LV-03, LV-08
 
 ## 11. Dataverse variant
 
-The Dataverse flows use the Dataverse trigger (`SubscribeWebhookTrigger`, change type create or update, scope organisation), compare choice columns by option value (prefix 10000, so values start at 100000000), store files in file columns, and give approvers access by assigning the Approval Queue row to them instead of item permissions. Display names are identical, so EELP Workplace calls the same flows.
+The Dataverse flows use the Dataverse trigger (`SubscribeWebhookTrigger`, change type create or update, scope organisation), compare choice columns by option value (prefix 10000, so values start at 100000000), store files in file columns, and give approvers access by assigning the Approval Queue row to them instead of item permissions. Display names are identical, so EELP calls the same flows.
 
-Status: **unproven until the Dataverse smoke test passes.** The Dataverse variant is generated by the same builder and passes the static checks (names, option values, logical names, no SharePoint connector, unique action names, approval webhook shape, no `createArray()`), but the simulator executes the SharePoint definitions only and no Dataverse flow has run in a tenant. Smoke test, in a Dataverse environment after `pac solution import`: submit one leave request and approve it (LV-01), let one approval time out (LV-15), submit one expense claim above the Finance threshold (EX-04) and one document (DA-01). Pass condition: the rows match the expectations of the same scenarios in `flow/test-cases.json`, and every run succeeds. Until then treat the Dataverse flows as a design, not as a tested deliverable.
+Status: **Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes.** The Dataverse variant is generated by the same builder and passes the static checks (names, option values, logical names, no SharePoint connector, unique action names, approval webhook shape, no `createArray()`), but the simulator executes the SharePoint definitions only and no Dataverse flow has run in a tenant. Smoke test, in a Dataverse environment after `pac solution import`: submit one leave request and approve it (LV-01), let one approval time out (LV-15), submit one expense claim above the Finance threshold (EX-04) and one document (DA-01). Pass condition: the rows match the expectations of the same scenarios in `flow/test-cases.json`, and every run succeeds. Until then treat the Dataverse flows as a design, not as a tested deliverable.
 
 ## 12. Known platform limits
 

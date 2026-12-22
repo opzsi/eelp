@@ -4,7 +4,7 @@
   "properties": {
     "displayName": "EELP Request Action",
     "state": "Stopped",
-    "description": "Called by EELP Workplace. Submits or cancels the caller's own request after checking ownership and the allowed status transition. Requesters have no edit permission on their items, so a status can only change through this flow or the approval flows. Dataverse variant.",
+    "description": "Called by EELP. Submits or cancels the caller's own request after checking ownership and the allowed status transition. Requesters have no edit permission on their items, so a status can only change through this flow or the approval flows. Dataverse variant.",
     "connectionReferences": {
       "shared_commondataserviceforapps": {
         "runtimeSource": "embedded",
@@ -103,11 +103,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -377,7 +377,7 @@
                                   "entityName": "eelp_leaverequests",
                                   "recordId": "@triggerBody()?['text_1']",
                                   "item/eelp_leavestatus": 100000001,
-                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP.",
                                   "item/eelp_flowstage": 100000000
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -441,7 +441,7 @@
                                         "entityName": "eelp_leaverequests",
                                         "recordId": "@triggerBody()?['text_1']",
                                         "item/eelp_leavestatus": 100000004,
-                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP."
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -504,7 +504,7 @@
                                               "entityName": "eelp_leaverequests",
                                               "recordId": "@triggerBody()?['text_1']",
                                               "item/eelp_leavestatus": 100000004,
-                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP."
                                             },
                                             "authentication": "@parameters('$authentication')"
                                           },
@@ -671,7 +671,7 @@
                                   "entityName": "eelp_expenseclaims",
                                   "recordId": "@triggerBody()?['text_1']",
                                   "item/eelp_expensestatus": 100000001,
-                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP.",
                                   "item/eelp_flowstage": 100000000
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -735,7 +735,7 @@
                                         "entityName": "eelp_expenseclaims",
                                         "recordId": "@triggerBody()?['text_1']",
                                         "item/eelp_expensestatus": 100000005,
-                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP."
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -798,7 +798,7 @@
                                               "entityName": "eelp_expenseclaims",
                                               "recordId": "@triggerBody()?['text_1']",
                                               "item/eelp_expensestatus": 100000005,
-                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP."
                                             },
                                             "authentication": "@parameters('$authentication')"
                                           },
@@ -965,7 +965,7 @@
                                   "entityName": "eelp_newhirerequests",
                                   "recordId": "@triggerBody()?['text_1']",
                                   "item/eelp_requeststatus": 100000001,
-                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace.",
+                                  "item/eelp_auditnote": "Submitted by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP.",
                                   "item/eelp_flowstage": 100000000
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -1029,7 +1029,7 @@
                                         "entityName": "eelp_newhirerequests",
                                         "recordId": "@triggerBody()?['text_1']",
                                         "item/eelp_requeststatus": 100000005,
-                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP."
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
@@ -1092,7 +1092,7 @@
                                               "entityName": "eelp_newhirerequests",
                                               "recordId": "@triggerBody()?['text_1']",
                                               "item/eelp_requeststatus": 100000005,
-                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                              "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP."
                                             },
                                             "authentication": "@parameters('$authentication')"
                                           },
@@ -1286,7 +1286,7 @@
                                   "entityName": "eelp_visitors",
                                   "recordId": "@triggerBody()?['text_1']",
                                   "item/eelp_visitorstatus": 100000005,
-                                  "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                  "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP."
                                 },
                                 "authentication": "@parameters('$authentication')"
                               },
@@ -1349,7 +1349,7 @@
                                         "entityName": "eelp_visitors",
                                         "recordId": "@triggerBody()?['text_1']",
                                         "item/eelp_visitorstatus": 100000005,
-                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP Workplace."
+                                        "item/eelp_auditnote": "Cancelled by @{toLower(triggerOutputs()?['headers']?['x-ms-user-email'])} on @{utcNow()} through EELP."
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },

@@ -1,6 +1,6 @@
-# Panduan Pengguna dan Administrator EELP Workplace
+# Panduan Pengguna dan Administrator EELP
 
-Rilis 1.2. Dokumen ini menjelaskan cara menggunakan, menerapkan, dan mengoperasikan **EELP Workplace**, aplikasi siklus hidup karyawan pada Microsoft 365. Seluruh data contoh dalam repositori bersifat sintetis, dan tidak ada kredensial yang disimpan.
+Rilis 1.2. Dokumen ini menjelaskan cara menggunakan, menerapkan, dan mengoperasikan **EELP**, aplikasi siklus hidup karyawan pada Microsoft 365. Seluruh data contoh dalam repositori bersifat sintetis, dan tidak ada kredensial yang disimpan.
 
 ## 1. Aturan bahasa
 
@@ -13,7 +13,7 @@ Dokumen ini memakai satu aturan pelokalan:
 
 ## 2. Ringkasan solusi
 
-EELP Workplace adalah aplikasi kanvas Power Apps yang dapat dibuka di ponsel, tablet, dan desktop. Data disimpan di SharePoint Online secara bawaan; Dataverse tersedia sebagai alternatif. Proses persetujuan dijalankan oleh flow Power Automate melalui Microsoft Approvals, sehingga setiap keputusan tercatat di satu tempat.
+EELP adalah aplikasi kanvas Power Apps yang dapat dibuka di ponsel, tablet, dan desktop. Data disimpan di SharePoint Online secara bawaan; Dataverse tersedia sebagai alternatif. Proses persetujuan dijalankan oleh flow Power Automate melalui Microsoft Approvals, sehingga setiap keputusan tercatat di satu tempat.
 
 | Modul | Fungsi | Layar |
 |---|---|---|
@@ -134,6 +134,8 @@ SharePoint adalah sumber data bawaan karena sudah termasuk dalam lisensi Microso
 | Dataverse saja | `app/app-spec-dataverse.md` | Setiap pengguna memerlukan lisensi Power Apps Premium atau lisensi per aplikasi |
 | Keduanya dengan variabel `varDataSource` | `app/app-spec.md` | Aplikasi tetap tergolong aplikasi premium meskipun sumber data yang aktif adalah SharePoint |
 
+Status: Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes. Varian Dataverse bersifat eksperimental dan tidak termasuk dalam klaim rilis sampai uji smoke saat runtime berhasil (`docs/flow-deployment-guide.md` bagian 11). Gunakan SharePoint untuk operasional.
+
 Peralihan ke Dataverse dijelaskan di `dataverse/migration-guide.md`: impor solusi `EELPCore`, migrasikan data, aktifkan flow dari `flow/dataverse/`, lalu gunakan spesifikasi Dataverse. Nama flow sama pada kedua varian, sehingga pemanggilan dari aplikasi tidak berubah.
 
 ## 8. Operasional
@@ -203,7 +205,7 @@ Kolom yang ditambahkan rilis 1.2 tidak perlu dihapus saat rollback dilakukan; ri
 
 | Gejala | Langkah |
 |---|---|
-| Pesan "EELP Workplace could not load your data" | Pilih **Refresh**. Bila pesan muncul kembali, EELP Administrators memeriksa pesan galat di layar **Administration**. |
+| Pesan "EELP could not load your data" | Pilih **Refresh**. Bila pesan muncul kembali, EELP Administrators memeriksa pesan galat di layar **Administration**. |
 | Pesan bahwa atasan tidak tercatat di direktori | Hubungi Human Resources di alamat email yang tertera di pesan agar atasan Anda dicatat di Microsoft Entra ID. |
 | Lampiran ditolak | Gunakan PDF, JPG, atau PNG dengan ukuran sesuai batas di layar. Permohonan tetap tersimpan dengan status **Draft**. |
 | Permohonan berstatus **Error** dengan catatan "Manager mismatch" | Atasan yang tercatat berbeda dengan direktori. Perbarui direktori, lalu ajukan ulang permohonan. |
@@ -225,7 +227,7 @@ Pertanyaan penggunaan diajukan kepada Human Resources melalui mailbox yang ditet
 
 | Istilah | Penjelasan |
 |---|---|
-| **EELP Workplace** | Aplikasi kanvas Power Apps untuk seluruh karyawan. |
+| **EELP** | Aplikasi kanvas Power Apps untuk seluruh karyawan. |
 | **flow** | Otomatisasi Power Automate yang menjalankan persetujuan, pembukuan saldo, dan pemeliharaan. |
 | **run** | Satu kali eksekusi sebuah flow; riwayatnya dapat dibuka di Power Automate. |
 | **list** | Tabel data di SharePoint, misalnya Leave Requests. |

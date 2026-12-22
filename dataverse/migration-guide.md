@@ -1,6 +1,6 @@
 # EELP Dataverse option and migration guide
 
-SharePoint Online is the default data source of EELP Workplace. This folder contains the equivalent Dataverse model and a solution source that `pac solution pack` can package, so that an organisation can move to Dataverse without changing screens.
+SharePoint Online is the default data source of EELP. This folder contains the equivalent Dataverse model and a solution source that `pac solution pack` can package, so that an organisation can move to Dataverse without changing screens.
 
 ## 1. Files
 

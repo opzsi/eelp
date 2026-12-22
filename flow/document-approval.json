@@ -111,11 +111,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -982,7 +982,7 @@
                           "WebhookApprovalCreationInput/title": "Document approval @{triggerOutputs()?['body/EelpRequestRef']}: @{triggerOutputs()?['body/Title']}",
                           "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                           "WebhookApprovalCreationInput/details": "**Document:** @{triggerOutputs()?['body/Title']}  \n**Type:** @{triggerOutputs()?['body/EelpDocumentType/Value']}  \n**Department:** @{triggerOutputs()?['body/EelpDepartment/Value']}  \n**Version:** @{triggerOutputs()?['body/EelpDocumentVersion']}  \n**Expiry date:** @{coalesce(triggerOutputs()?['body/EelpExpiryDate'], 'None')}  \n**Submitted by:** @{triggerOutputs()?['body/EelpSubmitterEmail']}",
-                          "WebhookApprovalCreationInput/itemLink": "@{coalesce(first(body('Find_File_For_Approver')?['value'])?['{Link}'], concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/EelpRequestRef']))}",
+                          "WebhookApprovalCreationInput/itemLink": "@{coalesce(first(body('Find_File_For_Approver')?['value'])?['{Link}'], concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/EelpRequestRef']))}",
                           "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                           "WebhookApprovalCreationInput/enableNotifications": true,
                           "WebhookApprovalCreationInput/enableReassignment": false
@@ -1541,7 +1541,7 @@
                               "WebhookApprovalCreationInput/title": "Escalated: Document approval @{triggerOutputs()?['body/EelpRequestRef']}: @{triggerOutputs()?['body/Title']}",
                               "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                               "WebhookApprovalCreationInput/details": "**Document:** @{triggerOutputs()?['body/Title']}  \n**Type:** @{triggerOutputs()?['body/EelpDocumentType/Value']}  \n**Department:** @{triggerOutputs()?['body/EelpDepartment/Value']}  \n**Version:** @{triggerOutputs()?['body/EelpDocumentVersion']}  \n**Expiry date:** @{coalesce(triggerOutputs()?['body/EelpExpiryDate'], 'None')}  \n**Submitted by:** @{triggerOutputs()?['body/EelpSubmitterEmail']}",
-                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/EelpRequestRef'])}",
+                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/EelpRequestRef'])}",
                               "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                               "WebhookApprovalCreationInput/enableNotifications": true,
                               "WebhookApprovalCreationInput/enableReassignment": false

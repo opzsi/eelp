@@ -111,11 +111,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -818,7 +818,7 @@
                                 "WebhookApprovalCreationInput/title": "Visitor registration: @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']}",
                                 "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                                 "WebhookApprovalCreationInput/details": "**Visitor:** @{triggerOutputs()?['body/Title']}  \n**Company:** @{triggerOutputs()?['body/EelpVisitorCompany']}  \n**Visit date:** @{triggerOutputs()?['body/EelpVisitDate']}  \n**Purpose:** @{triggerOutputs()?['body/EelpVisitPurpose']}  \n**Registered by:** @{triggerOutputs()?['body/Author/Email']}",
-                                "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/ID']))}",
+                                "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/ID']))}",
                                 "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                                 "WebhookApprovalCreationInput/enableNotifications": true,
                                 "WebhookApprovalCreationInput/enableReassignment": false
@@ -1172,7 +1172,7 @@
                           "parameters": {
                             "emailMessage/To": "@{triggerOutputs()?['body/Author/Email']}",
                             "emailMessage/Subject": "Visitor registration @{triggerOutputs()?['body/Title']}: @{variables('varOutcome')}",
-                            "emailMessage/Body": "<p>The host decision on the visit by @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']} is recorded in EELP Workplace.</p>",
+                            "emailMessage/Body": "<p>The host decision on the visit by @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']} is recorded in EELP.</p>",
                             "emailMessage/Importance": "Normal"
                           },
                           "authentication": "@parameters('$authentication')"

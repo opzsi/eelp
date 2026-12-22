@@ -4,7 +4,7 @@
   "properties": {
     "displayName": "EELP Submit Document",
     "state": "Stopped",
-    "description": "Called by EELP Workplace. Stores the document in the department folder, restricts contract files to Human Resources, links the file to the Document Approvals item and submits it for approval.",
+    "description": "Called by EELP. Stores the document in the department folder, restricts contract files to Human Resources, links the file to the Document Approvals item and submits it for approval.",
     "connectionReferences": {
       "shared_sharepointonline": {
         "runtimeSource": "embedded",
@@ -111,11 +111,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },

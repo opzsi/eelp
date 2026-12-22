@@ -59,10 +59,10 @@
     },
     {
       "schemaName": "eelp_ApplicationUrl",
-      "displayName": "EELP Workplace URL",
+      "displayName": "EELP App URL",
       "type": "String",
       "defaultValue": "https://apps.powerapps.com/",
-      "description": "Deep link to the published EELP Workplace app.",
+      "description": "Deep link to the published EELP app.",
       "scope": "both"
     },
     {

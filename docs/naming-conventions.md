@@ -60,8 +60,8 @@ Provisioning rules (V): list `pnp:FieldRef` elements carry `DisplayName`; conten
 
 | Object | Convention | Example |
 |---|---|---|
-| Product name | `EELP` (Enterprise Employee Lifecycle Platform); also the prefix of groups, content types, flows and security roles | `EELP Managers`, `EELP Leave Approval` |
-| App name (V) | The canvas app is `EELP Workplace` everywhere; the Dataverse solution is `EELPCore` | |
+| App and product name (V) | `EELP` (Enterprise Employee Lifecycle Platform): the canvas app, the specification title and every document use this one name; no other app name appears in the repository | |
+| Prefix | `EELP` starts the names of groups, content types, flows and security roles; the Dataverse solution is `EELPCore` | `EELP Managers`, `EELP Leave Approval` |
 | Screen, control, collection | See section 1 of `app/app-spec.md` | `scrHome`, `btnLeaveSubmit_Lv`, `colMyLeave` |
 | App variable | `var` + full words in PascalCase; no abbreviations | `varBreakpointPhone`, `varBreakpointTablet`, `varSpacing` |
 | Flow display name | `EELP` + business process; identical for the SharePoint and Dataverse variants | `EELP Leave Approval` |

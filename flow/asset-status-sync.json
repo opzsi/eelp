@@ -111,11 +111,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -500,22 +500,7 @@
                 },
                 "Condition_Already_Assigned": {
                   "type": "If",
-                  "expression": {
-                    "and": [
-                      {
-                        "equals": [
-                          "@equals(triggerOutputs()?['body/EelpAssignmentStatus/Value'], 'Active')",
-                          true
-                        ]
-                      },
-                      {
-                        "greater": [
-                          "@length(body('Get_Active_Assignments')?['value'])",
-                          1
-                        ]
-                      }
-                    ]
-                  },
+                  "expression": "@and(equals(triggerOutputs()?['body/EelpAssignmentStatus/Value'], 'Active'), greater(length(body('Get_Active_Assignments')?['value']), 1))",
                   "actions": {
                     "Flag_Double_Assignment": {
                       "type": "OpenApiConnection",
@@ -752,7 +737,7 @@
                               "parameters": {
                                 "emailMessage/To": "@{triggerOutputs()?['body/EelpAssigneeEmail']}",
                                 "emailMessage/Subject": "Asset assigned to you: @{triggerOutputs()?['body/EelpAssetTag']}",
-                                "emailMessage/Body": "<p>Asset @{triggerOutputs()?['body/EelpAssetTag']} is recorded as assigned to you from @{triggerOutputs()?['body/EelpAssignedDate']}. Review it under My assets in EELP Workplace.</p>",
+                                "emailMessage/Body": "<p>Asset @{triggerOutputs()?['body/EelpAssetTag']} is recorded as assigned to you from @{triggerOutputs()?['body/EelpAssignedDate']}. Review it under My assets in EELP.</p>",
                                 "emailMessage/Importance": "Normal"
                               },
                               "authentication": "@parameters('$authentication')"

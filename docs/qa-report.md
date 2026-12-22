@@ -6,6 +6,8 @@ Update 2026-12-22: release 1.2 was deployed to the reference site `https://2s57p
 
 Update, code and naming hardening: an independent code and naming audit scored release 1.2 at 8.3 against a 9.5 gate (naming strong, generator drift critical). The owner's flow fixes from live testing existed only as local, uncommitted patches. This revision implements them in the generator and adds a validator check for each finding (section Code and naming audit). This report does not score code and naming quality; the independent re-audit does.
 
+Update, audit round 2: the independent re-audit scored 9.25 against the 9.5 gate, so the gate is not met. This revision addresses its remaining repository items: CI runs the validator and the flow simulator on every push and pull request (`.github/workflows/validate.yml`); `tools/build_flows.py` and `tools/build_app_spec.py` are split into modules by responsibility, proven byte-identical in generated output before any other change; conditions no longer wrap a boolean expression in `equals(..., true)`; the app has one name, EELP; COUNTERS is the declared single source of the counter actions; the Dataverse variant is marked experimental. This report does not score the result; the independent audit does.
+
 Method: `python3 tests/validate.py` (automated, repeatable) plus review of the generated artefacts. Scores are the author's assessment against the rubric below; they are not independent scores and should be re-scored by the reviewer.
 
 ## Rubric
@@ -16,6 +18,8 @@ Method: `python3 tests/validate.py` (automated, repeatable) plus review of the g
 | 8.5 to 8.9 | Complete, and verified by automated checks that would fail if the property were broken; the parts that depend on the platform are pending live evidence with a stated closing test |
 | 7 to 8.4 | Complete design with unverified assumptions that could require rework |
 | Below 7 | Incomplete or inconsistent |
+
+Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes. Every score below covers the SharePoint variant; Dataverse evidence is static only.
 
 No category scores 9 or more: only the template, the security script and the sample data have run live, the run needed four local patches, and the flows and the app are not in the tenant yet. Gate: **8.5 minimum per category**.
 
@@ -54,7 +58,7 @@ Target: `https://2s57pg.sharepoint.com/sites/EELP`. Results as reported by the o
 | `Set-EELPSecurity.ps1` | Reached the verdict "Site is compliant", after defects 3 and 4 were patched locally. The site owner user remains on the department folders; this is accepted and is now listed by the script |
 | Sample data | Imported |
 | Flows | Imported later by the operator with local patches; see section Live state |
-| EELP Workplace app | Screens still being built |
+| EELP app | Screens still being built |
 
 Defects found live and fixed in the repository. Each fix is in the generator or in the hand-written script, and the validator now fails if the defect returns (verified by reintroducing each defect in a scratch copy):
 
@@ -79,7 +83,7 @@ Reported by the owner for the SharePoint variant, without run logs in this repos
 | Document approval | Submission reaches In Review and creates the Approval Queue item; the decision path is not reported |
 | Visitor host approval, host path | Proven live |
 | Reject paths, timeout and escalation, Finance stage, cancellation and reversal, Operations Maintenance | Not reported as run live |
-| Dataverse variant | Not run; unproven until the smoke test in `docs/flow-deployment-guide.md` section 11 passes |
+| Dataverse variant | Not run. Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes. Smoke test: `docs/flow-deployment-guide.md` section 11 |
 | App UX | The independent UX gate review (gate 9.0) has been published. The App UX score in this report remains the author's assessment and is not raised on that basis |
 
 Trigger timing: the SharePoint triggers poll, so a submission waits up to one polling interval of the flow owner's plan before it reaches In Review (`docs/flow-deployment-guide.md` section 8).
@@ -98,7 +102,7 @@ Each fix is in the generator (`tools/build_flows.py`, `tools/schema.py`, `tools/
 | Sample data without required columns | Scenario MT-02 completed (task category and assignee) | Every row in `scripts/Import-SampleData.ps1` and every stored row in `flow/test-cases.json` carries Title and the required columns | Host email removed from a sample visitor: "a Visitors row ('Eka Kurniawan') lacks required column(s) EelpHostEmail". Category removed from MT-02: "a Onboarding Tasks row (Role orientation plan) lacks required column(s) EelpTaskCategory, EelpAssignedToEmail" |
 | Operations counters C01 to C12 | Business action names (`Count_Pending_Leave` and so on) generated from the `COUNTERS` table; per-counter actions kept, reason in `docs/flow-deployment-guide.md` section 12 | `Count_` actions equal the `COUNTERS` keys; each counts its row's list, column and value; each write carries the row's counter name; numbered names fail | Numbered keys restored: "counter actions ['C01', ...] differ from build_flows.COUNTERS" and "action Count_C01 uses a numbered counter name" (122 errors) |
 | Two site columns displayed as Decision Comment; display names differing from internal names undocumented; `EelpTaskState` unexplained | `EelpApprovalComment` displayed as Approval Comment; field glossary generated from `NAME_EXCEPTIONS` (`docs/naming-conventions.md` section 7), including the `EelpTaskState` exception | Unique site column display names; every display name that differs from its internal name needs a `NAME_EXCEPTIONS` entry | Duplicate restored: "Site columns EelpApprovalComment, EelpManagerComment share the display name 'Decision Comment'". Glossary entry removed: "Column EelpDays is displayed as 'Working Days' without an entry in NAME_EXCEPTIONS" |
-| Naming document examples not true to the code (`eelp_FinanceApprovalThreshold` does not exist; `varBpPhone`, `varSp` abbreviated) | Example `eelp_ExpenseThresholds` (the generator asserts it exists); product name EELP and app name EELP Workplace stated separately; `varBreakpointPhone`, `varBreakpointTablet`, `varSpacing` in all three app builds | The naming document is generated and compared; the app specification checks require the renamed variables | Covered by the regeneration comparison: a hand edit of `docs/naming-conventions.md` fails as a differing generated file |
+| Naming document examples not true to the code (`eelp_FinanceApprovalThreshold` does not exist; `varBpPhone`, `varSp` abbreviated) | Example `eelp_ExpenseThresholds` (the generator asserts it exists); product name EELP and app name EELP stated separately; `varBreakpointPhone`, `varBreakpointTablet`, `varSpacing` in all three app builds | The naming document is generated and compared; the app specification checks require the renamed variables | Covered by the regeneration comparison: a hand edit of `docs/naming-conventions.md` fails as a differing generated file |
 | Build output and backups at risk of being committed | `.gitignore` covers `__pycache__/`, `*.pyc` and `eelp-backup*/`; none is tracked | No tracked `__pycache__`, `.pyc` or `eelp-backup` path; `.gitignore` must hold the three patterns | A `.pyc` added to the index: "tools/__pycache__/probe.cpython-311.pyc is tracked by git". Pattern removed: ".gitignore lacks eelp-backup*/" |
 
 ## Pre-release review
@@ -136,7 +140,7 @@ Before this report was written, two reviewers working from a clean context (one 
 | 7 | No real approvals | Approvals with timeout, reminder, escalation, Finance stage, audit fields | `flow/expense-approval.json` |
 | 8 | Read-only modules | Write paths for assets, visitors, documents and onboarding documents | `app/app-spec.md` |
 | 9 | No attachments | Attachments on Leave Requests and Expense Claims, Dataverse file columns, receipt rule in app and flow | `template/eelp.pnp.xml` |
-| 10 | Dashboard mixed purposes | My workload for all, Operations overview gated, counters maintained by a flow, app renamed EELP Workplace | `flow/operations-maintenance.json` |
+| 10 | Dashboard mixed purposes | My workload for all, Operations overview gated, counters maintained by a flow, one app name (EELP) | `flow/operations-maintenance.json` |
 | 11 | Hard-coded year in a view | Balance Overview sorted by year; Balance Year whole number | `template/eelp.pnp.xml` |
 | 12 | Icons not bundled, unconfirmed Creator Kit claims | 18 SVG equivalents with notice; property mappings removed; visual checklist | `app/media/NOTICE.md`, `docs/visual-qa-checklist.md` |
 | 13 | Manual with literal translations | Manual rewritten; localisation rule; glossary; operations procedures | `MANUAL.md` |

@@ -506,6 +506,24 @@ def check_approval_actions(rel, aa):
     return out
 
 
+def check_condition_wrappers(rel, aa):
+    """A condition never compares a boolean expression with true or false ({"equals": ["@equals(...)", true]});
+    the expression itself is the condition."""
+    out = []
+
+    def walk(name, c):
+        if isinstance(c, dict):
+            for op, args in c.items():
+                if isinstance(args, list) and any(isinstance(x, bool) for x in args):
+                    out.append("%s %s: condition wraps a boolean expression in %s(..., %s); use the expression directly." % (rel, name, op, json.dumps([x for x in args if isinstance(x, bool)][0])))
+                for x in (args if isinstance(args, list) else [args]):
+                    walk(name, x)
+    for name, a in aa.items():
+        if a.get("type") == "If":
+            walk(name, a.get("expression"))
+    return out
+
+
 def check_banned_functions(rel, text):
     return ["%s uses createArray() without arguments; write the empty array as json('[]')." % rel] if re.search(r"createArray\(\s*\)", text) else []
 
@@ -559,10 +577,24 @@ def check_required_writes(rel, definition, aa):
     return out
 
 
+COUNTER_ACTIONS = ("Count_%s", "Get_%s_Counter", "Condition_%s_Counter_Exists", "Update_%s_Counter", "Create_%s_Counter")
+
+
 def check_counters(rel, definition, aa, variant):
-    """Operations counters are generated from build_flows.COUNTERS: one business-named action set per row, each bound to its list and value."""
+    """COUNTERS in tools/flows_maintenance.py is the single source of truth: every row has its five actions, every counter
+    action belongs to a row, and each action counts and writes exactly what its row defines (list, column, value, name,
+    module, audience)."""
     out = []
     rows = {r[0]: r for r in build_flows.COUNTERS}
+    if len(rows) != len(build_flows.COUNTERS):
+        out.append("%s: COUNTERS has duplicate action keys." % rel)
+    groups = {n[len("Count_"):] for n in aa if n.startswith("Count_")} | {m.group(1) or m.group(2) for m in (re.match(r"^(?:Get|Update|Create)_(\w+)_Counter$|^Condition_(\w+)_Counter_Exists$", n) for n in aa) if m}
+    for g in sorted(groups - set(rows)):
+        out.append("%s: counter actions for '%s' have no row in COUNTERS." % (rel, g))
+    for key in rows:
+        for pat in COUNTER_ACTIONS:
+            if pat % key not in aa:
+                out.append("%s: COUNTERS row %s has no action %s." % (rel, key, pat % key))
     found = {n[len("Count_"):] for n in aa if n.startswith("Count_")}
     if found != set(rows):
         out.append("%s: counter actions %s differ from build_flows.COUNTERS %s." % (rel, sorted(found), sorted(rows)))
@@ -585,6 +617,11 @@ def check_counters(rel, definition, aa, variant):
             w = aa.get(wn, {}).get("inputs", {}).get("parameters", {})
             if w.get("item/Title", w.get("item/eelp_name")) != name:
                 out.append("%s %s must write the counter name '%s'." % (rel, wn, name))
+            for f, v in (("EelpSourceModule", mod), ("EelpCounterAudience", aud)):
+                got = w.get("item/%s/Value" % f) if variant == "sharepoint" else w.get("item/" + S.dv_logical(f))
+                want = v if variant == "sharepoint" else S.option_value(f, v)
+                if got != want:
+                    out.append("%s %s writes %s %r; COUNTERS defines %r." % (rel, wn, f, got, v))
     return out
 
 
@@ -640,7 +677,7 @@ for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow
             err("%s: list trigger has no trigger condition." % rel)
         aa = all_actions(acts)
         text = json.dumps(d)
-        for e in check_duplicate_actions(rel, definition) + check_approval_actions(rel, aa) + check_banned_functions(rel, text) + check_mailbox_literals(rel, text):
+        for e in check_duplicate_actions(rel, definition) + check_condition_wrappers(rel, aa) + check_approval_actions(rel, aa) + check_banned_functions(rel, text) + check_mailbox_literals(rel, text):
             err(e)
         if variant == "sharepoint":
             for e in check_required_writes(rel, definition, aa):
@@ -1303,6 +1340,42 @@ try:  # tracked build output or tenant backups (defect: __pycache__ and eelp-bac
             err(".gitignore lacks %s." % need)
 except Exception as e:  # noqa
     notes.append("tracked file check skipped: %s" % e)
+# one app name: the retired name must not reappear anywhere (built from parts so this file does not match itself)
+RETIRED_APP_NAMES = ["EELP " + "Workplace", "EELP " + "Employee app"]
+if S.APP_NAME != "EELP":
+    err("tools/schema.py APP_NAME must be EELP (the live canvas app name), found %s." % S.APP_NAME)
+for dp, dn, fns in os.walk(ROOT):
+    dn[:] = [d for d in dn if d not in (".git", "node_modules", "__pycache__")]
+    for f in fns:
+        rel_ = os.path.relpath(os.path.join(dp, f), ROOT)
+        try:
+            txt_ = open(os.path.join(dp, f), encoding="utf-8").read()
+        except Exception:
+            continue
+        for old_ in RETIRED_APP_NAMES:
+            if old_ in txt_:
+                err("%s uses the retired app name '%s'; the app is %s." % (rel_, old_, S.APP_NAME))
+# Dataverse variant status: the same wording in the three release documents
+DATAVERSE_STATUS = "Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes."
+for doc_ in ("README.md", "MANUAL.md", "docs/qa-report.md"):
+    if exists(*doc_.split("/")) and DATAVERSE_STATUS not in read(*doc_.split("/")):
+        err("%s must state: %s" % (doc_, DATAVERSE_STATUS))
+# documented scenario counts follow flow/test-cases.json
+for doc_, pat_ in (("README.md", r"\((\d+) scenarios\)"), ("README.md", r"\| Flow behaviour \| (\d+) scenarios"), ("docs/flow-deployment-guide.md", r"holds (\d+) synthetic scenarios")):
+    m_ = re.search(pat_, read(*doc_.split("/")))
+    if not m_ or int(m_.group(1)) != len(cases):
+        err("%s states %s flow scenarios; flow/test-cases.json has %d." % (doc_, m_.group(1) if m_ else "no number of", len(cases)))
+# continuous integration: the validator runs on push and pull request
+CI = os.path.join(".github", "workflows", "validate.yml")
+if not exists(*CI.split(os.sep)):
+    err("%s is missing (CI must run tests/validate.py on push and pull request)." % CI)
+else:
+    ci_ = read(*CI.split(os.sep))
+    for need in ("push", "pull_request", "actions/setup-python", "python tests/validate.py", "python tests/run_flow_scenarios.py"):
+        if need not in ci_:
+            err("%s lacks %s." % (CI, need))
+    if re.search(r"secrets\.", ci_):
+        err("%s must not use secrets." % CI)
 if exists("spfx"):
     err("spfx/ must not exist: SPFx is out of scope.")
 try:

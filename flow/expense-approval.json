@@ -111,11 +111,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -568,7 +568,7 @@
                         "parameters": {
                           "emailMessage/To": "@{triggerOutputs()?['body/EelpEmployeeEmail']};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
                           "emailMessage/Subject": "EELP: duplicate reference @{triggerOutputs()?['body/Title']}",
-                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/Title']} in Expense Claims was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP Workplace; a new reference is generated. EELP Administrators have been informed.</p>",
+                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/Title']} in Expense Claims was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP; a new reference is generated. EELP Administrators have been informed.</p>",
                           "emailMessage/Importance": "High"
                         },
                         "authentication": "@parameters('$authentication')"
@@ -713,22 +713,7 @@
                 },
                 "Condition_Manager_Matches": {
                   "type": "If",
-                  "expression": {
-                    "and": [
-                      {
-                        "equals": [
-                          "@equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/EelpManagerEmail'], '')))",
-                          true
-                        ]
-                      },
-                      {
-                        "equals": [
-                          "@not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], ''))))",
-                          true
-                        ]
-                      }
-                    ]
-                  },
+                  "expression": "@and(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/EelpManagerEmail'], ''))), not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/EelpEmployeeEmail'], '')))))",
                   "actions": {
                     "Set_Manager_Approver": {
                       "type": "SetVariable",
@@ -935,7 +920,7 @@
                           "parameters": {
                             "emailMessage/To": "@{triggerOutputs()?['body/EelpEmployeeEmail']}",
                             "emailMessage/Subject": "Receipt required: @{triggerOutputs()?['body/Title']}",
-                            "emailMessage/Body": "<p>Claim @{triggerOutputs()?['body/Title']} (@{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}) was returned to draft because no receipt is attached. Claims above @{float(split(first(body('Select_Currency_Thresholds')), ':')[1])} @{triggerOutputs()?['body/EelpCurrencyCode/Value']} require a PDF, JPG or PNG receipt. Attach it in EELP Workplace and submit the claim again.</p>",
+                            "emailMessage/Body": "<p>Claim @{triggerOutputs()?['body/Title']} (@{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}) was returned to draft because no receipt is attached. Claims above @{float(split(first(body('Select_Currency_Thresholds')), ':')[1])} @{triggerOutputs()?['body/EelpCurrencyCode/Value']} require a PDF, JPG or PNG receipt. Attach it in EELP and submit the claim again.</p>",
                             "emailMessage/Importance": "Normal"
                           },
                           "authentication": "@parameters('$authentication')"
@@ -1167,8 +1152,8 @@
                           "approvalType": "Basic",
                           "WebhookApprovalCreationInput/title": "Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
                           "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                          "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
-                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                          "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP",
+                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
                           "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                           "WebhookApprovalCreationInput/enableNotifications": true,
                           "WebhookApprovalCreationInput/enableReassignment": false
@@ -1727,8 +1712,8 @@
                               "approvalType": "Basic",
                               "WebhookApprovalCreationInput/title": "Escalated: Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
                               "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                              "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
-                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                              "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP",
+                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
                               "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                               "WebhookApprovalCreationInput/enableNotifications": true,
                               "WebhookApprovalCreationInput/enableReassignment": false
@@ -2285,8 +2270,8 @@
                                   "approvalType": "Basic",
                                   "WebhookApprovalCreationInput/title": "Finance review: Expense claim @{triggerOutputs()?['body/Title']} from @{triggerOutputs()?['body/EelpEmployeeEmail']}, @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}",
                                   "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                                  "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP Workplace",
-                                  "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
+                                  "WebhookApprovalCreationInput/details": "**Claim:** @{triggerOutputs()?['body/Title']}  \n**Employee:** @{triggerOutputs()?['body/EelpEmployeeEmail']}  \n**Amount:** @{formatNumber(float(triggerOutputs()?['body/EelpAmount']), if(equals(triggerOutputs()?['body/EelpCurrencyCode/Value'], 'IDR'), '#,##0', '#,##0.00'), 'en-US')} @{triggerOutputs()?['body/EelpCurrencyCode/Value']}  \n**Expense date:** @{triggerOutputs()?['body/EelpExpenseDate']}  \n**Business justification:** @{triggerOutputs()?['body/EelpExpenseNotes']}  \n**Receipt:** attached to the claim in EELP",
+                                  "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/Title'])}",
                                   "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                                   "WebhookApprovalCreationInput/enableNotifications": true,
                                   "WebhookApprovalCreationInput/enableReassignment": false

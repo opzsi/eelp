@@ -1,4 +1,4 @@
-# EELP Workplace visual QA checklist
+# EELP visual QA checklist
 
 Run this checklist after every build in Power Apps Studio, before publishing, at three window widths: 390 px (phone), 800 px (tablet) and 1366 px (desktop). Record the result per item (pass, fail with screenshot, not applicable). The checklist closes the live part of the Fluent design and responsive behaviour scores in `docs/qa-report.md`.
 

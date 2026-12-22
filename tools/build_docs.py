@@ -27,7 +27,7 @@ def security_model():
     w()
     w("## 1. Principles")
     w()
-    w("- Permissions, not the app, protect data. EELP Workplace hides screens a user cannot use, but every list, library folder and Dataverse table is protected on the server.")
+    w("- Permissions, not the app, protect data. EELP hides screens a user cannot use, but every list, library folder and Dataverse table is protected on the server.")
     w("- Least privilege. Employees see and edit only their own requests. Managers do not read their team's request lists; they receive approval tasks that carry the request details.")
     w("- One writer for balances. Only the EELP Leave Balance Posting flow (service account in EELP Administrators) changes Leave Balances, through the Leave Balance Transactions ledger.")
     w("- Flows run as a dedicated, licensed service account that is a member of EELP Administrators. No personal account owns a flow.")
@@ -67,7 +67,7 @@ def security_model():
     w("Lists: %s. `scripts/Set-EELPSecurity.ps1` sets **Read access: Read items that were created by the user** and **Create and Edit access: Create items and edit items that were created by the user** "
       "(`ReadSecurity = 2`, `WriteSecurity = 2`). These settings are not part of the PnP template, so the script applies them and verifies them on every run." % ", ".join(own))
     w()
-    w("- An employee sees only requests they created. Requests are always created by the requester in EELP Workplace, so the author is the requester.")
+    w("- An employee sees only requests they created. Requests are always created by the requester in EELP, so the author is the requester.")
     w("- The EELP Submit Own level grants Add Items but not Edit Items. After creation a requester cannot change their item, so they cannot set their own status to Approved, "
       "change the number of days after a decision or remove a receipt from a submitted claim. Submission and cancellation go through the EELP Request Action flow, which checks "
       "ownership and the allowed transition and writes as the service account.")
@@ -91,7 +91,7 @@ def security_model():
         w("| %s | %s | %s | %s |" % (a, b, c, d))
     w()
     w("Each approval stage creates one Approval Queue item per approver account, breaks its inheritance (copying the list permissions of EELP HR and EELP Administrators) and adds the approver with Read. "
-      "The approver sees the task in EELP Workplace and decides in Microsoft Approvals, whose request text carries the business details. On Dataverse the flow assigns the row to the approver instead, "
+      "The approver sees the task in EELP and decides in Microsoft Approvals, whose request text carries the business details. On Dataverse the flow assigns the row to the approver instead, "
       "and the EELP Employee and EELP Manager roles read Approval Queue rows at Basic (owner) level.")
     w()
     w("### 5.3 Department folder permissions")
@@ -201,8 +201,8 @@ def naming():
     w("## 4. Power Apps and Power Automate")
     w()
     w("| Object | Convention | Example |\n|---|---|---|")
-    w("| Product name | `EELP` (Enterprise Employee Lifecycle Platform); also the prefix of groups, content types, flows and security roles | `EELP Managers`, `EELP Leave Approval` |")
-    w("| App name (V) | The canvas app is `%s` everywhere; the Dataverse solution is `%s` | |" % (APP_NAME, SOLUTION_UNIQUE_NAME))
+    w("| App and product name (V) | `%s` (Enterprise Employee Lifecycle Platform): the canvas app, the specification title and every document use this one name; no other app name appears in the repository | |" % APP_NAME)
+    w("| Prefix | `EELP` starts the names of groups, content types, flows and security roles; the Dataverse solution is `%s` | `EELP Managers`, `EELP Leave Approval` |" % SOLUTION_UNIQUE_NAME)
     w("| Screen, control, collection | See section 1 of `app/app-spec.md` | `scrHome`, `btnLeaveSubmit_Lv`, `colMyLeave` |")
     w("| App variable | `var` + full words in PascalCase; no abbreviations | `varBreakpointPhone`, `varBreakpointTablet`, `varSpacing` |")
     w("| Flow display name | `EELP` + business process; identical for the SharePoint and Dataverse variants | `EELP Leave Approval` |")

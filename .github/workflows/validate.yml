@@ -1,0 +1,25 @@
+# Runs the EELP validator and the flow simulator on every push and pull request.
+# No secrets and no tenant access: both run offline against the repository.
+name: validate
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the validator reads the commit identities from git log
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Flow simulator (every scenario in flow/test-cases.json)
+        run: python tests/run_flow_scenarios.py
+      - name: Validator (regenerates into a temporary folder and compares, then runs every check)
+        run: python tests/validate.py

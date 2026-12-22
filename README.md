@@ -1,8 +1,8 @@
 # EELP: Enterprise Employee Lifecycle Platform
 
-EELP is a Microsoft 365 reference solution for the employee lifecycle, built on four services only: **Power Apps**, **Power Automate**, **SharePoint Online** and **Dataverse**. No SPFx: the solution contains no SharePoint Framework code. The canvas app is **EELP Workplace**.
+EELP is a Microsoft 365 reference solution for the employee lifecycle, built on four services only: **Power Apps**, **Power Automate**, **SharePoint Online** and **Dataverse**. No SPFx: the solution contains no SharePoint Framework code. The canvas app is **EELP**.
 
-SharePoint is the default data source. Dataverse is a supported alternative with its own app build, flow variants and solution source. All data in this repository is synthetic; no secret or credential is stored.
+SharePoint is the default data source and the only one covered by release claims. Dataverse has its own app build, flow variants and solution source. **Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes.** No Dataverse artefact has run in a tenant; the smoke test is in `docs/flow-deployment-guide.md` section 11. All data in this repository is synthetic; no secret or credential is stored.
 
 Reference site (example value): `https://2s57pg.sharepoint.com/sites/EELP`. Release 1.2 was applied there on 2026-12-22 with `scripts/Update-EELPRelease.ps1`, `scripts/Deploy-EELP.ps1` and `scripts/Set-EELPSecurity.ps1`, and sample data was imported. Four defects found during that deployment are fixed in this repository (`docs/qa-report.md`, section Live deployment of release 1.2); flows and the app are not yet in the tenant.
 
@@ -12,7 +12,7 @@ Reference site (example value): `https://2s57pg.sharepoint.com/sites/EELP`. Rele
   Employees, managers, HR, Finance, administrators (phone, tablet, desktop)
                                   |
           +-----------------------v------------------------+
-          |  EELP Workplace (Power Apps canvas app)        |
+          |  EELP (Power Apps canvas app)        |
           |  Home (My workload) | Leave | Expense | Approvals (read-only list)
           |  Onboarding | Assets | Visitors | Documents    |
           |  Operations overview (HR, Finance, admins)     |
@@ -85,7 +85,7 @@ Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app r
 4. `./scripts/Set-EELPSecurity.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, then without `-DryRun` (idempotent, ends with a verification).
 5. Optional: `./scripts/Import-SampleData.ps1 ... -DemoUserEmail <you> -DemoManagerEmail <your manager> -DemoDirectorEmail <their manager>`.
 6. Import the flows following `docs/flow-deployment-guide.md`.
-7. Build EELP Workplace from `app/app-spec-sharepoint.md`, import `app/media/`, run `docs/visual-qa-checklist.md`, publish.
+7. Build EELP from `app/app-spec-sharepoint.md`, import `app/media/`, run `docs/visual-qa-checklist.md`, publish.
 
 ## Evidence
 
@@ -108,7 +108,7 @@ Scores and the evidence per category: `docs/qa-report.md`.
 ## Limits
 
 - **Partly executed live.** On 2026-12-22 the release 1.2 template was applied to the reference site, `Set-EELPSecurity.ps1` reached the compliant verdict and the sample data was imported, after four defects were patched locally on the operator's machine. The operator has since run the SharePoint flows live with further local patches to the flow definitions: the leave and expense approve paths, the onboarding and document submissions up to In Review with their Approval Queue items, and the visitor host path. Those patched definitions are not in this repository; the generator now implements the same fixes (`docs/qa-report.md`, section Live state), and the regenerated definitions have not yet been re-imported. The Dataverse variant, the solution pack and import are still pending. The authoring environment itself has no PowerShell and no tenant access.
-- **Dataverse flows unproven.** The Dataverse variant passes the static checks only; it is unproven until the smoke test in `docs/flow-deployment-guide.md` section 11 passes.
+- **Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes.** It passes the static checks only (app build, flows, solution source); nothing in it has run in a tenant. Smoke test: `docs/flow-deployment-guide.md` section 11.
 - Personal lists (Leave Requests, Expense Claims, New Hire Requests) cannot enforce unique references in SharePoint, because SharePoint forbids unique columns on lists with own-item settings. The app check and the duplicate reference check in the approval flows enforce it instead: a second item with an existing reference stops with Error before approval. If both items are processed at the same moment, both stop with Error; neither is approved.
 - The flow simulator executes the generated definitions against mocks. It does not prove connector operation identifiers or parameter names, OData beyond the forms used, polling latency (`docs/flow-deployment-guide.md` section 8) or platform retry behaviour.
 - The canvas app is delivered as a build specification, not as an `.msapp` file. Formulas are checked for names, structure and brackets, not executed in Power Apps Studio.

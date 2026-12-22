@@ -103,11 +103,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -426,7 +426,7 @@
                         "parameters": {
                           "emailMessage/To": "@{triggerOutputs()?['body/eelp_employeeemail']};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
                           "emailMessage/Subject": "EELP: duplicate reference @{triggerOutputs()?['body/eelp_name']}",
-                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/eelp_name']} in Leave Requests was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP Workplace; a new reference is generated. EELP Administrators have been informed.</p>",
+                          "emailMessage/Body": "<p>Request @{triggerOutputs()?['body/eelp_name']} in Leave Requests was stopped because another item already uses this reference. No approval was started.</p><p>Create the request again in EELP; a new reference is generated. EELP Administrators have been informed.</p>",
                           "emailMessage/Importance": "High"
                         },
                         "authentication": "@parameters('$authentication')"
@@ -562,22 +562,7 @@
                 },
                 "Condition_Manager_Matches": {
                   "type": "If",
-                  "expression": {
-                    "and": [
-                      {
-                        "equals": [
-                          "@equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_manageremail'], '')))",
-                          true
-                        ]
-                      },
-                      {
-                        "equals": [
-                          "@not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_employeeemail'], ''))))",
-                          true
-                        ]
-                      }
-                    ]
-                  },
+                  "expression": "@and(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_manageremail'], ''))), not(equals(toLower(coalesce(body('Get_Directory_Manager')?['mail'], body('Get_Directory_Manager')?['userPrincipalName'], '')), toLower(coalesce(triggerOutputs()?['body/eelp_employeeemail'], '')))))",
                   "actions": {
                     "Set_Manager_Approver": {
                       "type": "SetVariable",
@@ -954,7 +939,7 @@
                           "WebhookApprovalCreationInput/title": "Leave request @{triggerOutputs()?['body/eelp_name']} from @{triggerOutputs()?['body/eelp_employeeemail']}",
                           "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                           "WebhookApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/eelp_name']}  \n**Employee:** @{triggerOutputs()?['body/eelp_employeeemail']}  \n**Period:** @{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/eelp_reason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/eelp_leavetype'], 100000002), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['eelp_remainingdays']))} working days",
-                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
+                          "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
                           "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                           "WebhookApprovalCreationInput/enableNotifications": true,
                           "WebhookApprovalCreationInput/enableReassignment": false
@@ -1468,7 +1453,7 @@
                               "WebhookApprovalCreationInput/title": "Escalated: Leave request @{triggerOutputs()?['body/eelp_name']} from @{triggerOutputs()?['body/eelp_employeeemail']}",
                               "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                               "WebhookApprovalCreationInput/details": "**Request:** @{triggerOutputs()?['body/eelp_name']}  \n**Employee:** @{triggerOutputs()?['body/eelp_employeeemail']}  \n**Period:** @{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days  \n**Reason:** @{coalesce(triggerOutputs()?['body/eelp_reason'], 'Not stated')}  \n**Remaining balance before this request:** @{if(equals(triggerOutputs()?['body/eelp_leavetype'], 100000002), 'not applicable', string(first(body('Get_Balance_Precheck')?['value'])?['eelp_remainingdays']))} working days",
-                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
+                              "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', triggerOutputs()?['body/eelp_name'])}",
                               "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                               "WebhookApprovalCreationInput/enableNotifications": true,
                               "WebhookApprovalCreationInput/enableReassignment": false
@@ -1724,12 +1709,7 @@
                           "actions": {
                             "Condition_Deduction_Required": {
                               "type": "If",
-                              "expression": {
-                                "equals": [
-                                  "@equals(triggerOutputs()?['body/eelp_leavetype'], 100000002)",
-                                  false
-                                ]
-                              },
+                              "expression": "@not(equals(triggerOutputs()?['body/eelp_leavetype'], 100000002))",
                               "actions": {
                                 "Get_Existing_Deduction": {
                                   "type": "OpenApiConnection",
@@ -1862,7 +1842,7 @@
                                 "parameters": {
                                   "emailMessage/To": "@{triggerOutputs()?['body/eelp_employeeemail']}",
                                   "emailMessage/Subject": "Leave request approved: @{triggerOutputs()?['body/eelp_name']}",
-                                  "emailMessage/Body": "<p>Your request @{triggerOutputs()?['body/eelp_name']} (@{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days) has been approved by @{variables('varDecisionBy')}.</p><p>Decision comment: @{variables('varDecisionComment')}</p><p>Your leave balance is updated automatically; the new balance appears in EELP Workplace within a few minutes.</p>",
+                                  "emailMessage/Body": "<p>Your request @{triggerOutputs()?['body/eelp_name']} (@{triggerOutputs()?['body/eelp_leavetype@OData.Community.Display.V1.FormattedValue']} leave, @{triggerOutputs()?['body/eelp_leavestart']} to @{triggerOutputs()?['body/eelp_leaveend']}, @{triggerOutputs()?['body/eelp_days']} working days) has been approved by @{variables('varDecisionBy')}.</p><p>Decision comment: @{variables('varDecisionComment')}</p><p>Your leave balance is updated automatically; the new balance appears in EELP within a few minutes.</p>",
                                   "emailMessage/Importance": "Normal"
                                 },
                                 "authentication": "@parameters('$authentication')"
@@ -2107,28 +2087,7 @@
                   },
                   "Condition_Reversal_Required": {
                     "type": "If",
-                    "expression": {
-                      "and": [
-                        {
-                          "greater": [
-                            "@length(body('Get_Posted_Deduction')?['value'])",
-                            0
-                          ]
-                        },
-                        {
-                          "equals": [
-                            "@length(body('Get_Existing_Reversal')?['value'])",
-                            0
-                          ]
-                        },
-                        {
-                          "equals": [
-                            "@equals(first(body('Get_Posted_Deduction')?['value'])?['eelp_transactionstatus'], 100000002)",
-                            false
-                          ]
-                        }
-                      ]
-                    },
+                    "expression": "@and(greater(length(body('Get_Posted_Deduction')?['value']), 0), equals(length(body('Get_Existing_Reversal')?['value']), 0), not(equals(first(body('Get_Posted_Deduction')?['value'])?['eelp_transactionstatus'], 100000002)))",
                     "actions": {
                       "Create_Reversal_Entry": {
                         "type": "OpenApiConnection",

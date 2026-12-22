@@ -103,11 +103,11 @@
             "schemaName": "eelp_FacilitiesMailbox"
           }
         },
-        "EELP Workplace URL (eelp_ApplicationUrl)": {
+        "EELP App URL (eelp_ApplicationUrl)": {
           "type": "String",
           "defaultValue": "https://apps.powerapps.com/",
           "metadata": {
-            "description": "Deep link to the published EELP Workplace app.",
+            "description": "Deep link to the published EELP app.",
             "schemaName": "eelp_ApplicationUrl"
           }
         },
@@ -673,7 +673,7 @@
                                 "WebhookApprovalCreationInput/title": "Visitor registration: @{triggerOutputs()?['body/eelp_name']} on @{triggerOutputs()?['body/eelp_visitdate']}",
                                 "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
                                 "WebhookApprovalCreationInput/details": "**Visitor:** @{triggerOutputs()?['body/eelp_name']}  \n**Company:** @{triggerOutputs()?['body/eelp_visitorcompany']}  \n**Visit date:** @{triggerOutputs()?['body/eelp_visitdate']}  \n**Purpose:** @{triggerOutputs()?['body/eelp_visitpurpose']}  \n**Registered by:** @{body('Get_Creator')?['internalemailaddress']}",
-                                "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP Workplace URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/eelp_visitorid']))}",
+                                "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/eelp_visitorid']))}",
                                 "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
                                 "WebhookApprovalCreationInput/enableNotifications": true,
                                 "WebhookApprovalCreationInput/enableReassignment": false
@@ -1010,7 +1010,7 @@
                           "parameters": {
                             "emailMessage/To": "@{body('Get_Creator')?['internalemailaddress']}",
                             "emailMessage/Subject": "Visitor registration @{triggerOutputs()?['body/eelp_name']}: @{variables('varOutcome')}",
-                            "emailMessage/Body": "<p>The host decision on the visit by @{triggerOutputs()?['body/eelp_name']} on @{triggerOutputs()?['body/eelp_visitdate']} is recorded in EELP Workplace.</p>",
+                            "emailMessage/Body": "<p>The host decision on the visit by @{triggerOutputs()?['body/eelp_name']} on @{triggerOutputs()?['body/eelp_visitdate']} is recorded in EELP.</p>",
                             "emailMessage/Importance": "Normal"
                           },
                           "authentication": "@parameters('$authentication')"

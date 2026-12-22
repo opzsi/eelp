@@ -318,7 +318,7 @@ def build_dataverse(out, flow_files):
             '<ImportExportXml version="9.2.0.0" SolutionPackageVersion="9.2" languagecode="1033" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">',
             '  <SolutionManifest>', '    <UniqueName>%s</UniqueName>' % SOLUTION_UNIQUE_NAME,
             '    <LocalizedNames><LocalizedName description="EELP Core" languagecode="1033" /></LocalizedNames>',
-            '    <Descriptions><Description description="EELP Workplace Dataverse data model, security roles, environment variables and cloud flows." languagecode="1033" /></Descriptions>',
+            '    <Descriptions><Description description="EELP Dataverse data model, security roles, environment variables and cloud flows." languagecode="1033" /></Descriptions>',
             '    <Version>%s</Version>' % SOLUTION_VERSION, '    <Managed>0</Managed>',
             '    <Publisher>', '      <UniqueName>%s</UniqueName>' % PUBLISHER_PREFIX,
             '      <LocalizedNames><LocalizedName description="EELP" languagecode="1033" /></LocalizedNames>',
