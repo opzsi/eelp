@@ -53,7 +53,7 @@ One source, `tools/schema.py`, generates the PnP template, the deployment and se
 | `tools/` | `schema.py` (single source), generators, `flow_tests.py` (scenario definitions) |
 | `template/` | `eelp.pnp.xml` (PnP template, SITEPAGEPUBLISHING#0), `eelp-plan.json` (plan read by the scripts) |
 | `scripts/` | `Update-EELPRelease.ps1`, `Deploy-EELP.ps1`, `Set-EELPSecurity.ps1`, `Import-SampleData.ps1` (all `-SiteUrl -ClientId -DryRun`) |
-| `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (87 scenarios) |
+| `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (89 scenarios) |
 | `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `media/` (18 icons, `NOTICE.md`) |
 | `dataverse/` | `tables.json`, `mapping.csv`, `security-roles.json`, `solution/` (pack-ready source), `migration-guide.md` |
 | `docs/` | `security-model.md`, `naming-conventions.md`, `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
@@ -97,7 +97,7 @@ Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app r
 | Security | Matrix in `docs/security-model.md` equals the template for all 13 lists and the library; no own-item list declares a unique column | `docs/security-model.md` |
 | Dataverse | Parity with the lists, option values, alternate keys including the ledger key, file columns, well-formed solution XML, root components, role XML against the privilege matrix | `dataverse/` |
 | Flows | Approval action with P7D timeout, no retry and no reassignment, 3 day reminder, escalation, queue and approver grant, audit fields, server-side manager and matrix checks, receipt checks, ledger guards, concurrency 1, retry policy, environment variables, SharePoint and Dataverse parity; unique action names; Title and every required column on each SharePoint Create item and Update item, never copied blindly from another list's trigger item; approval actions of type `OpenApiConnectionWebhook` with the `WebhookApprovalCreationInput/` prefix; no `createArray()`; no mailbox literal outside `example.com`; operations counters generated from one table | `flow/` |
-| Flow behaviour | 87 scenarios executed by `tests/flowsim.py` against the generated definitions, plus three mutation self-tests | `flow/test-cases.json` |
+| Flow behaviour | 89 scenarios executed by `tests/flowsim.py` against the generated definitions, plus four mutation self-tests | `flow/test-cases.json` |
 | App | Zero Dataverse references in the SharePoint build and zero SharePoint references in the Dataverse build, screens bind collections, no editable manager or approver input, no-manager block with the HR mailbox, attachment rules, create and decision path per module, Operations overview gate, labels, currency rule, contrast ratios, accessibility tables | `app/` |
 | Icons | 18 valid 24 x 24 SVG files matching the registry, not-official statement, MIT notice | `app/media/` |
 | Wording | No retired status values, retired display names, technical view names or retired labels in any deliverable (list in `docs/naming-conventions.md` section 1); no banned literal terms in the manual; glossary use; manual UI labels exist in the app | `MANUAL.md`, `docs/` |

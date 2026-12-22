@@ -117,8 +117,22 @@ class SP:
             extra.append((f, "cx", raw) if FIELDS.get(f, {}).get("t") == "Choice" else (f, "v", at(raw)))
         return list(pairs) + extra
 
+    def guard_target_title(self, title, pairs):
+        """An update of another list never takes Title from the trigger item: the trigger Title is the reference of the
+        trigger item (an assignment reference such as ASG-SMOKE), not the Title of the target item (asset tag AST-0003).
+        Live defect 2026-12-22: Update_Asset_Status wrote the assignment reference over the asset tag."""
+        if title == self.trigger_list:
+            return
+        trig_title = self.t("Title")
+        for fld, _, val in pairs:
+            if fld == "Title" and trig_title in str(val):
+                raise ValueError("%s: Title of an update on another list than the trigger list %s must come from the target item or "
+                                 "explicit context for %s, never from the trigger Title (%s)" % (title, self.trigger_list, title, val))
+
     def update(self, title, id_raw, pairs, src=TRIGGER):
-        return self.op("PatchItem", dataset=self.site(), table=self.table(title), id=at(id_raw), **self.pairs(title, self.complete(title, pairs, src)))
+        full = self.complete(title, pairs, src)
+        self.guard_target_title(title, full)
+        return self.op("PatchItem", dataset=self.site(), table=self.table(title), id=at(id_raw), **self.pairs(title, full))
 
     def delete(self, title, id_raw):
         return self.op("DeleteItem", dataset=self.site(), table=self.table(title), id=at(id_raw))
@@ -255,6 +269,7 @@ class DV(SP):
 
     def update(self, title, id_raw, pairs, src=TRIGGER):
         # UpdateRecord changes only the columns it names; Dataverse has no required-parameter rule, so src is not used
+        self.guard_target_title(title, pairs)
         return self.op("UpdateRecord", entityName=self.eset(title), recordId=at(id_raw), **self.pairs(title, pairs))
 
     def delete(self, title, id_raw):

@@ -123,7 +123,7 @@ Recovery: fix the cause, then set the item status back to Submitted and Processi
 
 ## 10. Test cases
 
-`flow/test-cases.json` holds 87 synthetic scenarios (generated from `tools/flow_tests.py`). `tests/validate.py` executes every scenario against the generated SharePoint definitions with `tests/flowsim.py`, which interprets the workflow definition (runAfter, scopes, conditions, loops, variables, expressions, timeouts) against in-memory SharePoint, directory, Approvals and Outlook mocks with simulated time. The simulator rejects a SharePoint write without Title or a required column and an approval action that is not a webhook with the `WebhookApprovalCreationInput/` prefix. The validator also mutates three guards (applied-key check, approval timeout, receipt rule) and confirms that the scenarios then fail.
+`flow/test-cases.json` holds 89 synthetic scenarios (generated from `tools/flow_tests.py`). `tests/validate.py` executes every scenario against the generated SharePoint definitions with `tests/flowsim.py`, which interprets the workflow definition (runAfter, scopes, conditions, loops, variables, expressions, timeouts) against in-memory SharePoint, directory, Approvals and Outlook mocks with simulated time. The simulator rejects a SharePoint write without Title or a required column, an update in a list-triggered flow that changes the Title of an item in another list, and an approval action that is not a webhook with the `WebhookApprovalCreationInput/` prefix. The validator also mutates four guards (applied-key check, approval timeout, receipt rule, asset Title source) and confirms that the scenarios then fail.
 
 | Area | Scenarios |
 |---|---|
@@ -132,7 +132,7 @@ Recovery: fix the cause, then set the item status back to Submitted and Processi
 | Request action | RA-01 to RA-07: own submission, another user's request, cancellation rules per status and date, no skipping of the approval |
 | Document | DA-01 to DA-06: matrix approver, mismatch, self-approval, no rule, rejection, expiry |
 | Onboarding | OB-01 to OB-08: tasks to mailboxes, manager task grant, rejection, idempotent resubmission, author check, duplicate request reference |
-| Visitor, asset | VS-01 to VS-05, AS-01 to AS-05 |
+| Visitor, asset | VS-01 to VS-05, AS-01 to AS-07 |
 | Power Apps flows | UC-01, UC-02, AT-01 to AT-05, SD-01 to SD-03 |
 | Maintenance | MT-01 to MT-06: counters, onboarding completion, visitor redaction, queue clean-up, reminder after 3 days sent once, integrity check |
 

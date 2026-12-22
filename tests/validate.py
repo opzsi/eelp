@@ -574,6 +574,42 @@ def check_required_writes(rel, definition, aa):
                     out.append("%s %s: %s on %s copies %s from the trigger item of %s; read it from the target item or the flow context." % (rel, name, op, title, f, trig_list))
         if "EelpAppliedKeys" in written and not (rel.endswith("leave-balance-posting.json") and name == "Update_Balance"):
             out.append("%s %s: Applied Transaction Keys is written only by Update_Balance." % (rel, name))
+    return out + check_target_titles(rel, definition, aa)
+
+
+TRIGGER_TITLE = re.compile(r"triggerOutputs\(\)\s*\?\s*\[\s*'body/(?:Title|eelp_name)'\s*\]|triggerBody\(\)\s*\?\s*\[\s*'(?:Title|eelp_name)'\s*\]")
+
+
+def check_target_titles(rel, definition, aa):
+    """An update of another list than the trigger list takes Title from the target item or from explicit context for
+    that item, never from the trigger Title, in any form (plain, interpolated, inside coalesce/concat). SharePoint
+    PatchItem/PatchFileItem (item/Title) and Dataverse UpdateRecord (item/eelp_name). Live defect 2026-12-22: asset
+    AST-0003 was renamed to the assignment reference ASG-SMOKE by Update_Asset_Status."""
+    out = []
+    trig = list(definition["triggers"].values())[0]
+    tp = trig.get("inputs", {}).get("parameters", {}) if isinstance(trig.get("inputs"), dict) else {}
+    if "table" in tp:
+        trig_list, sp = target_list(definition, tp["table"]), True
+    elif "subscriptionRequest/entityname" in tp:
+        trig_list, sp = tp["subscriptionRequest/entityname"], False
+    else:
+        return out  # Power Apps or recurrence trigger: no trigger item
+    for name, a in aa.items():
+        if not isinstance(a.get("inputs"), dict):
+            continue
+        op, p = a["inputs"].get("host", {}).get("operationId"), a["inputs"].get("parameters", {})
+        if sp and op in ("PatchItem", "PatchFileItem"):
+            title, same = target_list(definition, p.get("table")), target_list(definition, p.get("table")) == trig_list
+            val = p.get("item/Title")
+        elif not sp and op in ("UpdateRecord", "UpdateOnlyRecord"):
+            title = p.get("entityName")
+            same = title in (S.dv_entityset(t) for t in ALL_LISTS if S.dv_entity(t) == trig_list)
+            val = p.get("item/eelp_name")
+        else:
+            continue
+        if not same and isinstance(val, str) and TRIGGER_TITLE.search(val):
+            out.append("%s %s: %s on %s takes Title from the trigger item of %s (%s); Title must come from the target item or explicit context for %s."
+                       % (rel, name, op, title, trig_list, val, title))
     return out
 
 
@@ -681,6 +717,9 @@ for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow
             err(e)
         if variant == "sharepoint":
             for e in check_required_writes(rel, definition, aa):
+                err(e)
+        else:
+            for e in check_target_titles(rel, definition, aa):
                 err(e)
         if fn == "operations-maintenance.json":
             for e in check_counters(rel, definition, aa, variant):
@@ -818,6 +857,7 @@ stats["flow scenarios passed"] = len(cases) - fails
 REQUIRED_SCENARIOS = {"double run": "LV-03", "failure after ledger": "LV-04", "failure after balance update": "LV-05", "insufficient balance": "LV-06", "reversal": "LV-08",
                       "approve": "LV-01", "reject": "LV-02", "timeout and escalation": "LV-15", "finance stage": "EX-04", "missing receipt": "EX-02",
                       "manager mismatch": "LV-11", "no manager": "LV-12", "matrix mismatch": "DA-02", "host approval": "VS-02", "asset sync": "AS-01",
+                      "asset keeps its Title on assignment": "AS-06", "asset found by its tag after assignment": "AS-07",
                       "requester cannot act on another request": "RA-02", "reminder after 3 days": "MT-05", "approval set outside the flow": "MT-06",
                       "per-currency threshold": "EX-12", "balance read grant": "BA-01"}
 ids = {c["id"] for c in cases}
@@ -846,7 +886,19 @@ try:
     ea["Condition_Receipt_Present"]["expression"] = "@true"
     if not flowsim.run_scenario(mut, S.FIELDS, by_id["EX-02"])[0]:
         err("Simulator self-test: removing the receipt check was not detected.")
-    stats["simulator self-tests"] = 3
+    mut = _copy.deepcopy(sp_defs)  # live defect 2026-12-22: asset Title taken from the trigger (assignment) item
+    aa_ = all_actions(mut["asset-status-sync.json"]["actions"])
+    aa_["Update_Asset_Status"]["inputs"]["parameters"]["item/Title"] = "@triggerOutputs()?['body/Title']"
+    if not flowsim.run_scenario(mut, S.FIELDS, by_id["AS-06"])[0]:
+        err("Simulator self-test: an asset Title taken from the trigger item was not detected.")
+    if not check_target_titles("self-test asset-status-sync.json", mut["asset-status-sync.json"], aa_):
+        err("Validator self-test: an asset Title taken from the trigger item was not detected.")
+    dv_mut = _copy.deepcopy(flow_defs["dataverse"]["asset-status-sync.json"])
+    dva = all_actions(dv_mut["actions"])
+    dva["Update_Asset_Status"]["inputs"]["parameters"]["item/eelp_name"] = "@{triggerOutputs()?['body/eelp_name']}"
+    if not check_target_titles("self-test dataverse asset-status-sync.json", dv_mut, dva):
+        err("Validator self-test: a Dataverse asset name taken from the trigger row was not detected.")
+    stats["simulator self-tests"] = 4
 except KeyError as e:
     err("Simulator self-test could not run: %s" % e)
 

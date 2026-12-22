@@ -272,6 +272,21 @@ sc("AS-03", "Second active assignment of the same asset: Error", AF, {AT: [dict(
 sc("AS-04", "Unknown asset tag: Error", AF, {AT: [], AA: [asg()]}, [RUN(AF, AA)], [item(AA, 1, EelpAssignmentStatus="Error")])
 sc("AS-05", "Lost: asset Retired", AF, {AT: [dict(ASSET, EelpAssetStatus="Assigned")], AA: [asg(EelpAssignmentStatus="Lost", EelpCorrelationId="run-0")]}, [RUN(AF, AA)],
    [item(AT, 1, EelpAssetStatus="Retired")])
+# live defect 2026-12-22: Update_Asset_Status wrote the assignment reference (trigger Title) over the asset tag, and the
+# assignment then went to Error. The simulator also fails any cross-list update that changes the target Title.
+SMOKE_ASSETS = [dict(ASSET), dict(ASSET, ID=2, Title="AST-0002", EelpAssetName="Monitor 27 inch", EelpAssetCategory="Monitor"),
+                dict(ASSET, ID=3, Title="AST-0003", EelpAssetName="Docking station", EelpAssetCategory="Accessory")]
+SMOKE_ASG = asg(Title="ASG-SMOKE", EelpAssetTag="AST-0003")
+sc("AS-06", "Assignment ASG-SMOKE of asset AST-0003: asset keeps Title AST-0003, status Assigned, assignment not Error", AF,
+   {AT: SMOKE_ASSETS, AA: [SMOKE_ASG]}, [RUN(AF, AA), RUN(AF, AA)],
+   [item(AT, 3, Title="AST-0003", EelpAssetStatus="Assigned", EelpAssetName="Docking station", EelpAssetCategory="Accessory"),
+    item(AT, 1, Title="AST-0001", EelpAssetStatus="Available"), item(AT, 2, Title="AST-0002", EelpAssetStatus="Available"),
+    item(AA, 1, Title="ASG-SMOKE", EelpAssetTag="AST-0003", EelpAssignmentStatus="Active"), count(AT, {"Title": "ASG-SMOKE"}, 0),
+    count(AA, {"EelpAssignmentStatus": "Error"}, 0), mails(EMP, "Asset assigned to you: AST-0003"), {"runs": ["Succeeded"]}, {"fired": [True, False]}])
+sc("AS-07", "Asset AST-0003 assigned through ASG-SMOKE, then returned: asset still found by its tag, Available, no Error downstream", AF,
+   {AT: SMOKE_ASSETS, AA: [SMOKE_ASG]}, [RUN(AF, AA), {"set": [AA, 1, {"EelpAssignmentStatus": "Returned"}]}, RUN(AF, AA)],
+   [item(AT, 3, Title="AST-0003", EelpAssetStatus="Available"), item(AA, 1, Title="ASG-SMOKE", EelpAssignmentStatus="Returned"),
+    count(AT, {"Title": "ASG-SMOKE"}, 0), count(AA, {"EelpAssignmentStatus": "Error"}, 0), {"runs": ["Succeeded", "Succeeded"]}])
 
 # ---------------------------------------------------------------- Power Apps flows
 CF, ATF, SDF = "get-user-context.json", "attach-file.json", "submit-document.json"

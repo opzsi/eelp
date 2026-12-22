@@ -439,6 +439,7 @@
                               "parameters": {
                                 "entityName": "eelp_assets",
                                 "recordId": "@first(body('Get_Asset')?['value'])?['eelp_assetid']",
+                                "item/eelp_name": "@first(body('Get_Asset')?['value'])?['eelp_name']",
                                 "item/eelp_assetstatus": "@if(equals(outputs('Compose_Target_Status'), 'Available'), 100000000, if(equals(outputs('Compose_Target_Status'), 'Assigned'), 100000001, if(equals(outputs('Compose_Target_Status'), 'Maintenance'), 100000002, if(equals(outputs('Compose_Target_Status'), 'Retired'), 100000003, 0))))"
                               },
                               "authentication": "@parameters('$authentication')"

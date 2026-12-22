@@ -442,6 +442,17 @@ class Run:
         self.run_name, self.start = run_name, start_hours
         self.t = start_hours
         self.log = []
+        trig = list(definition.get("triggers", {}).values() or [{}])[0]
+        m = re.match(r"^@parameters\('([^']+)'\)$", str(trig.get("inputs", {}).get("parameters", {}).get("table", "")))
+        self.trigger_list = self.params.get(m.group(1)) if m else None  # None: Power Apps or recurrence trigger
+
+    def check_title_kept(self, action, title, it, vals):
+        """A list-triggered run that updates an item of another list keeps that item's Title. Changing it means the
+        Title came from the wrong source, e.g. the trigger item (live defect 2026-12-22: asset AST-0003 renamed to the
+        assignment reference ASG-SMOKE). Behaves like the live failure: the action fails and the run goes to Error."""
+        if self.trigger_list and title != self.trigger_list and "Title" in vals and vals["Title"] != it.get("Title"):
+            raise FlowError("%s PatchItem on %s overwrites Title %r with %r (Title must come from the target item, not the trigger item of %s)"
+                            % (action, title, it.get("Title"), vals["Title"], self.trigger_list))
 
     def now(self):
         return BASE_TIME + datetime.timedelta(hours=self.t)
@@ -475,6 +486,7 @@ class Run:
             it = w.lst(p["table"])["items"].get(int(p["id"]))
             if it is None:
                 raise FlowError("item %s not found in %s" % (p["id"], p["table"]))
+            self.check_title_kept(name, p["table"], it, item_fields(p))
             it.update(item_fields(p))
             return {"body": w.render(p["table"], it)}, t
         if op == "DeleteItem":

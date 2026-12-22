@@ -570,8 +570,8 @@
                                 "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                 "table": "@parameters('EELP List Assets (eelp_ListAssets)')",
                                 "id": "@first(body('Get_Asset')?['value'])?['ID']",
-                                "item/EelpAssetStatus/Value": "@{outputs('Compose_Target_Status')}",
                                 "item/Title": "@first(body('Get_Asset')?['value'])?['Title']",
+                                "item/EelpAssetStatus/Value": "@{outputs('Compose_Target_Status')}",
                                 "item/EelpAssetName": "@first(body('Get_Asset')?['value'])?['EelpAssetName']",
                                 "item/EelpAssetCategory/Value": "@{first(body('Get_Asset')?['value'])?['EelpAssetCategory']?['Value']}"
                               },

@@ -11,6 +11,9 @@ def build_asset(A):
     target = "if(%s, 'Assigned', if(%s, 'Available', 'Retired'))" % (A.is_(st, "EelpAssignmentStatus", "Active"), A.is_(st, "EelpAssignmentStatus", "Returned"))
     asset_status = A.oc("Get_Asset", "EelpAssetStatus", True)
     asset_id = A.oid("Get_Asset", AS, True)
+    # Title of the asset row as stored (the asset tag, e.g. AST-0003), read from Get_Asset, which looked the row up by
+    # EelpAssetTag. Never the trigger Title: that is the assignment reference (live defect 2026-12-22, ASG-SMOKE).
+    asset_title = A.o("Get_Asset", "Title", True)
     conflict = "@and(%s, greater(length(%s), 1))" % (A.is_(st, "EelpAssignmentStatus", "Active"), A.items("Get_Active_Assignments"))
     flag = lambda note: [("EelpAssignmentStatus", "c", "Error"), ("EelpAuditNote", "v", note), ("EelpCorrelationId", "v", i(RUN))]
     sync = chain([
@@ -19,7 +22,8 @@ def build_asset(A):
             ("Compose_Target_Status", compose(at(target))),
             ("Condition_Status_Differs", cond({"not": {"equals": ["@" + ("coalesce(%s, '')" % asset_status if A.kind == "sharepoint" else asset_status),
                                                                   "@" + ("outputs('Compose_Target_Status')" if A.kind == "sharepoint" else A.label_to_value("EelpAssetStatus", "outputs('Compose_Target_Status')"))]}},
-                {"Update_Asset_Status": A.update(AS, asset_id, [("EelpAssetStatus", "cx", "outputs('Compose_Target_Status')")], src_action("Get_Asset", True))})),
+                {"Update_Asset_Status": A.update(AS, asset_id, [("Title", "v", at(asset_title)), ("EelpAssetStatus", "cx", "outputs('Compose_Target_Status')")],
+                                                 src_action("Get_Asset", True))})),
             ("Condition_First_Processing", cond("@" + corr_empty, chain(A.grant("Assignee", T, ID, A.t("EelpAssigneeEmail"), "Read") + [
                 ("Stamp_Assignment", A.update(T, ID, [("EelpCorrelationId", "v", i(RUN))])),
                 ("Send_Assignment_Email", mail(i(A.t("EelpAssigneeEmail")), "Asset assigned to you: %s" % i(A.t("EelpAssetTag")),

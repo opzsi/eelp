@@ -12264,6 +12264,544 @@
       ]
     },
     {
+      "id": "AS-06",
+      "title": "Assignment ASG-SMOKE of asset AST-0003: asset keeps Title AST-0003, status Assigned, assignment not Error",
+      "flow": "asset-status-sync.json",
+      "store": {
+        "Assets": [
+          {
+            "ID": 1,
+            "Title": "AST-0001",
+            "EelpAssetName": "Business laptop 14 inch",
+            "EelpAssetCategory": "Laptop",
+            "EelpAssetStatus": "Available"
+          },
+          {
+            "ID": 2,
+            "Title": "AST-0002",
+            "EelpAssetName": "Monitor 27 inch",
+            "EelpAssetCategory": "Monitor",
+            "EelpAssetStatus": "Available"
+          },
+          {
+            "ID": 3,
+            "Title": "AST-0003",
+            "EelpAssetName": "Docking station",
+            "EelpAssetCategory": "Accessory",
+            "EelpAssetStatus": "Available"
+          }
+        ],
+        "Asset Assignments": [
+          {
+            "ID": 1,
+            "Title": "ASG-SMOKE",
+            "EelpAssetTag": "AST-0003",
+            "EelpAssigneeEmail": "employee.one@example.com",
+            "EelpAssignedDate": "2030-03-01",
+            "EelpAssignmentStatus": "Active"
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [],
+      "failures": {},
+      "steps": [
+        {
+          "run": "asset-status-sync.json",
+          "item": [
+            "Asset Assignments",
+            1
+          ],
+          "resubmit": false
+        },
+        {
+          "run": "asset-status-sync.json",
+          "item": [
+            "Asset Assignments",
+            1
+          ],
+          "resubmit": false
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Assets",
+            3
+          ],
+          "fields": {
+            "Title": "AST-0003",
+            "EelpAssetStatus": "Assigned",
+            "EelpAssetName": "Docking station",
+            "EelpAssetCategory": "Accessory"
+          }
+        },
+        {
+          "item": [
+            "Assets",
+            1
+          ],
+          "fields": {
+            "Title": "AST-0001",
+            "EelpAssetStatus": "Available"
+          }
+        },
+        {
+          "item": [
+            "Assets",
+            2
+          ],
+          "fields": {
+            "Title": "AST-0002",
+            "EelpAssetStatus": "Available"
+          }
+        },
+        {
+          "item": [
+            "Asset Assignments",
+            1
+          ],
+          "fields": {
+            "Title": "ASG-SMOKE",
+            "EelpAssetTag": "AST-0003",
+            "EelpAssignmentStatus": "Active"
+          }
+        },
+        {
+          "count": [
+            "Assets",
+            {
+              "Title": "ASG-SMOKE"
+            }
+          ],
+          "equals": 0
+        },
+        {
+          "count": [
+            "Asset Assignments",
+            {
+              "EelpAssignmentStatus": "Error"
+            }
+          ],
+          "equals": 0
+        },
+        {
+          "mail": {
+            "to": "employee.one@example.com",
+            "subjectContains": "Asset assigned to you: AST-0003"
+          },
+          "equals": 1
+        },
+        {
+          "runs": [
+            "Succeeded"
+          ]
+        },
+        {
+          "fired": [
+            true,
+            false
+          ]
+        }
+      ]
+    },
+    {
+      "id": "AS-07",
+      "title": "Asset AST-0003 assigned through ASG-SMOKE, then returned: asset still found by its tag, Available, no Error downstream",
+      "flow": "asset-status-sync.json",
+      "store": {
+        "Assets": [
+          {
+            "ID": 1,
+            "Title": "AST-0001",
+            "EelpAssetName": "Business laptop 14 inch",
+            "EelpAssetCategory": "Laptop",
+            "EelpAssetStatus": "Available"
+          },
+          {
+            "ID": 2,
+            "Title": "AST-0002",
+            "EelpAssetName": "Monitor 27 inch",
+            "EelpAssetCategory": "Monitor",
+            "EelpAssetStatus": "Available"
+          },
+          {
+            "ID": 3,
+            "Title": "AST-0003",
+            "EelpAssetName": "Docking station",
+            "EelpAssetCategory": "Accessory",
+            "EelpAssetStatus": "Available"
+          }
+        ],
+        "Asset Assignments": [
+          {
+            "ID": 1,
+            "Title": "ASG-SMOKE",
+            "EelpAssetTag": "AST-0003",
+            "EelpAssigneeEmail": "employee.one@example.com",
+            "EelpAssignedDate": "2030-03-01",
+            "EelpAssignmentStatus": "Active"
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [],
+      "failures": {},
+      "steps": [
+        {
+          "run": "asset-status-sync.json",
+          "item": [
+            "Asset Assignments",
+            1
+          ],
+          "resubmit": false
+        },
+        {
+          "set": [
+            "Asset Assignments",
+            1,
+            {
+              "EelpAssignmentStatus": "Returned"
+            }
+          ]
+        },
+        {
+          "run": "asset-status-sync.json",
+          "item": [
+            "Asset Assignments",
+            1
+          ],
+          "resubmit": false
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Assets",
+            3
+          ],
+          "fields": {
+            "Title": "AST-0003",
+            "EelpAssetStatus": "Available"
+          }
+        },
+        {
+          "item": [
+            "Asset Assignments",
+            1
+          ],
+          "fields": {
+            "Title": "ASG-SMOKE",
+            "EelpAssignmentStatus": "Returned"
+          }
+        },
+        {
+          "count": [
+            "Assets",
+            {
+              "Title": "ASG-SMOKE"
+            }
+          ],
+          "equals": 0
+        },
+        {
+          "count": [
+            "Asset Assignments",
+            {
+              "EelpAssignmentStatus": "Error"
+            }
+          ],
+          "equals": 0
+        },
+        {
+          "runs": [
+            "Succeeded",
+            "Succeeded"
+          ]
+        }
+      ]
+    },
+    {
       "id": "UC-01",
       "title": "Human Resources member: Operations Overview allowed",
       "flow": "get-user-context.json",
