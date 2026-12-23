@@ -934,7 +934,8 @@ REQUIRED_SCENARIOS = {"double run": "LV-03", "failure after ledger": "LV-04", "f
                       "leave draft cancel": "RA-09", "new hire cancel": "RA-08", "visit cancelled only by its registrant": "RA-11",
                       "in-app approve": "QD-01", "in-app reject needs a reason": "QD-02", "in-app delegate": "QD-03", "bulk approve": "QD-04",
                       "unauthorized decision refused": "QD-05", "double decision ignored": "QD-06", "HR decides for an absent approver": "QD-07",
-                      "delegation to the submitter refused": "QD-08", "decision written by a non-person refused": "QD-09", "two-stage decision in the app": "QD-10"}
+                      "delegation to the submitter refused": "QD-08", "decision written by a non-person refused": "QD-09", "two-stage decision in the app": "QD-10",
+                      "bulk delegate": "QD-11"}
 ids = {c["id"] for c in cases}
 for what, cid in REQUIRED_SCENARIOS.items():
     if cid not in ids:
@@ -1401,7 +1402,8 @@ def check_enterprise(tag, spec):
     for ctl_, v_, extra_ in (("btnApprove_Ap", "Approve", []), ("btnApproveRow_Ap", "Approve", []), ("btnReject_Ap", "Reject", ["Len(Trim(txtReason_Ap.Text)) < 5"]),
                              ("btnDelegate_Ap", "Delegate", ["cmbDelegate_Ap.Selected.Mail", "Lower(cmbDelegate_Ap.Selected.Mail) = varUserEmail"]),
                              ("btnBulkApprove_Ap", "Approve", ["ForAll(Filter(colSelected, Screen = \"Ap\")", "colBulkSkipped", "colBulkFailed"]),
-                             ("btnBulkReject_Ap", "Reject", ["ForAll(Filter(colSelected, Screen = \"Ap\")", "Len(Trim(txtBulkReason_Ap.Text)) < 5", "colBulkSkipped"])):
+                             ("btnBulkReject_Ap", "Reject", ["ForAll(Filter(colSelected, Screen = \"Ap\")", "Len(Trim(txtBulkReason_Ap.Text)) < 5", "colBulkSkipped"]),
+                             ("btnBulkDelegate_Ap", "Delegate", ["ForAll(Filter(colSelected, Screen = \"Ap\")", "IsBlank(cmbBulkDelegate_Ap.Selected.Mail)", "Lower(cmbBulkDelegate_Ap.Selected.Mail) = varUserEmail", "colBulkSkipped"])):
         f_ = allprops.get(ctl_, {}).get("OnSelect", "")
         if not f_:
             e.append("%s: the approvals inbox lacks %s (%s)." % (tag, ctl_, v_))
@@ -1411,9 +1413,13 @@ def check_enterprise(tag, spec):
         for need_ in ["LookUp(", "varIsHr || varIsAdministrator", "<> \"Submitted\"", 'in ["Approve", "Reject", "Delegate"]'] + extra_:
             if need_ not in f_:
                 e.append("%s: %s lacks the guard or input %s (fresh read, authorisation, already decided, pending decision, reason or delegate)." % (tag, ctl_, need_))
-        if "Delegate" == v_ and not re.search(r"(EelpDelegateEmail|'Delegate Email'): Lower\(cmbDelegate_Ap\.Selected\.Mail\)", f_):
-            e.append("%s: btnDelegate_Ap must write the delegate from the directory into Delegate Email." % tag)
-    for c_ in ("txtReason_Ap", "cmbDelegate_Ap", "txtBulkReason_Ap"):
+        if "Delegate" == v_ and not re.search(r"(EelpDelegateEmail|'Delegate Email'): Lower\(cmb(Bulk)?Delegate_Ap\.Selected\.Mail\)", f_):
+            e.append("%s: %s must write the delegate from the directory into Delegate Email." % (tag, ctl_))
+    for scr_ in ("scrLeave", "scrExpenses", "scrAssets", "scrVisitors", "scrDocuments", "scrMyWork", "scrManagerApprovals"):
+        s_ = suffix.get(scr_)
+        if not any(re.match(r"chkSelect\w*_%s$" % s_, c_) for c_ in ctype) or not any(re.match(r"conBulk\w*_%s$" % s_, c_) for c_ in ctype):
+            e.append("%s: %s needs row selection (chkSelect) with a bulk bar." % (tag, scr_))
+    for c_ in ("txtReason_Ap", "cmbDelegate_Ap", "txtBulkReason_Ap", "cmbBulkDelegate_Ap"):
         if c_ not in ctype:
             e.append("%s: the approvals inbox lacks %s." % (tag, c_))
     if '"Decision pending"' not in allprops.get("lblPill_Ap", {}).get("Text", ""):
@@ -1522,6 +1528,97 @@ if "SP" in specs:
             stats["canvas source files parsed as YAML (js-yaml)"] = len([l for l in res_ if l.startswith("OK ")])
         else:
             notes.append("Power Apps YAML parse check skipped: js-yaml not available (set EELP_JS_YAML).")
+
+# ================================================================== 5d. paste-ready canvas source (app/src/paste)
+PASTE_CONTROLS = {"GroupContainer@1.3.0", "Label@2.5.1", "Classic/Button@2.2.0", "Classic/TextInput@2.3.2", "Classic/DropDown@2.3.1", "Classic/ComboBox@2.4.0",
+                  "Classic/DatePicker@2.6.0", "Classic/CheckBox@2.1.0", "Classic/Radio@2.3.0", "Gallery@2.15.0"}
+PASTE_MODERN_OK = {"Attachments@2.3.0": {"scrNewLeave", "scrExpense", "scrDocumentForm"}}  # no classic stand-alone attachments control exists
+PASTE_REQUIRED = {  # screen -> controls the paste-ready variant must keep
+    "scrRecord": ["galTabs_Rd", "galTimeline_Rd", "galFields_Rd", "galRelated_Rd", "lblRecStatus_Rd"],
+    "scrHome": ["conTilesEmployee_Hm", "conTilesManager_Hm", "conTilesHumanResources_Hm", "galPersona_Hm"],
+    "scrManagerApprovals": ["btnApprove_Ap", "btnReject_Ap", "btnDelegate_Ap", "btnBulkApprove_Ap", "btnBulkReject_Ap", "btnBulkDelegate_Ap", "cmbBulkDelegate_Ap", "lblPill_Ap", "lblDecisionSla_Ap", "conPanel_Ap"],
+}
+for scr_, s_ in (("scrLeave", "Le"), ("scrExpenses", "Ec"), ("scrAssets", "As"), ("scrVisitors", "Vs"), ("scrDocuments", "Dc"), ("scrMyWork", "Mw")):
+    PASTE_REQUIRED[scr_] = ["galChips_%s" % s_, "btnChip_%s" % s_, "chkSelect_%s" % s_, "conBulk_%s" % s_, "lblPill_%s" % s_]
+
+
+def check_paste(texts, screens_):
+    """texts: screen -> paste-ready YAML. No media, theme or App.OnStart dependency; classic controls; command bar from 900 px with a phone row;
+    the named controls kept; every referenced control exists."""
+    out = []
+    if set(texts) != set(screens_):
+        out.append("app/src/paste screen files differ from the specification: %s" % sorted(set(texts) ^ set(screens_)))
+    allnames = set()
+    for t_ in texts.values():
+        allnames |= set(re.findall(r"^\s*- (\w+):$", t_, re.M))
+    for scr_, t_ in texts.items():
+        tag_ = "app/src/paste/%s.pa.yaml" % scr_
+        body_ = "\n".join(l for l in t_.split("\n") if not l.startswith("#"))
+        for pat_, what_ in ((r"\bic_\w+_24_regular\b", "a media icon"), (r"\bvarTheme", "varTheme"), (r"\bvarSpacing\b", "varSpacing"), (r"\bvarDark\b", "varDark"),
+                            (r"\bvarBreakpoint", "a breakpoint variable"), (r"Control: Image@", "an Image control"), (r"\bThisItem\.Icon", "a navigation icon")):
+            if re.search(pat_, body_):
+                out.append("%s contains %s; the paste-ready variant needs no media and no theme variables." % (tag_, what_))
+        for ctl_ in re.findall(r"^\s+Control: (\S+)$", body_, re.M):
+            if ctl_ not in PASTE_CONTROLS and scr_ not in PASTE_MODERN_OK.get(ctl_, set()):
+                out.append("%s uses %s, which is not a classic control of the paste-ready set." % (tag_, ctl_))
+        names_ = set(re.findall(r"^\s*- (\w+):$", body_, re.M))
+        sfx_ = (re.search(r"- conRoot_([A-Z][a-z]):", body_) or re.search("()", "")).group(1)
+        for need_ in ["conRoot_", "conHeader_", "conCommand_", "conCommandPhone_", "btnRefresh_", "btnRefreshPh_", "galSideNav_", "lblNavItem_", "conContent_", "galBottomNav_", "lblBottomItem_"]:
+            if need_ + sfx_ not in names_:
+                out.append("%s lacks %s%s (navigation shell)." % (tag_, need_, sfx_))
+        cb_ = body_.split("- conCommand_%s:" % sfx_, 1)[-1].split("Children:", 1)[0]
+        if "=App.Width >= 900" not in cb_:
+            out.append("%s: the command bar must be visible only from 900 px (App.Width >= 900)." % tag_)
+        cp_ = body_.split("- conCommandPhone_%s:" % sfx_, 1)[-1].split("Children:", 1)[0]
+        if "=App.Width < 900" not in cp_:
+            out.append("%s: the phone command row must be visible below 900 px only." % tag_)
+        for need_ in PASTE_REQUIRED.get(scr_, []):
+            if need_ not in names_:
+                out.append("%s lacks %s." % (tag_, need_))
+        ov_ = body_.split("OnVisible: |-", 1)[-1].split("    Children:", 1)[0]
+        if scr_ == "scrHome":
+            if "!varEelpReady" not in ov_ or "EELPGetUserContext.Run()" not in ov_ or "Set(varEelpReady, true)" not in ov_ or "ClearCollect(colNavItems" not in ov_:
+                out.append("%s: OnVisible must run the start-up once (varEelpReady, EELP Get User Context, navigation)." % tag_)
+        elif "Navigate(scrHome, ScreenTransition.None)," not in ov_ or "!varEelpReady" not in ov_:
+            out.append("%s: OnVisible must send the user to scrHome until the start-up has run." % tag_)
+        for ref_ in set(re.findall(r"\b((?:con|gal|lbl|txt|dd|dp|rdo|btn|ico|cmb|chk|att)[A-Z][A-Za-z0-9]*_[A-Z][a-z])\b", body_)):
+            if ref_ not in allnames:
+                out.append("%s references %s, which no paste-ready screen defines." % (tag_, ref_))
+    return out
+
+
+if "SP" in specs:
+    PDIR = os.path.join(ROOT, "app", "src", "paste")
+    if not os.path.isdir(PDIR) or not exists("app", "src", "paste", "README.md"):
+        err("app/src/paste must hold README.md and one paste-ready .pa.yaml file per screen.")
+    else:
+        sp_names = re.findall(r"^### 9\.\d+ .+? \(`(scr\w+)`\)", specs["SP"], re.M)
+        ptexts = {f[:-len(".pa.yaml")]: read("app", "src", "paste", f) for f in os.listdir(PDIR) if f.endswith(".pa.yaml")}
+        for x in check_paste(ptexts, sp_names):
+            err(x)
+        PASTE_MUT = [("scrLeave", "=App.Width >= 900", "=App.Width >= 640", "visible only from 900 px"),
+                     ("scrHome", 'ColorValue("#0F6CBD")', "varTheme.Accent", "contains varTheme"),
+                     ("scrManagerApprovals", "- btnBulkDelegate_Ap:", "- btnBulkHandOver_Ap:", "lacks btnBulkDelegate_Ap"),
+                     ("scrAssets", "Control: Classic/Button@2.2.0", "Control: Button@0.0.45", "not a classic control")]
+        for scr_, a_, b_, expect_ in PASTE_MUT:
+            m_ = dict(ptexts)
+            if a_ not in m_.get(scr_, ""):
+                err("Paste self-test could not be applied to %s." % scr_)
+                continue
+            m_[scr_] = m_[scr_].replace(a_, b_, 1)
+            if not any(expect_ in g for g in check_paste(m_, sp_names)):
+                err("Paste self-test: '%s' in %s was not detected." % (expect_, scr_))
+        stats["paste-ready screens (app/src/paste)"] = len(ptexts)
+        stats["paste-ready controls"] = sum(len(re.findall(r"^\s+Control: ", t_, re.M)) for t_ in ptexts.values())
+        stats["paste self-tests"] = len(PASTE_MUT)
+        JSY = os.environ.get("EELP_JS_YAML", "/opt/kiro-agent/node_modules/js-yaml/dist/js-yaml.mjs")
+        if os.path.exists(JSY) and shutil.which("node"):
+            r_ = subprocess.run(["node", os.path.join(ROOT, "tests", "pa_yaml.mjs"), PDIR], capture_output=True, text=True, timeout=120, env=dict(os.environ, EELP_JS_YAML=JSY))
+            res_ = [l for l in r_.stdout.splitlines() if l.startswith(("OK ", "ERR "))]
+            for l in res_:
+                if l.startswith("ERR "):
+                    err("Paste-ready YAML parse error: %s" % l[4:])
+            stats["paste-ready files parsed as YAML (js-yaml)"] = len([l for l in res_ if l.startswith("OK ")])
 
 # ================================================================== 5b. child flow wiring (app <-> Power Apps flows <-> docs/app-flow-wiring.md)
 # Independent of the generator: the specifications are parsed as text and compared with the flow definitions.

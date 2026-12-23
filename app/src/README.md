@@ -7,6 +7,8 @@ These files hold the SharePoint build of the release 1.3 specification (`app/app
 from section 4.5 of the specification are expanded into the properties of each control, and every formula starts with `=`.
 They are the fastest route to the live app `bfcd97d9-68e8-4eea-a0e3-43d2a4d5515e` in environment `Default-f036fafc-8f94-4bf2-be83-7358053ccf04`; the live app is **not** updated by this repository.
 
+For the live app as it is today (no EELP media, no release 1.3 App.OnStart) use the paste-ready variant in `app/src/paste/` instead: no media, no theme variables, no App.OnStart dependency, classic controls. Its steps are in `app/src/paste/README.md`.
+
 ## What these files are and are not
 
 - They are input for **Power Apps Studio code view** (copy and paste of YAML), which Studio supports for controls and screens.
@@ -31,8 +33,8 @@ Do steps 1 to 5 of `docs/studio-build-checklist.md` first (data sources, the fou
 | # | Screen | File | Controls | Live app today |
 |---|---|---|---|---|
 | 1 | `scrHome` | `app/src/scrHome.pa.yaml` | 159 | exists (release 1.2), rebuild |
-| 2 | `scrMyWork` | `app/src/scrMyWork.pa.yaml` | 59 | missing, create |
-| 3 | `scrManagerApprovals` | `app/src/scrManagerApprovals.pa.yaml` | 144 | exists (release 1.2), rebuild |
+| 2 | `scrMyWork` | `app/src/scrMyWork.pa.yaml` | 66 | missing, create |
+| 3 | `scrManagerApprovals` | `app/src/scrManagerApprovals.pa.yaml` | 147 | exists (release 1.2), rebuild |
 | 4 | `scrDashboard` | `app/src/scrDashboard.pa.yaml` | 32 | exists (release 1.2), rebuild |
 | 5 | `scrLeave` | `app/src/scrLeave.pa.yaml` | 105 | missing, create |
 | 6 | `scrNewLeave` | `app/src/scrNewLeave.pa.yaml` | 55 | exists (release 1.2), rebuild |
@@ -41,7 +43,7 @@ Do steps 1 to 5 of `docs/studio-build-checklist.md` first (data sources, the fou
 | 9 | `scrOnboarding` | `app/src/scrOnboarding.pa.yaml` | 140 | missing, create |
 | 10 | `scrNewHire` | `app/src/scrNewHire.pa.yaml` | 53 | missing, create |
 | 11 | `scrJourney` | `app/src/scrJourney.pa.yaml` | 53 | missing, create |
-| 12 | `scrAssets` | `app/src/scrAssets.pa.yaml` | 123 | missing, create |
+| 12 | `scrAssets` | `app/src/scrAssets.pa.yaml` | 137 | missing, create |
 | 13 | `scrAssetForm` | `app/src/scrAssetForm.pa.yaml` | 41 | missing, create |
 | 14 | `scrVisitors` | `app/src/scrVisitors.pa.yaml` | 120 | missing, create |
 | 15 | `scrVisitorForm` | `app/src/scrVisitorForm.pa.yaml` | 48 | missing, create |

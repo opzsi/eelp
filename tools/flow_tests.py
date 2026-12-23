@@ -597,6 +597,14 @@ sc("QD-10", "Expense in the app: manager approves, Finance rejects with a reason
     count(Q, {"EelpQueueStatus": "Approved"}, 1), count(Q, {"EelpQueueStatus": "Rejected"}, 1)],
    approvals=[decide(("Approve", MGR, 1, "Fine.")), decide(("Reject", FIN, 2, "Exceeds the travel policy rate."), expect=FIN)])
 
+sc("QD-11", "Bulk delegate: two tasks delegated to one colleague in the same minute; the delegate approves both", LV,
+   {LR: [leave(), leave(ID=2, Title="LV-T-002", EelpLeaveStart="2030-05-06", EelpLeaveEnd="2030-05-07", EelpDays=2)], LB: [balance()]},
+   [RUN(LV, LR, 1), RUN(LV, LR, 2), POLL(LP, LT)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=DEL), item(LR, 2, EelpLeaveStatus="Approved", EelpDecisionBy=DEL), count(Q, {"EelpApproverEmail": DEL}, 2),
+    mails(DEL, "EELP decision delegated to you", 2), item(LB, 1, EelpRemainingDays=9)],
+   approvals=[decide(("Delegate", MGR, 1, "Covering while I am away.", DEL), ("Approve", DEL, 3, "Approved.")),
+              decide(("Delegate", MGR, 1, "Covering while I am away.", DEL), ("Approve", DEL, 3, "Approved."))])
+
 
 def scenarios():
     return copy.deepcopy(S)

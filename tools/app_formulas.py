@@ -500,14 +500,18 @@ def queue_decision(outcome, row="galGrid_Ap.Selected"):
 
 
 def bulk_decision(outcome):
-    """Approve or reject every selected approval task. Each row repeats the fresh-read checks; rows that are decided, pending or not the
-    user's are skipped and counted; failed writes are counted. Rejection needs one reason, which is sent to every requester."""
+    """Approve, reject or delegate every selected approval task. Each row repeats the fresh-read checks; rows that are decided, pending,
+    not the user's or (delegation) submitted by the chosen delegate are skipped and counted; failed writes are counted. Rejection needs
+    one reason, which is sent to every requester; delegation needs one colleague from the directory other than the user."""
     reason = "Trim(txtBulkReason_Ap.Text)"
+    delegate = "Lower(cmbBulkDelegate_Ap.Selected.Mail)" if outcome == "Delegate" else None
 
     def body(s):
         look, checks, f = _guard(s, "x.ItemId")
         skip = " || ".join(c_ for c_, _ in checks)
-        upd = '{RequestedDecision: "%s", DecisionComment: %s}' % (outcome, reason)
+        if delegate:
+            skip += " || Lower(%s) = %s" % (f.r("EelpSubmitterEmail"), delegate)
+        upd = '{RequestedDecision: "%s", DecisionComment: %s%s}' % (outcome, reason, ", DelegateEmail: %s" % delegate if delegate else "")
         return "\n".join([
             "ForAll(Filter(colSelected, Screen = \"Ap\") As x,",
             "  With({fresh: %s}," % look,
@@ -515,7 +519,7 @@ def bulk_decision(outcome):
             "      %s," % skip,
             "      Collect(colBulkSkipped, {ItemId: x.ItemId}),",
             "      IfError(",
-            "        " + _queue_write(s, outcome, reason, None, "x.ItemId") + ";",
+            "        " + _queue_write(s, outcome, reason, delegate, "x.ItemId") + ";",
             "        UpdateIf(colApprovals, ItemId = x.ItemId, %s);" % upd,
             "        UpdateIf(colQueueAll, ItemId = x.ItemId, %s)," % upd,
             "        Collect(colBulkFailed, {ItemId: x.ItemId})",
@@ -524,15 +528,28 @@ def bulk_decision(outcome):
             "  )",
             ")"])
     n = 'CountRows(Filter(colSelected, Screen = "Ap"))'
+    word = {"Approve": "approvals", "Reject": "rejections", "Delegate": "delegations"}[outcome]
     run = lines("Set(varSubmitting, true);", "Clear(colBulkFailed);", "Clear(colBulkSkipped);",
                 per_source(body) + ";",
-                'Notify(Text(%s - CountRows(colBulkSkipped) - CountRows(colBulkFailed)) & " %s recorded; EELP applies them within 15 minutes. Skipped (already decided, decision pending or not assigned to you): " & Text(CountRows(colBulkSkipped)) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and decide the failed tasks again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));' % (n, "approvals" if outcome == "Approve" else "rejections"),
-                'RemoveIf(colSelected, Screen = "Ap");', "Reset(txtBulkReason_Ap);", "Set(varSubmitting, false)")
+                'Notify(Text(%s - CountRows(colBulkSkipped) - CountRows(colBulkFailed)) & " %s recorded; EELP applies them within 15 minutes. Skipped (already decided, decision pending, not assigned to you%s): " & Text(CountRows(colBulkSkipped)) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and decide the failed tasks again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));' % (
+                    n, word, " or submitted by the delegate" if delegate else ""),
+                'RemoveIf(colSelected, Screen = "Ap");', "Reset(txtBulkReason_Ap);" + (" Reset(cmbBulkDelegate_Ap);" if delegate else ""), "Set(varSubmitting, false)")
     if outcome == "Reject":
         return lines("If(", "  Len(Trim(txtBulkReason_Ap.Text)) < 5,",
                      '  Notify("Enter the reason for the rejection (at least 5 characters). Every selected requester receives it.", NotificationType.Warning),',
                      "  " + indent(run, 2), ")")
+    if outcome == "Delegate":
+        return lines("If(", "  IsBlank(cmbBulkDelegate_Ap.Selected.Mail),",
+                     '  Notify("Select the colleague who decides the selected tasks instead of you.", NotificationType.Warning),',
+                     "  Lower(cmbBulkDelegate_Ap.Selected.Mail) = varUserEmail,",
+                     '  Notify("Delegate to a colleague other than yourself.", NotificationType.Warning),',
+                     "  " + indent(run, 2), ")")
     return run
+
+
+def mail_self(scope, subject):
+    """Emails the references of the selected rows to the signed-in user (a work list to keep or forward)."""
+    return ('Launch("mailto:" & varUserEmail & "?subject=" & EncodeUrl("%s") & "&body=" & EncodeUrl(Concat(Filter(colSelected, Screen = "%s"), Ref, Char(10))))' % (subject, scope))
 
 
 def expiry(r):

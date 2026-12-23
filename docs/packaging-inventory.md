@@ -33,6 +33,7 @@ Release scope: **SharePoint default** components are covered by release claims. 
 | App specification, Dataverse build | `app/app-spec-dataverse.md` | spec-only | Dataverse experimental | Same screens; Dataverse loaders and writes. Premium licence for every user. |
 | App specification, switchable build | `app/app-spec.md` | spec-only | Not recommended for the pilot | Contains Dataverse tables, so it is a premium app even while `varDataSource` is `"SharePoint"`. |
 | Canvas source (Power Apps YAML) | `app/src/` (`App.pa.yaml` and 19 screen files) | spec-only | SharePoint default | Paste source for Studio code view. Not importable: no supported tool packs this format into an `.msapp`. Never pasted into Studio by the authoring environment. |
+| Canvas source, paste-ready (Power Apps YAML) | `app/src/paste/` (19 screen files, `README.md`) | spec-only | SharePoint default | For the live app as it is: no media, no theme variables, no App.OnStart dependency, classic controls, command bar from 900 px. Never pasted into Studio by the authoring environment. |
 | Icons | `app/media/` (36 icons, 72 SVG files, `NOTICE.md`) | ships | Both | Imported into Media in Studio by hand. EELP equivalents, not official Fluent UI icons. |
 | Design tokens | `app/theme/fluent-tokens.json` | ships | Both | Identical to `App.OnStart` (validator check). |
 | Studio build order | `docs/studio-build-checklist.md` | ships | Both | Order of data sources, flows, media and screens. |
@@ -60,7 +61,7 @@ Display names are identical on both data sources, so the app's flow calls do not
 
 "ships (definition)" means the workflow definition JSON is the deliverable. It is imported into a solution in the client environment by hand or through the Power Automate management API (`docs/flow-deployment-guide.md` section 5); the repository holds no SharePoint-variant solution `.zip`. A solution that carries the 13 SharePoint flows with their connection references is **owner-export-needed**. The release 1.3 definitions of the five approval flows and EELP Operations Maintenance have run only in the simulator.
 
-Supporting files: `flow/environment-variables.json` (generated contract of environment variables and connection references), `flow/test-cases.json` (115 scenarios), `docs/flow-deployment-guide.md`, `docs/app-flow-wiring.md`.
+Supporting files: `flow/environment-variables.json` (generated contract of environment variables and connection references), `flow/test-cases.json` (116 scenarios), `docs/flow-deployment-guide.md`, `docs/app-flow-wiring.md`.
 
 ### 3.3 SharePoint lists and library (SharePoint default)
 
@@ -204,7 +205,7 @@ Implementer workstation:
 | PowerShell 7 and the `PnP.PowerShell` module | The four scripts |
 | Power Apps Studio (browser) | Building the app from the specification |
 | Power Platform CLI (`pac`) | Dataverse variant only: `pac solution pack` and `pac solution import` |
-| Node.js 20 and `js-yaml` (optional) | YAML parse check of `app/src/` inside `tests/validate.py` |
+| Node.js 20 and `js-yaml` (optional) | YAML parse check of `app/src/` and `app/src/paste/` inside `tests/validate.py` |
 
 ## 5. Licensing notes
 
@@ -227,7 +228,7 @@ Correction made with this inventory: `docs/flow-deployment-guide.md` section 1 u
 | Release claims | Covered | Excluded until the smoke test in `docs/flow-deployment-guide.md` section 11 passes |
 | Data | 14 lists and 1 library from the PnP template | 15 tables from the solution source |
 | Security | 5 SharePoint groups, 2 permission levels, item grants | 5 security roles plus Basic User |
-| Flows | 13 definitions, 115 simulated scenarios | 13 definitions, static checks only |
+| Flows | 13 definitions, 116 simulated scenarios | 13 definitions, static checks only |
 | Environment variables | 26 | 11 |
 | Connection references | `eelp_SharePointOnline`, `eelp_Office365Outlook`, `eelp_Office365Users` | `eelp_Dataverse`, `eelp_Office365Outlook`, `eelp_Office365Users` |
 | App build | `app/app-spec-sharepoint.md` and `app/src/` | `app/app-spec-dataverse.md` (no YAML source) |

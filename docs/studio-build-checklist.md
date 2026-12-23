@@ -18,11 +18,11 @@ The repository holds the specification; the live app changes only when someone b
 2. [ ] Flows: wait until no approval is open (or accept that open runs finish on Microsoft Approvals), turn off and re-import EELP Leave Approval, EELP Expense Approval, EELP Onboarding Approval, EELP Document Approval, EELP Visitor Host Approval and EELP Operations Maintenance from `flow/` (`docs/flow-deployment-guide.md`), then turn them on. The EELP Approvals connection reference is no longer needed.
 3. [ ] Open the app in Power Apps Studio, save a copy as a backup version (File, Save as), and confirm the settings in section 2 (modern controls on, data row limit 2000).
 4. [ ] Data: add the Document Acknowledgements source (section 3), refresh every existing data source, and confirm that Office 365 Users and the four flows (EELP Get User Context, EELP Request Action, EELP Attach File, EELP Submit Document) are connected.
-5. [ ] Media: import all 72 SVG files from `app/media/` (day and night drawings).
-6. [ ] App.OnStart: replace the formula with section 6 and run OnStart. Confirm in Variables that `varThemeLight`, `varThemeDark`, `colNavItems`, `colViews` and `colPersonas` are filled.
+5. [ ] Media: import all 72 SVG files from `app/media/` (day and night drawings). Skip this step when you use the paste-ready variant `app/src/paste/`, which has no icons.
+6. [ ] App.OnStart: replace the formula with section 6 and run OnStart. Confirm in Variables that `varThemeLight`, `varThemeDark`, `colNavItems`, `colViews` and `colPersonas` are filled. Skip this step with the paste-ready variant: its `scrHome.OnVisible` runs the start-up once.
 7. [ ] Remove the release 1.2 screen `scrMyRequests` after the new screens work: its content moves to `scrLeave`, `scrExpenses` and `scrMyWork`. Keep `scrHome`, `scrDashboard`, `scrNewLeave`, `scrExpense` and `scrManagerApprovals` and rebuild their controls from section 9.
 8. [ ] Build the shell once on `scrHome` (`conRoot_Hm` with header, command bar, left navigation, content and bottom navigation), test day and night mode, then copy it to every other screen and rename the suffix.
-9. [ ] Create the screens in section 9 order: `scrHome`, `scrMyWork`, `scrManagerApprovals`, `scrDashboard`, `scrLeave`, `scrNewLeave`, `scrExpenses`, `scrExpense`, `scrOnboarding`, `scrNewHire`, `scrJourney`, `scrAssets`, `scrAssetForm`, `scrVisitors`, `scrVisitorForm`, `scrDocuments`, `scrDocumentForm`, `scrRecord`, `scrAdminDiagnostics`. For each screen paste its control tree from `app/src/<screen>.pa.yaml` (Tree view, Paste code; procedure in `app/src/README.md`), or create the controls in the table order (parents first) and paste the properties.
+9. [ ] Create the screens in section 9 order: `scrHome`, `scrMyWork`, `scrManagerApprovals`, `scrDashboard`, `scrLeave`, `scrNewLeave`, `scrExpenses`, `scrExpense`, `scrOnboarding`, `scrNewHire`, `scrJourney`, `scrAssets`, `scrAssetForm`, `scrVisitors`, `scrVisitorForm`, `scrDocuments`, `scrDocumentForm`, `scrRecord`, `scrAdminDiagnostics`. For each screen paste its control tree from `app/src/paste/<screen>.pa.yaml` (paste-ready: no media, no theme variables, no App.OnStart; steps in `app/src/paste/README.md`) or, after steps 4 and 5, from `app/src/<screen>.pa.yaml` (full design with icons and night mode); or create the controls in the table order (parents first) and paste the properties.
 10. [ ] Build one grid completely (`scrLeave`, `conGrid_Le`) and test search, chips, sort, bulk bar, detail panel, and the empty, loading and error states; then copy it to the other list screens and adapt the formulas from section 9.
 11. [ ] Paste the OnVisible formula of every screen (included in each `.pa.yaml` file) and check the OnSelect formulas of the Home tiles and the Operations overview figures (sections 8.2 and 8.3).
 12. [ ] Approvals: as an approver, approve, reject with a reason, delegate and bulk-decide test tasks; confirm within 15 minutes that each request changes status and that the timeline shows the decision (section 10).
@@ -35,8 +35,8 @@ The repository holds the specification; the live app changes only when someone b
 | # | Screen | Title | Type | Exists in the live app | Controls |
 |---|---|---|---|---|---|
 | 1 | `scrHome` | Home | home | yes, rebuild | 159 |
-| 2 | `scrMyWork` | My work | list | no, create | 59 |
-| 3 | `scrManagerApprovals` | Approvals | list | yes, rebuild | 144 |
+| 2 | `scrMyWork` | My work | list | no, create | 66 |
+| 3 | `scrManagerApprovals` | Approvals | list | yes, rebuild | 147 |
 | 4 | `scrDashboard` | Operations overview | dashboard | yes, rebuild | 32 |
 | 5 | `scrLeave` | Leave | list | no, create | 105 |
 | 6 | `scrNewLeave` | New leave request | form | yes, rebuild | 55 |
@@ -45,7 +45,7 @@ The repository holds the specification; the live app changes only when someone b
 | 9 | `scrOnboarding` | Onboarding | list | no, create | 140 |
 | 10 | `scrNewHire` | New hire request | form | no, create | 53 |
 | 11 | `scrJourney` | Onboarding journey | detail | no, create | 53 |
-| 12 | `scrAssets` | Assets | list | no, create | 123 |
+| 12 | `scrAssets` | Assets | list | no, create | 137 |
 | 13 | `scrAssetForm` | Asset assignment | form | no, create | 41 |
 | 14 | `scrVisitors` | Visitors | list | no, create | 120 |
 | 15 | `scrVisitorForm` | Visitor registration | form | no, create | 48 |

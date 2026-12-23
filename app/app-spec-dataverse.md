@@ -1018,14 +1018,14 @@ Every Operations overview figure (`galCounters_Db`, one per row of `COUNTERS` in
 
 | Screen | Grid | Title | Columns | Filter chips | Sort options | Bulk actions |
 |---|---|---|---|---|---|---|
-| `scrMyWork` | `galGrid_Mw` | My work | Kind, Module, Reference, Item, Due | All, Requests, Tasks, Approvals, Visitors, Assets, Acknowledgements, Overdue | Due date, Newest first, Module, Reference | no |
+| `scrMyWork` | `galGrid_Mw` | My work | Kind, Module, Reference, Item, Due | All, Requests, Tasks, Approvals, Visitors, Assets, Acknowledgements, Overdue | Due date, Newest first, Module, Reference | yes |
 | `scrManagerApprovals` | `galGrid_Ap` | Approval tasks | Module, Reference, Submitted by, Stage, Escalates on | All, Overdue, Due today, Due soon, On track, Decision pending, Leave, Expense, Onboarding, Document, Visitor | Escalation date, Newest first, Module, Submitter | yes |
 | `scrLeave` | `galGrid_Le` | Leave requests | Reference, Employee, Type, Period, Days | All, Draft, Submitted, Approved, Rejected, Cancelled, Error | Newest first, Start date, Reference, Status | yes |
 | `scrExpenses` | `galGrid_Ec` | Expense claims | Reference, Employee, Category, Amount, Expense date | All, Draft, Submitted, Approved, Rejected, Paid, Cancelled, Error, Finance review | Newest first, Expense date, Amount, Reference | yes |
 | `scrOnboarding` | `galGrid_Ob` | New hires | Reference, New hire, Job title, Department, Start date, Journey phase | All, Draft, Submitted, Rejected, Preboarding, Day 1, Week 1, First 30 days, Days 31 to 90, Completed | Start date, Newest first, Department, Reference | no |
 | `scrOnboarding` | `galGridTask_Ob` | Onboarding tasks | Task, New hire request, Owner team, Assigned to, Due | All, Not Started, In Progress, Blocked, Completed, Cancelled, Overdue | Due date, Owner team, New hire request, Status | yes |
-| `scrAssets` | `galGrid_As` | Asset register | Asset tag, Name, Category, Serial number | All, Available, Assigned, Maintenance, Retired | Asset tag, Name, Category, Newest first | no |
-| `scrAssets` | `galGridAsg_As` | Assignments | Reference, Asset tag, Assignee, Assigned, Returned | All, Active, Returned, Lost, Error | Newest first, Asset tag, Assignee | no |
+| `scrAssets` | `galGrid_As` | Asset register | Asset tag, Name, Category, Serial number | All, Available, Assigned, Maintenance, Retired | Asset tag, Name, Category, Newest first | yes |
+| `scrAssets` | `galGridAsg_As` | Assignments | Reference, Asset tag, Assignee, Assigned, Returned | All, Active, Returned, Lost, Error | Newest first, Asset tag, Assignee | yes |
 | `scrVisitors` | `galGrid_Vs` | Visitors | Visitor, Company, Host, Visit date, Badge | All, Submitted, Expected, Rejected, Checked In, Checked Out, Cancelled, Error | Visit date, Visitor, Host, Newest first | yes |
 | `scrDocuments` | `galGrid_Dc` | Documents | Title, Type, Department, Version, Expiry, Acknowledgement | All, Draft, Submitted, Approved, Rejected, Expiring, Expired, To acknowledge | Newest first, Expiry date, Title, Department | yes |
 
@@ -1040,7 +1040,7 @@ Every Operations overview figure (`galCounters_Db`, one per row of `COUNTERS` in
 | 5. Outcome | Approval flow | Requested Decision Processed, Decision By and Decision On on the deciding item; every item of the stage closed Approved or Rejected (Expired at the deadline, then escalation); the request is updated as before (balance, payment, tasks) and the requester is emailed. |
 | 6. Audit | Record detail | Timeline events from the queue: requested, decided (with decider and comment), delegated and refused (audit note). |
 
-Simulator scenarios QD-01 to QD-10 in `flow/test-cases.json` cover approve, reject with and without a reason, delegate, bulk, unauthorized and forged writers, a double decision, an HR decision and a two-stage expense.
+Simulator scenarios QD-01 to QD-11 in `flow/test-cases.json` cover approve, reject with and without a reason, delegate, bulk, unauthorized and forged writers, a double decision, an HR decision, a two-stage expense and a bulk delegation.
 
 ## 9. Screens
 
@@ -3088,30 +3088,37 @@ ClearCollect(colMyWork,
 | 33 | `galChips_Mw` | Gallery (horizontal) | `conGrid_Mw` | `Gallery.Chips` | Height 40, scrolls horizontally |  |
 | 34 | `btnChip_Mw` | Button | `galChips_Mw` | `Button.Chip` | Template child, auto width |  |
 | 35 | `lblCount_Mw` | Label | `conGrid_Mw` | `Label.Caption` | Full width |  |
-| 36 | `conHead_Mw` | Horizontal container | `conGrid_Mw` | `Row` | Column header; tablet and desktop only |  |
-| 37 | `lblHead1_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width 120 |  |
-| 38 | `lblHead2_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width 120 |  |
-| 39 | `lblHead3_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width 200 |  |
-| 40 | `lblHead4_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width Parent.Width - 760 |  |
-| 41 | `lblHead5_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width 120 |  |
-| 42 | `galGrid_Mw` | Gallery (vertical) | `conGrid_Mw` | `Gallery.Grid` | Height 520 (560 phone); rows 64 high (112 phone, fields stack) |  |
-| 43 | `lblCol1_Mw` | Label | `galGrid_Mw` | `Label.Strong` | Template child, width 120; stacks on phone |  |
-| 44 | `lblCol2_Mw` | Label | `galGrid_Mw` | `Label.Body` | Template child, width 120; stacks on phone |  |
-| 45 | `lblCol3_Mw` | Label | `galGrid_Mw` | `Label.Body` | Template child, width 200; stacks on phone |  |
-| 46 | `lblCol4_Mw` | Label | `galGrid_Mw` | `Label.Body` | Template child, width Parent.Width - 760; stacks on phone |  |
-| 47 | `lblCol5_Mw` | Label | `galGrid_Mw` | `Label.Body` | Template child, width 120; stacks on phone |  |
-| 48 | `lblPill_Mw` | Label | `galGrid_Mw` | `Label.Pill` | Auto width, height 24 |  |
-| 49 | `icoOpen_Mw` | Image | `galGrid_Mw` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
-| 50 | `btnOpen_Mw` | Button | `galGrid_Mw` | `Button.Subtle` | Height per preset |  |
-| 51 | `lblLoading_Mw` | Label | `conGrid_Mw` | `Label.Caption` | Loading state |  |
-| 52 | `lblGridError_Mw` | Label | `conGrid_Mw` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
-| 53 | `conEmpty_Mw` | Vertical container | `conGrid_Mw` | `Field` | Empty state, centred |  |
-| 54 | `icoEmpty_Mw` | Image | `conEmpty_Mw` | `Icon.Empty` | 48 x 48 | `Info` (`Icon.Information`) |
-| 55 | `lblEmptyTitle_Mw` | Label | `conEmpty_Mw` | `Label.Strong` |  |  |
-| 56 | `lblEmptyHint_Mw` | Label | `conEmpty_Mw` | `Label.Caption` |  |  |
-| 57 | `galBottomNav_Mw` | Gallery (horizontal) | `conRoot_Mw` | `Nav.Bottom` | Height 56, phone only |  |
-| 58 | `icoBottomItem_Mw` | Image | `galBottomNav_Mw` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
-| 59 | `lblBottomItem_Mw` | Label | `galBottomNav_Mw` | `Label.Caption` | Below the icon, centred |  |
+| 36 | `conBulk_Mw` | Horizontal container | `conGrid_Mw` | `Toolbar` | Visible while rows are selected |  |
+| 37 | `lblSelected_Mw` | Label | `conBulk_Mw` | `Label.Strong` |  |  |
+| 38 | `icoEmailMyList_Mw` | Image | `conBulk_Mw` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Mail` (`Icon.Mail`) |
+| 39 | `btnEmailMyList_Mw` | Button | `conBulk_Mw` | `Button.Secondary` | Height per preset |  |
+| 40 | `icoClearSelection_Mw` | Image | `conBulk_Mw` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 41 | `btnClearSelection_Mw` | Button | `conBulk_Mw` | `Button.Subtle` | Height per preset |  |
+| 42 | `conHead_Mw` | Horizontal container | `conGrid_Mw` | `Row` | Column header; tablet and desktop only |  |
+| 43 | `lblHead1_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width 120 |  |
+| 44 | `lblHead2_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width 120 |  |
+| 45 | `lblHead3_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width 200 |  |
+| 46 | `lblHead4_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width Parent.Width - 760 |  |
+| 47 | `lblHead5_Mw` | Label | `conHead_Mw` | `Label.GridHeader` | Width 120 |  |
+| 48 | `galGrid_Mw` | Gallery (vertical) | `conGrid_Mw` | `Gallery.Grid` | Height 520 (560 phone); rows 64 high (112 phone, fields stack) |  |
+| 49 | `chkSelect_Mw` | Check box | `galGrid_Mw` | `Input.RowCheck` | Template child, first column, 44 x 44 |  |
+| 50 | `lblCol1_Mw` | Label | `galGrid_Mw` | `Label.Strong` | Template child, width 120; stacks on phone |  |
+| 51 | `lblCol2_Mw` | Label | `galGrid_Mw` | `Label.Body` | Template child, width 120; stacks on phone |  |
+| 52 | `lblCol3_Mw` | Label | `galGrid_Mw` | `Label.Body` | Template child, width 200; stacks on phone |  |
+| 53 | `lblCol4_Mw` | Label | `galGrid_Mw` | `Label.Body` | Template child, width Parent.Width - 760; stacks on phone |  |
+| 54 | `lblCol5_Mw` | Label | `galGrid_Mw` | `Label.Body` | Template child, width 120; stacks on phone |  |
+| 55 | `lblPill_Mw` | Label | `galGrid_Mw` | `Label.Pill` | Auto width, height 24 |  |
+| 56 | `icoOpen_Mw` | Image | `galGrid_Mw` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
+| 57 | `btnOpen_Mw` | Button | `galGrid_Mw` | `Button.Subtle` | Height per preset |  |
+| 58 | `lblLoading_Mw` | Label | `conGrid_Mw` | `Label.Caption` | Loading state |  |
+| 59 | `lblGridError_Mw` | Label | `conGrid_Mw` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
+| 60 | `conEmpty_Mw` | Vertical container | `conGrid_Mw` | `Field` | Empty state, centred |  |
+| 61 | `icoEmpty_Mw` | Image | `conEmpty_Mw` | `Icon.Empty` | 48 x 48 | `Info` (`Icon.Information`) |
+| 62 | `lblEmptyTitle_Mw` | Label | `conEmpty_Mw` | `Label.Strong` |  |  |
+| 63 | `lblEmptyHint_Mw` | Label | `conEmpty_Mw` | `Label.Caption` |  |  |
+| 64 | `galBottomNav_Mw` | Gallery (horizontal) | `conRoot_Mw` | `Nav.Bottom` | Height 56, phone only |  |
+| 65 | `icoBottomItem_Mw` | Image | `galBottomNav_Mw` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
+| 66 | `lblBottomItem_Mw` | Label | `galBottomNav_Mw` | `Label.Caption` | Below the icon, centred |  |
 
 **Component choice** (baseline control and optional Creator Kit component):
 
@@ -3152,6 +3159,12 @@ ClearCollect(colMyWork,
 | `galChips_Mw` | Pivot (for tabs and chips) or none (native Gallery) | Native Gallery |
 | `btnChip_Mw` | Button | Native Button with adjacent `ico*` Image |
 | `lblCount_Mw` | Label | Native Label |
+| `conBulk_Mw` | None (native container) | Native container |
+| `lblSelected_Mw` | Label | Native Label |
+| `icoEmailMyList_Mw` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnEmailMyList_Mw` | Button | Native Button with adjacent `ico*` Image |
+| `icoClearSelection_Mw` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnClearSelection_Mw` | Button | Native Button with adjacent `ico*` Image |
 | `conHead_Mw` | None (native container) | Native container |
 | `lblHead1_Mw` | Label | Native Label |
 | `lblHead2_Mw` | Label | Native Label |
@@ -3159,6 +3172,7 @@ ClearCollect(colMyWork,
 | `lblHead4_Mw` | Label | Native Label |
 | `lblHead5_Mw` | Label | Native Label |
 | `galGrid_Mw` | Details list (for grids) or none (native Gallery) | Native Gallery |
+| `chkSelect_Mw` | Checkbox | Native Check box |
 | `lblCol1_Mw` | Label | Native Label |
 | `lblCol2_Mw` | Label | Native Label |
 | `lblCol3_Mw` | Label | Native Label |
@@ -3200,11 +3214,16 @@ ClearCollect(colMyWork,
 | 8 | `btnClearFilters_Mw` | "Clear search and filters" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | 9 | `galChips_Mw` | "Filter chips" | 0 | template row at least 48 high |
 | 10 | `btnChip_Mw` | "Filter chip" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 11 | `galGrid_Mw` | "My work" | 0 | template row at least 48 high |
+| - | `icoEmailMyList_Mw` | none (decorative) | -1 | not focusable |
+| 11 | `btnEmailMyList_Mw` | "Email selected to me" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| - | `icoClearSelection_Mw` | none (decorative) | -1 | not focusable |
+| 12 | `btnClearSelection_Mw` | "Clear selection" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 13 | `galGrid_Mw` | "My work" | 0 | template row at least 48 high |
+| 14 | `chkSelect_Mw` | "Select row" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoOpen_Mw` | none (decorative) | -1 | not focusable |
-| 12 | `btnOpen_Mw` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 15 | `btnOpen_Mw` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoEmpty_Mw` | none (decorative) | -1 | not focusable |
-| 13 | `galBottomNav_Mw` | "Primary navigation" | 0 | template row at least 48 high |
+| 16 | `galBottomNav_Mw` | "Primary navigation" | 0 | template row at least 48 high |
 | - | `icoBottomItem_Mw` | none (decorative) | -1 | not focusable |
 
 Focus order follows the order column, matching the visual reading order. The visible focus indicator is the 2 px `Focus` border from the presets.
@@ -3617,6 +3636,72 @@ If(ThisItem.Value = varChip_Mw, varTheme.OnAccent, varTheme.Text)
 "Showing " & CountRows(galGrid_Mw.AllItems) & " of " & CountRows(If(ddView_Mw.Selected.Label = "Open items", Filter(colMyWork, !(Status in ["Approved", "Rejected", "Completed", "Cancelled", "Paid", "Checked Out", "Returned"])), colMyWork)) & " records" & If(varChip_Mw = "All", "", ", filter " & varChip_Mw)
 ```
 
+#### `conBulk_Mw` (Horizontal container)
+
+**Visible**
+```powerfx
+CountRows(Filter(colSelected, Screen = "Mw")) > 0
+```
+
+#### `lblSelected_Mw` (Label)
+
+**Text**
+```powerfx
+CountRows(Filter(colSelected, Screen = "Mw")) & " selected"
+```
+
+#### `icoEmailMyList_Mw` (Image)
+
+**Image**
+```powerfx
+If(varDark, ic_dark_mail_24_regular, ic_mail_24_regular)
+```
+**OnSelect**
+```powerfx
+Select(btnEmailMyList_Mw)
+```
+**Visible**
+```powerfx
+true
+```
+
+#### `btnEmailMyList_Mw` (Button)
+
+**Text**
+```powerfx
+"Email selected to me"
+```
+**OnSelect**
+```powerfx
+Launch("mailto:" & varUserEmail & "?subject=" & EncodeUrl("EELP: my work list") & "&body=" & EncodeUrl(Concat(Filter(colSelected, Screen = "Mw"), Ref, Char(10))))
+```
+**Visible**
+```powerfx
+true
+```
+
+#### `icoClearSelection_Mw` (Image)
+
+**Image**
+```powerfx
+If(varDark, ic_dark_dismiss_circle_24_regular, ic_dismiss_circle_24_regular)
+```
+**OnSelect**
+```powerfx
+Select(btnClearSelection_Mw)
+```
+
+#### `btnClearSelection_Mw` (Button)
+
+**Text**
+```powerfx
+"Clear selection"
+```
+**OnSelect**
+```powerfx
+RemoveIf(colSelected, Screen = "Mw")
+```
+
 #### `conHead_Mw` (Horizontal container)
 
 **Visible**
@@ -3701,6 +3786,21 @@ If(App.Width < varBreakpointPhone, 112, 64)
 ```powerfx
 Set(varDrill, {Screen: ThisItem.Target, View: ThisItem.View, Chip: "All", Search: ThisItem.Ref});
 Switch(ThisItem.Target, "Le", Navigate(scrLeave, ScreenTransition.None), "Ec", Navigate(scrExpenses, ScreenTransition.None), "Ob", Navigate(scrOnboarding, ScreenTransition.None), "As", Navigate(scrAssets, ScreenTransition.None), "Vs", Navigate(scrVisitors, ScreenTransition.None), "Dc", Navigate(scrDocuments, ScreenTransition.None), "Ap", Navigate(scrManagerApprovals, ScreenTransition.None))
+```
+
+#### `chkSelect_Mw` (Check box)
+
+**Default**
+```powerfx
+!IsBlank(LookUp(colSelected, Screen = "Mw" && ItemId = ThisItem.ItemId))
+```
+**OnCheck**
+```powerfx
+Collect(colSelected, {Screen: "Mw", ItemId: ThisItem.ItemId, Ref: ThisItem.Ref, Email: varUserEmail})
+```
+**OnUncheck**
+```powerfx
+RemoveIf(colSelected, Screen = "Mw" && ItemId = ThisItem.ItemId)
 ```
 
 #### `lblCol1_Mw` (Label)
@@ -3881,7 +3981,7 @@ Align.Center
 
 ### 9.3 Approvals (`scrManagerApprovals`)
 
-**Purpose:** Unified approvals inbox on the Approval Queue: service-level pills (overdue, due today, due soon, on track, decision pending), KPI tiles, filter chips by service level and module, search, sort; approve, reject with a required reason and delegate to a colleague; bulk approve and bulk reject with one reason; bulk email; right detail panel and record detail with the decision timeline. The app writes the requested decision on the queue item after a fresh check (task open, nothing pending, user is the approver, the delegate, EELP HR or EELP Administrators); the approval flow repeats the authorisation against the editor of the item and applies the decision within 15 minutes.
+**Purpose:** Unified approvals inbox on the Approval Queue: service-level pills (overdue, due today, due soon, on track, decision pending), KPI tiles, filter chips by service level and module, search, sort; approve, reject with a required reason and delegate to a colleague; bulk approve, bulk reject with one reason and bulk delegate to one colleague; bulk email; right detail panel and record detail with the decision timeline. The app writes the requested decision on the queue item after a fresh check (task open, nothing pending, user is the approver, the delegate, EELP HR or EELP Administrators); the approval flow repeats the authorisation against the editor of the item and applies the decision within 15 minutes.
 
 **Screen type:** list. **Navigation item:** Approvals.
 
@@ -3973,86 +4073,89 @@ If(
 | 62 | `conBulk_Ap` | Horizontal container | `conGrid_Ap` | `Toolbar` | Visible while rows are selected |  |
 | 63 | `lblSelected_Ap` | Label | `conBulk_Ap` | `Label.Strong` |  |  |
 | 64 | `txtBulkReason_Ap` | Text input | `conBulk_Ap` | `Input.Compact` | Width 280; reason for Reject selected |  |
-| 65 | `icoBulkApprove_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
-| 66 | `btnBulkApprove_Ap` | Button | `conBulk_Ap` | `Button.Secondary` | Height per preset |  |
-| 67 | `icoBulkReject_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
-| 68 | `btnBulkReject_Ap` | Button | `conBulk_Ap` | `Button.Secondary` | Height per preset |  |
-| 69 | `icoEmailRequesters_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Mail` (`Icon.Mail`) |
-| 70 | `btnEmailRequesters_Ap` | Button | `conBulk_Ap` | `Button.Secondary` | Height per preset |  |
-| 71 | `icoClearSelection_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
-| 72 | `btnClearSelection_Ap` | Button | `conBulk_Ap` | `Button.Subtle` | Height per preset |  |
-| 73 | `conHead_Ap` | Horizontal container | `conGrid_Ap` | `Row` | Column header; tablet and desktop only |  |
-| 74 | `lblHead1_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 120 |  |
-| 75 | `lblHead2_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 200 |  |
-| 76 | `lblHead3_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 220 |  |
-| 77 | `lblHead4_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 140 |  |
-| 78 | `lblHead5_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 120 |  |
-| 79 | `galGrid_Ap` | Gallery (vertical) | `conGrid_Ap` | `Gallery.Grid` | Height 520 (560 phone); rows 64 high (112 phone, fields stack) |  |
-| 80 | `chkSelect_Ap` | Check box | `galGrid_Ap` | `Input.RowCheck` | Template child, first column, 44 x 44 |  |
-| 81 | `lblCol1_Ap` | Label | `galGrid_Ap` | `Label.Strong` | Template child, width 120; stacks on phone |  |
-| 82 | `lblCol2_Ap` | Label | `galGrid_Ap` | `Label.Body` | Template child, width 200; stacks on phone |  |
-| 83 | `lblCol3_Ap` | Label | `galGrid_Ap` | `Label.Body` | Template child, width 220; stacks on phone |  |
-| 84 | `lblCol4_Ap` | Label | `galGrid_Ap` | `Label.Body` | Template child, width 140; stacks on phone |  |
-| 85 | `lblCol5_Ap` | Label | `galGrid_Ap` | `Label.Body` | Template child, width 120; stacks on phone |  |
-| 86 | `lblPill_Ap` | Label | `galGrid_Ap` | `Label.Pill` | Auto width, height 24 |  |
-| 87 | `icoOpen_Ap` | Image | `galGrid_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
-| 88 | `btnOpen_Ap` | Button | `galGrid_Ap` | `Button.Subtle` | Height per preset |  |
-| 89 | `icoApproveRow_Ap` | Image | `galGrid_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
-| 90 | `btnApproveRow_Ap` | Button | `galGrid_Ap` | `Button.Secondary` | Height per preset |  |
-| 91 | `lblLoading_Ap` | Label | `conGrid_Ap` | `Label.Caption` | Loading state |  |
-| 92 | `lblGridError_Ap` | Label | `conGrid_Ap` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
-| 93 | `conEmpty_Ap` | Vertical container | `conGrid_Ap` | `Field` | Empty state, centred |  |
-| 94 | `icoEmpty_Ap` | Image | `conEmpty_Ap` | `Icon.Empty` | 48 x 48 | `Info` (`Icon.Information`) |
-| 95 | `lblEmptyTitle_Ap` | Label | `conEmpty_Ap` | `Label.Strong` |  |  |
-| 96 | `lblEmptyHint_Ap` | Label | `conEmpty_Ap` | `Label.Caption` |  |  |
-| 97 | `conDecision_Ap` | Vertical container | `conContent_Ap` | `Card` | Full width; shown when a task is selected |  |
-| 98 | `lblDecisionTitle_Ap` | Label | `conDecision_Ap` | `Label.Heading` |  | `CheckmarkCircle` (`Icon.CheckBadge`) |
-| 99 | `lblDecisionSummary_Ap` | Label | `conDecision_Ap` | `Label.Body` | Full width |  |
-| 100 | `lblDecisionSla_Ap` | Label | `conDecision_Ap` | `Label.Pill` | Auto width, height 24 |  |
-| 101 | `lblDecisionState_Ap` | Label | `conDecision_Ap` | `Label.Caption` | Full width; explains why no decision is possible |  |
-| 102 | `conDecisionFields_Ap` | Horizontal container | `conDecision_Ap` | `Wrap` | LayoutWrap true, gap 16 |  |
-| 103 | `conFldReason_Ap` | Vertical container | `conDecisionFields_Ap` | `Field` |  |  |
-| 104 | `lblCapReason_Ap` | Label | `conFldReason_Ap` | `Label.Caption` |  |  |
-| 105 | `txtReason_Ap` | Text input (multiline) | `conFldReason_Ap` | `Input` | Height 96, Mode Multiline |  |
-| 106 | `conFldDelegate_Ap` | Vertical container | `conDecisionFields_Ap` | `Field` |  |  |
-| 107 | `lblCapDelegate_Ap` | Label | `conFldDelegate_Ap` | `Label.Caption` |  |  |
-| 108 | `cmbDelegate_Ap` | Combo box | `conFldDelegate_Ap` | `Input` | Search the company directory |  |
-| 109 | `conDecisionButtons_Ap` | Horizontal container | `conDecision_Ap` | `Row` | LayoutWrap true, gap 8 |  |
-| 110 | `icoApprove_Ap` | Image | `conDecisionButtons_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
-| 111 | `btnApprove_Ap` | Button | `conDecisionButtons_Ap` | `Button.Primary` | Height per preset |  |
-| 112 | `icoReject_Ap` | Image | `conDecisionButtons_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
-| 113 | `btnReject_Ap` | Button | `conDecisionButtons_Ap` | `Button.Danger` | Height per preset |  |
-| 114 | `icoDelegate_Ap` | Image | `conDecisionButtons_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
-| 115 | `btnDelegate_Ap` | Button | `conDecisionButtons_Ap` | `Button.Secondary` | Height per preset |  |
-| 116 | `icoOpenTask_Ap` | Image | `conDecisionButtons_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `History` (`Icon.Clock`) |
-| 117 | `btnOpenTask_Ap` | Button | `conDecisionButtons_Ap` | `Button.Subtle` | Height per preset |  |
-| 118 | `conPanel_Ap` | Vertical container | `conShell_Ap` | `Panel` | Width 360; tablet and desktop; opens when a row is selected |  |
-| 119 | `conPanelHead_Ap` | Horizontal container | `conPanel_Ap` | `Row` |  |  |
-| 120 | `icoPanel_Ap` | Image | `conPanelHead_Ap` | `Icon.Action` | 20 x 20 | `PanelRight` (`Icon.DockRight`) |
-| 121 | `lblPanelTitle_Ap` | Label | `conPanelHead_Ap` | `Label.Heading` | FillPortions 1 |  |
-| 122 | `lblPanelStatus_Ap` | Label | `conPanel_Ap` | `Label.Pill` | Auto width, height 24 |  |
-| 123 | `lblPanelCap1_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
-| 124 | `lblPanelValue1_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
-| 125 | `lblPanelCap2_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
-| 126 | `lblPanelValue2_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
-| 127 | `lblPanelCap3_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
-| 128 | `lblPanelValue3_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
-| 129 | `lblPanelCap4_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
-| 130 | `lblPanelValue4_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
-| 131 | `lblPanelCap5_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
-| 132 | `lblPanelValue5_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
-| 133 | `lblPanelCap6_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
-| 134 | `lblPanelValue6_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
-| 135 | `lblPanelCap7_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
-| 136 | `lblPanelValue7_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
-| 137 | `conPanelActions_Ap` | Horizontal container | `conPanel_Ap` | `Row` | Wraps |  |
-| 138 | `icoPanelOpen_Ap` | Image | `conPanelActions_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
-| 139 | `btnPanelOpen_Ap` | Button | `conPanelActions_Ap` | `Button.Primary` | Height per preset |  |
-| 140 | `icoClosePanel_Ap` | Image | `conPanelActions_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
-| 141 | `btnClosePanel_Ap` | Button | `conPanelActions_Ap` | `Button.Subtle` | Height per preset |  |
-| 142 | `galBottomNav_Ap` | Gallery (horizontal) | `conRoot_Ap` | `Nav.Bottom` | Height 56, phone only |  |
-| 143 | `icoBottomItem_Ap` | Image | `galBottomNav_Ap` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
-| 144 | `lblBottomItem_Ap` | Label | `galBottomNav_Ap` | `Label.Caption` | Below the icon, centred |  |
+| 65 | `cmbBulkDelegate_Ap` | Combo box | `conBulk_Ap` | `Input.Compact` | Width 240; colleague for Delegate selected |  |
+| 66 | `icoBulkApprove_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
+| 67 | `btnBulkApprove_Ap` | Button | `conBulk_Ap` | `Button.Secondary` | Height per preset |  |
+| 68 | `icoBulkReject_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 69 | `btnBulkReject_Ap` | Button | `conBulk_Ap` | `Button.Secondary` | Height per preset |  |
+| 70 | `icoBulkDelegate_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
+| 71 | `btnBulkDelegate_Ap` | Button | `conBulk_Ap` | `Button.Secondary` | Height per preset |  |
+| 72 | `icoEmailRequesters_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Mail` (`Icon.Mail`) |
+| 73 | `btnEmailRequesters_Ap` | Button | `conBulk_Ap` | `Button.Secondary` | Height per preset |  |
+| 74 | `icoClearSelection_Ap` | Image | `conBulk_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 75 | `btnClearSelection_Ap` | Button | `conBulk_Ap` | `Button.Subtle` | Height per preset |  |
+| 76 | `conHead_Ap` | Horizontal container | `conGrid_Ap` | `Row` | Column header; tablet and desktop only |  |
+| 77 | `lblHead1_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 120 |  |
+| 78 | `lblHead2_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 200 |  |
+| 79 | `lblHead3_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 220 |  |
+| 80 | `lblHead4_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 140 |  |
+| 81 | `lblHead5_Ap` | Label | `conHead_Ap` | `Label.GridHeader` | Width 120 |  |
+| 82 | `galGrid_Ap` | Gallery (vertical) | `conGrid_Ap` | `Gallery.Grid` | Height 520 (560 phone); rows 64 high (112 phone, fields stack) |  |
+| 83 | `chkSelect_Ap` | Check box | `galGrid_Ap` | `Input.RowCheck` | Template child, first column, 44 x 44 |  |
+| 84 | `lblCol1_Ap` | Label | `galGrid_Ap` | `Label.Strong` | Template child, width 120; stacks on phone |  |
+| 85 | `lblCol2_Ap` | Label | `galGrid_Ap` | `Label.Body` | Template child, width 200; stacks on phone |  |
+| 86 | `lblCol3_Ap` | Label | `galGrid_Ap` | `Label.Body` | Template child, width 220; stacks on phone |  |
+| 87 | `lblCol4_Ap` | Label | `galGrid_Ap` | `Label.Body` | Template child, width 140; stacks on phone |  |
+| 88 | `lblCol5_Ap` | Label | `galGrid_Ap` | `Label.Body` | Template child, width 120; stacks on phone |  |
+| 89 | `lblPill_Ap` | Label | `galGrid_Ap` | `Label.Pill` | Auto width, height 24 |  |
+| 90 | `icoOpen_Ap` | Image | `galGrid_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
+| 91 | `btnOpen_Ap` | Button | `galGrid_Ap` | `Button.Subtle` | Height per preset |  |
+| 92 | `icoApproveRow_Ap` | Image | `galGrid_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
+| 93 | `btnApproveRow_Ap` | Button | `galGrid_Ap` | `Button.Secondary` | Height per preset |  |
+| 94 | `lblLoading_Ap` | Label | `conGrid_Ap` | `Label.Caption` | Loading state |  |
+| 95 | `lblGridError_Ap` | Label | `conGrid_Ap` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
+| 96 | `conEmpty_Ap` | Vertical container | `conGrid_Ap` | `Field` | Empty state, centred |  |
+| 97 | `icoEmpty_Ap` | Image | `conEmpty_Ap` | `Icon.Empty` | 48 x 48 | `Info` (`Icon.Information`) |
+| 98 | `lblEmptyTitle_Ap` | Label | `conEmpty_Ap` | `Label.Strong` |  |  |
+| 99 | `lblEmptyHint_Ap` | Label | `conEmpty_Ap` | `Label.Caption` |  |  |
+| 100 | `conDecision_Ap` | Vertical container | `conContent_Ap` | `Card` | Full width; shown when a task is selected |  |
+| 101 | `lblDecisionTitle_Ap` | Label | `conDecision_Ap` | `Label.Heading` |  | `CheckmarkCircle` (`Icon.CheckBadge`) |
+| 102 | `lblDecisionSummary_Ap` | Label | `conDecision_Ap` | `Label.Body` | Full width |  |
+| 103 | `lblDecisionSla_Ap` | Label | `conDecision_Ap` | `Label.Pill` | Auto width, height 24 |  |
+| 104 | `lblDecisionState_Ap` | Label | `conDecision_Ap` | `Label.Caption` | Full width; explains why no decision is possible |  |
+| 105 | `conDecisionFields_Ap` | Horizontal container | `conDecision_Ap` | `Wrap` | LayoutWrap true, gap 16 |  |
+| 106 | `conFldReason_Ap` | Vertical container | `conDecisionFields_Ap` | `Field` |  |  |
+| 107 | `lblCapReason_Ap` | Label | `conFldReason_Ap` | `Label.Caption` |  |  |
+| 108 | `txtReason_Ap` | Text input (multiline) | `conFldReason_Ap` | `Input` | Height 96, Mode Multiline |  |
+| 109 | `conFldDelegate_Ap` | Vertical container | `conDecisionFields_Ap` | `Field` |  |  |
+| 110 | `lblCapDelegate_Ap` | Label | `conFldDelegate_Ap` | `Label.Caption` |  |  |
+| 111 | `cmbDelegate_Ap` | Combo box | `conFldDelegate_Ap` | `Input` | Search the company directory |  |
+| 112 | `conDecisionButtons_Ap` | Horizontal container | `conDecision_Ap` | `Row` | LayoutWrap true, gap 8 |  |
+| 113 | `icoApprove_Ap` | Image | `conDecisionButtons_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
+| 114 | `btnApprove_Ap` | Button | `conDecisionButtons_Ap` | `Button.Primary` | Height per preset |  |
+| 115 | `icoReject_Ap` | Image | `conDecisionButtons_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 116 | `btnReject_Ap` | Button | `conDecisionButtons_Ap` | `Button.Danger` | Height per preset |  |
+| 117 | `icoDelegate_Ap` | Image | `conDecisionButtons_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
+| 118 | `btnDelegate_Ap` | Button | `conDecisionButtons_Ap` | `Button.Secondary` | Height per preset |  |
+| 119 | `icoOpenTask_Ap` | Image | `conDecisionButtons_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `History` (`Icon.Clock`) |
+| 120 | `btnOpenTask_Ap` | Button | `conDecisionButtons_Ap` | `Button.Subtle` | Height per preset |  |
+| 121 | `conPanel_Ap` | Vertical container | `conShell_Ap` | `Panel` | Width 360; tablet and desktop; opens when a row is selected |  |
+| 122 | `conPanelHead_Ap` | Horizontal container | `conPanel_Ap` | `Row` |  |  |
+| 123 | `icoPanel_Ap` | Image | `conPanelHead_Ap` | `Icon.Action` | 20 x 20 | `PanelRight` (`Icon.DockRight`) |
+| 124 | `lblPanelTitle_Ap` | Label | `conPanelHead_Ap` | `Label.Heading` | FillPortions 1 |  |
+| 125 | `lblPanelStatus_Ap` | Label | `conPanel_Ap` | `Label.Pill` | Auto width, height 24 |  |
+| 126 | `lblPanelCap1_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
+| 127 | `lblPanelValue1_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
+| 128 | `lblPanelCap2_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
+| 129 | `lblPanelValue2_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
+| 130 | `lblPanelCap3_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
+| 131 | `lblPanelValue3_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
+| 132 | `lblPanelCap4_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
+| 133 | `lblPanelValue4_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
+| 134 | `lblPanelCap5_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
+| 135 | `lblPanelValue5_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
+| 136 | `lblPanelCap6_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
+| 137 | `lblPanelValue6_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
+| 138 | `lblPanelCap7_Ap` | Label | `conPanel_Ap` | `Label.Caption` |  |  |
+| 139 | `lblPanelValue7_Ap` | Label | `conPanel_Ap` | `Label.Body` |  |  |
+| 140 | `conPanelActions_Ap` | Horizontal container | `conPanel_Ap` | `Row` | Wraps |  |
+| 141 | `icoPanelOpen_Ap` | Image | `conPanelActions_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
+| 142 | `btnPanelOpen_Ap` | Button | `conPanelActions_Ap` | `Button.Primary` | Height per preset |  |
+| 143 | `icoClosePanel_Ap` | Image | `conPanelActions_Ap` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 144 | `btnClosePanel_Ap` | Button | `conPanelActions_Ap` | `Button.Subtle` | Height per preset |  |
+| 145 | `galBottomNav_Ap` | Gallery (horizontal) | `conRoot_Ap` | `Nav.Bottom` | Height 56, phone only |  |
+| 146 | `icoBottomItem_Ap` | Image | `galBottomNav_Ap` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
+| 147 | `lblBottomItem_Ap` | Label | `galBottomNav_Ap` | `Label.Caption` | Below the icon, centred |  |
 
 **Component choice** (baseline control and optional Creator Kit component):
 
@@ -4122,10 +4225,13 @@ If(
 | `conBulk_Ap` | None (native container) | Native container |
 | `lblSelected_Ap` | Label | Native Label |
 | `txtBulkReason_Ap` | Text box | Native Text input |
+| `cmbBulkDelegate_Ap` | None (native Combo box searches the directory) | Native Combo box |
 | `icoBulkApprove_Ap` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
 | `btnBulkApprove_Ap` | Button | Native Button with adjacent `ico*` Image |
 | `icoBulkReject_Ap` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
 | `btnBulkReject_Ap` | Button | Native Button with adjacent `ico*` Image |
+| `icoBulkDelegate_Ap` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnBulkDelegate_Ap` | Button | Native Button with adjacent `ico*` Image |
 | `icoEmailRequesters_Ap` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
 | `btnEmailRequesters_Ap` | Button | Native Button with adjacent `ico*` Image |
 | `icoClearSelection_Ap` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
@@ -4239,37 +4345,40 @@ If(
 | 13 | `galChips_Ap` | "Filter chips" | 0 | template row at least 48 high |
 | 14 | `btnChip_Ap` | "Filter chip" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | 15 | `txtBulkReason_Ap` | "Reason for rejecting the selected tasks" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 16 | `cmbBulkDelegate_Ap` | "Delegate the selected tasks to" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoBulkApprove_Ap` | none (decorative) | -1 | not focusable |
-| 16 | `btnBulkApprove_Ap` | "Approve selected" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 17 | `btnBulkApprove_Ap` | "Approve selected" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoBulkReject_Ap` | none (decorative) | -1 | not focusable |
-| 17 | `btnBulkReject_Ap` | "Reject selected" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 18 | `btnBulkReject_Ap` | "Reject selected" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| - | `icoBulkDelegate_Ap` | none (decorative) | -1 | not focusable |
+| 19 | `btnBulkDelegate_Ap` | "Delegate selected" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoEmailRequesters_Ap` | none (decorative) | -1 | not focusable |
-| 18 | `btnEmailRequesters_Ap` | "Email selected submitters" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 20 | `btnEmailRequesters_Ap` | "Email selected submitters" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoClearSelection_Ap` | none (decorative) | -1 | not focusable |
-| 19 | `btnClearSelection_Ap` | "Clear selection" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 20 | `galGrid_Ap` | "Approval tasks" | 0 | template row at least 48 high |
-| 21 | `chkSelect_Ap` | "Select row" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 21 | `btnClearSelection_Ap` | "Clear selection" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 22 | `galGrid_Ap` | "Approval tasks" | 0 | template row at least 48 high |
+| 23 | `chkSelect_Ap` | "Select row" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoOpen_Ap` | none (decorative) | -1 | not focusable |
-| 22 | `btnOpen_Ap` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 24 | `btnOpen_Ap` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoApproveRow_Ap` | none (decorative) | -1 | not focusable |
-| 23 | `btnApproveRow_Ap` | "Approve" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 25 | `btnApproveRow_Ap` | "Approve" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoEmpty_Ap` | none (decorative) | -1 | not focusable |
-| 24 | `txtReason_Ap` | "Decision comment" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 25 | `cmbDelegate_Ap` | "Delegate to" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 26 | `txtReason_Ap` | "Decision comment" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 27 | `cmbDelegate_Ap` | "Delegate to" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoApprove_Ap` | none (decorative) | -1 | not focusable |
-| 26 | `btnApprove_Ap` | "Approve" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 28 | `btnApprove_Ap` | "Approve" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoReject_Ap` | none (decorative) | -1 | not focusable |
-| 27 | `btnReject_Ap` | "Reject" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 29 | `btnReject_Ap` | "Reject" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoDelegate_Ap` | none (decorative) | -1 | not focusable |
-| 28 | `btnDelegate_Ap` | "Delegate" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 30 | `btnDelegate_Ap` | "Delegate" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoOpenTask_Ap` | none (decorative) | -1 | not focusable |
-| 29 | `btnOpenTask_Ap` | "Open record and timeline" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 31 | `btnOpenTask_Ap` | "Open record and timeline" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoPanel_Ap` | none (decorative) | -1 | not focusable |
 | - | `icoPanelOpen_Ap` | none (decorative) | -1 | not focusable |
-| 30 | `btnPanelOpen_Ap` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 32 | `btnPanelOpen_Ap` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoClosePanel_Ap` | none (decorative) | -1 | not focusable |
-| 31 | `btnClosePanel_Ap` | "Close panel" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 32 | `galBottomNav_Ap` | "Primary navigation" | 0 | template row at least 48 high |
+| 33 | `btnClosePanel_Ap` | "Close panel" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 34 | `galBottomNav_Ap` | "Primary navigation" | 0 | template row at least 48 high |
 | - | `icoBottomItem_Ap` | none (decorative) | -1 | not focusable |
 
 Focus order follows the order column, matching the visual reading order. The visible focus indicator is the 2 px `Focus` border from the presets.
@@ -4918,6 +5027,33 @@ CountRows(Filter(colSelected, Screen = "Ap")) & " selected"
 280
 ```
 
+#### `cmbBulkDelegate_Ap` (Combo box)
+
+**Items**
+```powerfx
+Office365Users.SearchUserV2({searchTerm: Self.SearchText, top: 10, isSearchTermRequired: true}).value
+```
+**SearchFields**
+```powerfx
+["DisplayName", "Mail"]
+```
+**DisplayFields**
+```powerfx
+["DisplayName", "Mail"]
+```
+**SelectMultiple**
+```powerfx
+false
+```
+**IsSearchable**
+```powerfx
+true
+```
+**Width**
+```powerfx
+240
+```
+
 #### `icoBulkApprove_Ap` (Image)
 
 **Image**
@@ -4958,7 +5094,7 @@ ForAll(Filter(colSelected, Screen = "Ap") As x,
     )
   )
 );
-Notify(Text(CountRows(Filter(colSelected, Screen = "Ap")) - CountRows(colBulkSkipped) - CountRows(colBulkFailed)) & " approvals recorded; EELP applies them within 15 minutes. Skipped (already decided, decision pending or not assigned to you): " & Text(CountRows(colBulkSkipped)) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and decide the failed tasks again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));
+Notify(Text(CountRows(Filter(colSelected, Screen = "Ap")) - CountRows(colBulkSkipped) - CountRows(colBulkFailed)) & " approvals recorded; EELP applies them within 15 minutes. Skipped (already decided, decision pending, not assigned to you): " & Text(CountRows(colBulkSkipped)) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and decide the failed tasks again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));
 RemoveIf(colSelected, Screen = "Ap");
 Reset(txtBulkReason_Ap);
 Set(varSubmitting, false)
@@ -5011,9 +5147,65 @@ If(
       )
     )
   );
-  Notify(Text(CountRows(Filter(colSelected, Screen = "Ap")) - CountRows(colBulkSkipped) - CountRows(colBulkFailed)) & " rejections recorded; EELP applies them within 15 minutes. Skipped (already decided, decision pending or not assigned to you): " & Text(CountRows(colBulkSkipped)) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and decide the failed tasks again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));
+  Notify(Text(CountRows(Filter(colSelected, Screen = "Ap")) - CountRows(colBulkSkipped) - CountRows(colBulkFailed)) & " rejections recorded; EELP applies them within 15 minutes. Skipped (already decided, decision pending, not assigned to you): " & Text(CountRows(colBulkSkipped)) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and decide the failed tasks again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));
   RemoveIf(colSelected, Screen = "Ap");
   Reset(txtBulkReason_Ap);
+  Set(varSubmitting, false)
+)
+```
+**Visible**
+```powerfx
+true
+```
+
+#### `icoBulkDelegate_Ap` (Image)
+
+**Image**
+```powerfx
+If(varDark, ic_dark_person_add_24_regular, ic_person_add_24_regular)
+```
+**OnSelect**
+```powerfx
+Select(btnBulkDelegate_Ap)
+```
+**Visible**
+```powerfx
+true
+```
+
+#### `btnBulkDelegate_Ap` (Button)
+
+**Text**
+```powerfx
+"Delegate selected"
+```
+**OnSelect**
+```powerfx
+If(
+  IsBlank(cmbBulkDelegate_Ap.Selected.Mail),
+  Notify("Select the colleague who decides the selected tasks instead of you.", NotificationType.Warning),
+  Lower(cmbBulkDelegate_Ap.Selected.Mail) = varUserEmail,
+  Notify("Delegate to a colleague other than yourself.", NotificationType.Warning),
+  Set(varSubmitting, true);
+  Clear(colBulkFailed);
+  Clear(colBulkSkipped);
+  ForAll(Filter(colSelected, Screen = "Ap") As x,
+    With({fresh: LookUp('EELP Approval Queue', 'EELP Approval Task' = GUID(x.ItemId))},
+      If(
+        IsBlank(fresh) || !(Lower(fresh.'Approver Email') = varUserEmail || varIsHr || varIsAdministrator) || Text(fresh.'Decision Status') <> "Submitted" || Text(fresh.'Requested Decision') in ["Approve", "Reject", "Delegate"] || Lower(fresh.'Submitter Email') = Lower(cmbBulkDelegate_Ap.Selected.Mail),
+        Collect(colBulkSkipped, {ItemId: x.ItemId}),
+        IfError(
+          Patch('EELP Approval Queue', LookUp('EELP Approval Queue', 'EELP Approval Task' = GUID(x.ItemId)), {'Requested Decision': LookUp(Choices('EELP Approval Queue'.'Requested Decision'), Value = "Delegate"), 'Decision Comment': Trim(txtBulkReason_Ap.Text), 'Delegate Email': Lower(cmbBulkDelegate_Ap.Selected.Mail)});
+          UpdateIf(colApprovals, ItemId = x.ItemId, {RequestedDecision: "Delegate", DecisionComment: Trim(txtBulkReason_Ap.Text), DelegateEmail: Lower(cmbBulkDelegate_Ap.Selected.Mail)});
+          UpdateIf(colQueueAll, ItemId = x.ItemId, {RequestedDecision: "Delegate", DecisionComment: Trim(txtBulkReason_Ap.Text), DelegateEmail: Lower(cmbBulkDelegate_Ap.Selected.Mail)}),
+          Collect(colBulkFailed, {ItemId: x.ItemId})
+        )
+      )
+    )
+  );
+  Notify(Text(CountRows(Filter(colSelected, Screen = "Ap")) - CountRows(colBulkSkipped) - CountRows(colBulkFailed)) & " delegations recorded; EELP applies them within 15 minutes. Skipped (already decided, decision pending, not assigned to you or submitted by the delegate): " & Text(CountRows(colBulkSkipped)) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and decide the failed tasks again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));
+  RemoveIf(colSelected, Screen = "Ap");
+  Reset(txtBulkReason_Ap); Reset(cmbBulkDelegate_Ap);
   Set(varSubmitting, false)
 )
 ```
@@ -14515,84 +14707,98 @@ If(
 | 43 | `galChips_As` | Gallery (horizontal) | `conGrid_As` | `Gallery.Chips` | Height 40, scrolls horizontally |  |
 | 44 | `btnChip_As` | Button | `galChips_As` | `Button.Chip` | Template child, auto width |  |
 | 45 | `lblCount_As` | Label | `conGrid_As` | `Label.Caption` | Full width |  |
-| 46 | `conHead_As` | Horizontal container | `conGrid_As` | `Row` | Column header; tablet and desktop only |  |
-| 47 | `lblHead1_As` | Label | `conHead_As` | `Label.GridHeader` | Width 160 |  |
-| 48 | `lblHead2_As` | Label | `conHead_As` | `Label.GridHeader` | Width 240 |  |
-| 49 | `lblHead3_As` | Label | `conHead_As` | `Label.GridHeader` | Width 120 |  |
-| 50 | `lblHead4_As` | Label | `conHead_As` | `Label.GridHeader` | Width 180 |  |
-| 51 | `galGrid_As` | Gallery (vertical) | `conGrid_As` | `Gallery.Grid` | Height 520 (560 phone); rows 64 high (112 phone, fields stack) |  |
-| 52 | `lblCol1_As` | Label | `galGrid_As` | `Label.Strong` | Template child, width 160; stacks on phone |  |
-| 53 | `lblCol2_As` | Label | `galGrid_As` | `Label.Body` | Template child, width 240; stacks on phone |  |
-| 54 | `lblCol3_As` | Label | `galGrid_As` | `Label.Body` | Template child, width 120; stacks on phone |  |
-| 55 | `lblCol4_As` | Label | `galGrid_As` | `Label.Body` | Template child, width 180; stacks on phone |  |
-| 56 | `lblPill_As` | Label | `galGrid_As` | `Label.Pill` | Auto width, height 24 |  |
-| 57 | `icoOpen_As` | Image | `galGrid_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
-| 58 | `btnOpen_As` | Button | `galGrid_As` | `Button.Subtle` | Height per preset |  |
-| 59 | `icoAssignRow_As` | Image | `galGrid_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
-| 60 | `btnAssignRow_As` | Button | `galGrid_As` | `Button.Secondary` | Height per preset |  |
-| 61 | `lblLoading_As` | Label | `conGrid_As` | `Label.Caption` | Loading state |  |
-| 62 | `lblGridError_As` | Label | `conGrid_As` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
-| 63 | `conEmpty_As` | Vertical container | `conGrid_As` | `Field` | Empty state, centred |  |
-| 64 | `icoEmpty_As` | Image | `conEmpty_As` | `Icon.Empty` | 48 x 48 | `Info` (`Icon.Information`) |
-| 65 | `lblEmptyTitle_As` | Label | `conEmpty_As` | `Label.Strong` |  |  |
-| 66 | `lblEmptyHint_As` | Label | `conEmpty_As` | `Label.Caption` |  |  |
-| 67 | `conGridAsg_As` | Vertical container | `conContent_As` | `Card` | Full width |  |
-| 68 | `lblGridTitleAsg_As` | Label | `conGridAsg_As` | `Label.Heading` |  |  |
-| 69 | `conToolbarAsg_As` | Horizontal container | `conGridAsg_As` | `Toolbar` | Search, sort and clear filters; wraps on phone |  |
-| 70 | `icoSearchAsg_As` | Image | `conToolbarAsg_As` | `Icon.Action` | 20 x 20 | `Search` (`Icon.Search`) |
-| 71 | `txtSearchAsg_As` | Text input | `conToolbarAsg_As` | `Input.Search` | Width 320, full width on phone |  |
-| 72 | `icoSortAsg_As` | Image | `conToolbarAsg_As` | `Icon.Action` | 20 x 20 | `ArrowSort` (`Icon.Sort`) |
-| 73 | `ddSortAsg_As` | Dropdown | `conToolbarAsg_As` | `Input.Compact` | Width 200 |  |
-| 74 | `icoClearFiltersAsg_As` | Image | `conToolbarAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `ArrowReset` (`Icon.Undo`) |
-| 75 | `btnClearFiltersAsg_As` | Button | `conToolbarAsg_As` | `Button.Subtle` | Height per preset |  |
-| 76 | `galChipsAsg_As` | Gallery (horizontal) | `conGridAsg_As` | `Gallery.Chips` | Height 40, scrolls horizontally |  |
-| 77 | `btnChipAsg_As` | Button | `galChipsAsg_As` | `Button.Chip` | Template child, auto width |  |
-| 78 | `lblCountAsg_As` | Label | `conGridAsg_As` | `Label.Caption` | Full width |  |
-| 79 | `conHeadAsg_As` | Horizontal container | `conGridAsg_As` | `Row` | Column header; tablet and desktop only |  |
-| 80 | `lblHeadAsg1_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 200 |  |
-| 81 | `lblHeadAsg2_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 140 |  |
-| 82 | `lblHeadAsg3_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 240 |  |
-| 83 | `lblHeadAsg4_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 120 |  |
-| 84 | `lblHeadAsg5_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 120 |  |
-| 85 | `galGridAsg_As` | Gallery (vertical) | `conGridAsg_As` | `Gallery.Grid` | Height 520 (560 phone); rows 64 high (112 phone, fields stack) |  |
-| 86 | `lblColAsg1_As` | Label | `galGridAsg_As` | `Label.Strong` | Template child, width 200; stacks on phone |  |
-| 87 | `lblColAsg2_As` | Label | `galGridAsg_As` | `Label.Body` | Template child, width 140; stacks on phone |  |
-| 88 | `lblColAsg3_As` | Label | `galGridAsg_As` | `Label.Body` | Template child, width 240; stacks on phone |  |
-| 89 | `lblColAsg4_As` | Label | `galGridAsg_As` | `Label.Body` | Template child, width 120; stacks on phone |  |
-| 90 | `lblColAsg5_As` | Label | `galGridAsg_As` | `Label.Body` | Template child, width 120; stacks on phone |  |
-| 91 | `lblPillAsg_As` | Label | `galGridAsg_As` | `Label.Pill` | Auto width, height 24 |  |
-| 92 | `icoOpenAsg_As` | Image | `galGridAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
-| 93 | `btnOpenAsg_As` | Button | `galGridAsg_As` | `Button.Subtle` | Height per preset |  |
-| 94 | `txtReturnNote_As` | Text input | `galGridAsg_As` | `Input.Compact` | template child |  |
-| 95 | `icoReturnAsset_As` | Image | `galGridAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
-| 96 | `btnReturnAsset_As` | Button | `galGridAsg_As` | `Button.Secondary` | Height per preset |  |
-| 97 | `icoLostAsset_As` | Image | `galGridAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
-| 98 | `btnLostAsset_As` | Button | `galGridAsg_As` | `Button.Danger` | Height per preset |  |
-| 99 | `lblLoadingAsg_As` | Label | `conGridAsg_As` | `Label.Caption` | Loading state |  |
-| 100 | `lblGridErrorAsg_As` | Label | `conGridAsg_As` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
-| 101 | `conEmptyAsg_As` | Vertical container | `conGridAsg_As` | `Field` | Empty state, centred |  |
-| 102 | `icoEmptyAsg_As` | Image | `conEmptyAsg_As` | `Icon.Empty` | 48 x 48 | `Info` (`Icon.Information`) |
-| 103 | `lblEmptyTitleAsg_As` | Label | `conEmptyAsg_As` | `Label.Strong` |  |  |
-| 104 | `lblEmptyHintAsg_As` | Label | `conEmptyAsg_As` | `Label.Caption` |  |  |
-| 105 | `conPanel_As` | Vertical container | `conShell_As` | `Panel` | Width 360; tablet and desktop; opens when a row is selected |  |
-| 106 | `conPanelHead_As` | Horizontal container | `conPanel_As` | `Row` |  |  |
-| 107 | `icoPanel_As` | Image | `conPanelHead_As` | `Icon.Action` | 20 x 20 | `PanelRight` (`Icon.DockRight`) |
-| 108 | `lblPanelTitle_As` | Label | `conPanelHead_As` | `Label.Heading` | FillPortions 1 |  |
-| 109 | `lblPanelStatus_As` | Label | `conPanel_As` | `Label.Pill` | Auto width, height 24 |  |
-| 110 | `lblPanelCap1_As` | Label | `conPanel_As` | `Label.Caption` |  |  |
-| 111 | `lblPanelValue1_As` | Label | `conPanel_As` | `Label.Body` |  |  |
-| 112 | `lblPanelCap2_As` | Label | `conPanel_As` | `Label.Caption` |  |  |
-| 113 | `lblPanelValue2_As` | Label | `conPanel_As` | `Label.Body` |  |  |
-| 114 | `lblPanelCap3_As` | Label | `conPanel_As` | `Label.Caption` |  |  |
-| 115 | `lblPanelValue3_As` | Label | `conPanel_As` | `Label.Body` |  |  |
-| 116 | `conPanelActions_As` | Horizontal container | `conPanel_As` | `Row` | Wraps |  |
-| 117 | `icoPanelOpen_As` | Image | `conPanelActions_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `History` (`Icon.Clock`) |
-| 118 | `btnPanelOpen_As` | Button | `conPanelActions_As` | `Button.Primary` | Height per preset |  |
-| 119 | `icoClosePanel_As` | Image | `conPanelActions_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
-| 120 | `btnClosePanel_As` | Button | `conPanelActions_As` | `Button.Subtle` | Height per preset |  |
-| 121 | `galBottomNav_As` | Gallery (horizontal) | `conRoot_As` | `Nav.Bottom` | Height 56, phone only |  |
-| 122 | `icoBottomItem_As` | Image | `galBottomNav_As` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
-| 123 | `lblBottomItem_As` | Label | `galBottomNav_As` | `Label.Caption` | Below the icon, centred |  |
+| 46 | `conBulk_As` | Horizontal container | `conGrid_As` | `Toolbar` | Visible while rows are selected |  |
+| 47 | `lblSelected_As` | Label | `conBulk_As` | `Label.Strong` |  |  |
+| 48 | `icoEmailHolders_As` | Image | `conBulk_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Mail` (`Icon.Mail`) |
+| 49 | `btnEmailHolders_As` | Button | `conBulk_As` | `Button.Secondary` | Height per preset |  |
+| 50 | `icoClearSelection_As` | Image | `conBulk_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 51 | `btnClearSelection_As` | Button | `conBulk_As` | `Button.Subtle` | Height per preset |  |
+| 52 | `conHead_As` | Horizontal container | `conGrid_As` | `Row` | Column header; tablet and desktop only |  |
+| 53 | `lblHead1_As` | Label | `conHead_As` | `Label.GridHeader` | Width 160 |  |
+| 54 | `lblHead2_As` | Label | `conHead_As` | `Label.GridHeader` | Width 240 |  |
+| 55 | `lblHead3_As` | Label | `conHead_As` | `Label.GridHeader` | Width 120 |  |
+| 56 | `lblHead4_As` | Label | `conHead_As` | `Label.GridHeader` | Width 180 |  |
+| 57 | `galGrid_As` | Gallery (vertical) | `conGrid_As` | `Gallery.Grid` | Height 520 (560 phone); rows 64 high (112 phone, fields stack) |  |
+| 58 | `chkSelect_As` | Check box | `galGrid_As` | `Input.RowCheck` | Template child, first column, 44 x 44 |  |
+| 59 | `lblCol1_As` | Label | `galGrid_As` | `Label.Strong` | Template child, width 160; stacks on phone |  |
+| 60 | `lblCol2_As` | Label | `galGrid_As` | `Label.Body` | Template child, width 240; stacks on phone |  |
+| 61 | `lblCol3_As` | Label | `galGrid_As` | `Label.Body` | Template child, width 120; stacks on phone |  |
+| 62 | `lblCol4_As` | Label | `galGrid_As` | `Label.Body` | Template child, width 180; stacks on phone |  |
+| 63 | `lblPill_As` | Label | `galGrid_As` | `Label.Pill` | Auto width, height 24 |  |
+| 64 | `icoOpen_As` | Image | `galGrid_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
+| 65 | `btnOpen_As` | Button | `galGrid_As` | `Button.Subtle` | Height per preset |  |
+| 66 | `icoAssignRow_As` | Image | `galGrid_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `PersonAdd` (`Icon.AddUser`) |
+| 67 | `btnAssignRow_As` | Button | `galGrid_As` | `Button.Secondary` | Height per preset |  |
+| 68 | `lblLoading_As` | Label | `conGrid_As` | `Label.Caption` | Loading state |  |
+| 69 | `lblGridError_As` | Label | `conGrid_As` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
+| 70 | `conEmpty_As` | Vertical container | `conGrid_As` | `Field` | Empty state, centred |  |
+| 71 | `icoEmpty_As` | Image | `conEmpty_As` | `Icon.Empty` | 48 x 48 | `Info` (`Icon.Information`) |
+| 72 | `lblEmptyTitle_As` | Label | `conEmpty_As` | `Label.Strong` |  |  |
+| 73 | `lblEmptyHint_As` | Label | `conEmpty_As` | `Label.Caption` |  |  |
+| 74 | `conGridAsg_As` | Vertical container | `conContent_As` | `Card` | Full width |  |
+| 75 | `lblGridTitleAsg_As` | Label | `conGridAsg_As` | `Label.Heading` |  |  |
+| 76 | `conToolbarAsg_As` | Horizontal container | `conGridAsg_As` | `Toolbar` | Search, sort and clear filters; wraps on phone |  |
+| 77 | `icoSearchAsg_As` | Image | `conToolbarAsg_As` | `Icon.Action` | 20 x 20 | `Search` (`Icon.Search`) |
+| 78 | `txtSearchAsg_As` | Text input | `conToolbarAsg_As` | `Input.Search` | Width 320, full width on phone |  |
+| 79 | `icoSortAsg_As` | Image | `conToolbarAsg_As` | `Icon.Action` | 20 x 20 | `ArrowSort` (`Icon.Sort`) |
+| 80 | `ddSortAsg_As` | Dropdown | `conToolbarAsg_As` | `Input.Compact` | Width 200 |  |
+| 81 | `icoClearFiltersAsg_As` | Image | `conToolbarAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `ArrowReset` (`Icon.Undo`) |
+| 82 | `btnClearFiltersAsg_As` | Button | `conToolbarAsg_As` | `Button.Subtle` | Height per preset |  |
+| 83 | `galChipsAsg_As` | Gallery (horizontal) | `conGridAsg_As` | `Gallery.Chips` | Height 40, scrolls horizontally |  |
+| 84 | `btnChipAsg_As` | Button | `galChipsAsg_As` | `Button.Chip` | Template child, auto width |  |
+| 85 | `lblCountAsg_As` | Label | `conGridAsg_As` | `Label.Caption` | Full width |  |
+| 86 | `conBulkAsg_As` | Horizontal container | `conGridAsg_As` | `Toolbar` | Visible while rows are selected |  |
+| 87 | `lblSelectedAsg_As` | Label | `conBulkAsg_As` | `Label.Strong` |  |  |
+| 88 | `icoEmailAssignees_As` | Image | `conBulkAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Mail` (`Icon.Mail`) |
+| 89 | `btnEmailAssignees_As` | Button | `conBulkAsg_As` | `Button.Secondary` | Height per preset |  |
+| 90 | `icoClearSelectionAsg_As` | Image | `conBulkAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 91 | `btnClearSelectionAsg_As` | Button | `conBulkAsg_As` | `Button.Subtle` | Height per preset |  |
+| 92 | `conHeadAsg_As` | Horizontal container | `conGridAsg_As` | `Row` | Column header; tablet and desktop only |  |
+| 93 | `lblHeadAsg1_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 200 |  |
+| 94 | `lblHeadAsg2_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 140 |  |
+| 95 | `lblHeadAsg3_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 240 |  |
+| 96 | `lblHeadAsg4_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 120 |  |
+| 97 | `lblHeadAsg5_As` | Label | `conHeadAsg_As` | `Label.GridHeader` | Width 120 |  |
+| 98 | `galGridAsg_As` | Gallery (vertical) | `conGridAsg_As` | `Gallery.Grid` | Height 520 (560 phone); rows 64 high (112 phone, fields stack) |  |
+| 99 | `chkSelectAsg_As` | Check box | `galGridAsg_As` | `Input.RowCheck` | Template child, first column, 44 x 44 |  |
+| 100 | `lblColAsg1_As` | Label | `galGridAsg_As` | `Label.Strong` | Template child, width 200; stacks on phone |  |
+| 101 | `lblColAsg2_As` | Label | `galGridAsg_As` | `Label.Body` | Template child, width 140; stacks on phone |  |
+| 102 | `lblColAsg3_As` | Label | `galGridAsg_As` | `Label.Body` | Template child, width 240; stacks on phone |  |
+| 103 | `lblColAsg4_As` | Label | `galGridAsg_As` | `Label.Body` | Template child, width 120; stacks on phone |  |
+| 104 | `lblColAsg5_As` | Label | `galGridAsg_As` | `Label.Body` | Template child, width 120; stacks on phone |  |
+| 105 | `lblPillAsg_As` | Label | `galGridAsg_As` | `Label.Pill` | Auto width, height 24 |  |
+| 106 | `icoOpenAsg_As` | Image | `galGridAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Open` (`Icon.NewWindow`) |
+| 107 | `btnOpenAsg_As` | Button | `galGridAsg_As` | `Button.Subtle` | Height per preset |  |
+| 108 | `txtReturnNote_As` | Text input | `galGridAsg_As` | `Input.Compact` | template child |  |
+| 109 | `icoReturnAsset_As` | Image | `galGridAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `Checkmark` (`Icon.Check`) |
+| 110 | `btnReturnAsset_As` | Button | `galGridAsg_As` | `Button.Secondary` | Height per preset |  |
+| 111 | `icoLostAsset_As` | Image | `galGridAsg_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 112 | `btnLostAsset_As` | Button | `galGridAsg_As` | `Button.Danger` | Height per preset |  |
+| 113 | `lblLoadingAsg_As` | Label | `conGridAsg_As` | `Label.Caption` | Loading state |  |
+| 114 | `lblGridErrorAsg_As` | Label | `conGridAsg_As` | `Label.Error` | Full width | `Warning` (`Icon.Warning`) |
+| 115 | `conEmptyAsg_As` | Vertical container | `conGridAsg_As` | `Field` | Empty state, centred |  |
+| 116 | `icoEmptyAsg_As` | Image | `conEmptyAsg_As` | `Icon.Empty` | 48 x 48 | `Info` (`Icon.Information`) |
+| 117 | `lblEmptyTitleAsg_As` | Label | `conEmptyAsg_As` | `Label.Strong` |  |  |
+| 118 | `lblEmptyHintAsg_As` | Label | `conEmptyAsg_As` | `Label.Caption` |  |  |
+| 119 | `conPanel_As` | Vertical container | `conShell_As` | `Panel` | Width 360; tablet and desktop; opens when a row is selected |  |
+| 120 | `conPanelHead_As` | Horizontal container | `conPanel_As` | `Row` |  |  |
+| 121 | `icoPanel_As` | Image | `conPanelHead_As` | `Icon.Action` | 20 x 20 | `PanelRight` (`Icon.DockRight`) |
+| 122 | `lblPanelTitle_As` | Label | `conPanelHead_As` | `Label.Heading` | FillPortions 1 |  |
+| 123 | `lblPanelStatus_As` | Label | `conPanel_As` | `Label.Pill` | Auto width, height 24 |  |
+| 124 | `lblPanelCap1_As` | Label | `conPanel_As` | `Label.Caption` |  |  |
+| 125 | `lblPanelValue1_As` | Label | `conPanel_As` | `Label.Body` |  |  |
+| 126 | `lblPanelCap2_As` | Label | `conPanel_As` | `Label.Caption` |  |  |
+| 127 | `lblPanelValue2_As` | Label | `conPanel_As` | `Label.Body` |  |  |
+| 128 | `lblPanelCap3_As` | Label | `conPanel_As` | `Label.Caption` |  |  |
+| 129 | `lblPanelValue3_As` | Label | `conPanel_As` | `Label.Body` |  |  |
+| 130 | `conPanelActions_As` | Horizontal container | `conPanel_As` | `Row` | Wraps |  |
+| 131 | `icoPanelOpen_As` | Image | `conPanelActions_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `History` (`Icon.Clock`) |
+| 132 | `btnPanelOpen_As` | Button | `conPanelActions_As` | `Button.Primary` | Height per preset |  |
+| 133 | `icoClosePanel_As` | Image | `conPanelActions_As` | `Icon.Action` | 20 x 20, OnSelect selects the button | `DismissCircle` (`Icon.CancelBadge`) |
+| 134 | `btnClosePanel_As` | Button | `conPanelActions_As` | `Button.Subtle` | Height per preset |  |
+| 135 | `galBottomNav_As` | Gallery (horizontal) | `conRoot_As` | `Nav.Bottom` | Height 56, phone only |  |
+| 136 | `icoBottomItem_As` | Image | `galBottomNav_As` | `Icon.Nav` | 24 x 24, centred, template child | navigation items |
+| 137 | `lblBottomItem_As` | Label | `galBottomNav_As` | `Label.Caption` | Below the icon, centred |  |
 
 **Component choice** (baseline control and optional Creator Kit component):
 
@@ -14643,12 +14849,19 @@ If(
 | `galChips_As` | Pivot (for tabs and chips) or none (native Gallery) | Native Gallery |
 | `btnChip_As` | Button | Native Button with adjacent `ico*` Image |
 | `lblCount_As` | Label | Native Label |
+| `conBulk_As` | None (native container) | Native container |
+| `lblSelected_As` | Label | Native Label |
+| `icoEmailHolders_As` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnEmailHolders_As` | Button | Native Button with adjacent `ico*` Image |
+| `icoClearSelection_As` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnClearSelection_As` | Button | Native Button with adjacent `ico*` Image |
 | `conHead_As` | None (native container) | Native container |
 | `lblHead1_As` | Label | Native Label |
 | `lblHead2_As` | Label | Native Label |
 | `lblHead3_As` | Label | Native Label |
 | `lblHead4_As` | Label | Native Label |
 | `galGrid_As` | Details list (for grids) or none (native Gallery) | Native Gallery |
+| `chkSelect_As` | Checkbox | Native Check box |
 | `lblCol1_As` | Label | Native Label |
 | `lblCol2_As` | Label | Native Label |
 | `lblCol3_As` | Label | Native Label |
@@ -14676,6 +14889,12 @@ If(
 | `galChipsAsg_As` | Pivot (for tabs and chips) or none (native Gallery) | Native Gallery |
 | `btnChipAsg_As` | Button | Native Button with adjacent `ico*` Image |
 | `lblCountAsg_As` | Label | Native Label |
+| `conBulkAsg_As` | None (native container) | Native container |
+| `lblSelectedAsg_As` | Label | Native Label |
+| `icoEmailAssignees_As` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnEmailAssignees_As` | Button | Native Button with adjacent `ico*` Image |
+| `icoClearSelectionAsg_As` | None (Fluent System Icons SVG) | Native Icon control (`Icon.*` fallback in section 3.1) |
+| `btnClearSelectionAsg_As` | Button | Native Button with adjacent `ico*` Image |
 | `conHeadAsg_As` | None (native container) | Native container |
 | `lblHeadAsg1_As` | Label | Native Label |
 | `lblHeadAsg2_As` | Label | Native Label |
@@ -14683,6 +14902,7 @@ If(
 | `lblHeadAsg4_As` | Label | Native Label |
 | `lblHeadAsg5_As` | Label | Native Label |
 | `galGridAsg_As` | Details list (for grids) or none (native Gallery) | Native Gallery |
+| `chkSelectAsg_As` | Checkbox | Native Check box |
 | `lblColAsg1_As` | Label | Native Label |
 | `lblColAsg2_As` | Label | Native Label |
 | `lblColAsg3_As` | Label | Native Label |
@@ -14750,35 +14970,45 @@ If(
 | 11 | `btnClearFilters_As` | "Clear search and filters" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | 12 | `galChips_As` | "Filter chips" | 0 | template row at least 48 high |
 | 13 | `btnChip_As` | "Filter chip" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 14 | `galGrid_As` | "Asset register" | 0 | template row at least 48 high |
+| - | `icoEmailHolders_As` | none (decorative) | -1 | not focusable |
+| 14 | `btnEmailHolders_As` | "Email current holders" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| - | `icoClearSelection_As` | none (decorative) | -1 | not focusable |
+| 15 | `btnClearSelection_As` | "Clear selection" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 16 | `galGrid_As` | "Asset register" | 0 | template row at least 48 high |
+| 17 | `chkSelect_As` | "Select row" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoOpen_As` | none (decorative) | -1 | not focusable |
-| 15 | `btnOpen_As` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 18 | `btnOpen_As` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoAssignRow_As` | none (decorative) | -1 | not focusable |
-| 16 | `btnAssignRow_As` | "Assign" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 19 | `btnAssignRow_As` | "Assign" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoEmpty_As` | none (decorative) | -1 | not focusable |
 | - | `icoSearchAsg_As` | none (decorative) | -1 | not focusable |
-| 17 | `txtSearchAsg_As` | "Search assignments" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 20 | `txtSearchAsg_As` | "Search assignments" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoSortAsg_As` | none (decorative) | -1 | not focusable |
-| 18 | `ddSortAsg_As` | "Sort order" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 21 | `ddSortAsg_As` | "Sort order" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoClearFiltersAsg_As` | none (decorative) | -1 | not focusable |
-| 19 | `btnClearFiltersAsg_As` | "Clear search and filters" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 20 | `galChipsAsg_As` | "Filter chips" | 0 | template row at least 48 high |
-| 21 | `btnChipAsg_As` | "Filter chip" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 22 | `galGridAsg_As` | "Assignments" | 0 | template row at least 48 high |
+| 22 | `btnClearFiltersAsg_As` | "Clear search and filters" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 23 | `galChipsAsg_As` | "Filter chips" | 0 | template row at least 48 high |
+| 24 | `btnChipAsg_As` | "Filter chip" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| - | `icoEmailAssignees_As` | none (decorative) | -1 | not focusable |
+| 25 | `btnEmailAssignees_As` | "Email selected assignees" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| - | `icoClearSelectionAsg_As` | none (decorative) | -1 | not focusable |
+| 26 | `btnClearSelectionAsg_As` | "Clear selection" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 27 | `galGridAsg_As` | "Assignments" | 0 | template row at least 48 high |
+| 28 | `chkSelectAsg_As` | "Select row" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoOpenAsg_As` | none (decorative) | -1 | not focusable |
-| 23 | `btnOpenAsg_As` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 24 | `txtReturnNote_As` | "Condition on return" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 29 | `btnOpenAsg_As` | "Open record" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 30 | `txtReturnNote_As` | "Condition on return" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoReturnAsset_As` | none (decorative) | -1 | not focusable |
-| 25 | `btnReturnAsset_As` | "Record return" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 31 | `btnReturnAsset_As` | "Record return" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoLostAsset_As` | none (decorative) | -1 | not focusable |
-| 26 | `btnLostAsset_As` | "Report lost" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 32 | `btnLostAsset_As` | "Report lost" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoEmptyAsg_As` | none (decorative) | -1 | not focusable |
 | - | `icoPanel_As` | none (decorative) | -1 | not focusable |
 | - | `icoPanelOpen_As` | none (decorative) | -1 | not focusable |
-| 27 | `btnPanelOpen_As` | "Open record and history" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 33 | `btnPanelOpen_As` | "Open record and history" | 0 | 44 x 44 phone, 40 x 40 otherwise |
 | - | `icoClosePanel_As` | none (decorative) | -1 | not focusable |
-| 28 | `btnClosePanel_As` | "Close panel" | 0 | 44 x 44 phone, 40 x 40 otherwise |
-| 29 | `galBottomNav_As` | "Primary navigation" | 0 | template row at least 48 high |
+| 34 | `btnClosePanel_As` | "Close panel" | 0 | 44 x 44 phone, 40 x 40 otherwise |
+| 35 | `galBottomNav_As` | "Primary navigation" | 0 | template row at least 48 high |
 | - | `icoBottomItem_As` | none (decorative) | -1 | not focusable |
 
 Focus order follows the order column, matching the visual reading order. The visible focus indicator is the 2 px `Focus` border from the presets.
@@ -15311,6 +15541,72 @@ If(ThisItem.Value = varChip_As, varTheme.OnAccent, varTheme.Text)
 "Showing " & CountRows(galGrid_As.AllItems) & " of " & CountRows(colAssets) & " records" & If(varChip_As = "All", "", ", filter " & varChip_As)
 ```
 
+#### `conBulk_As` (Horizontal container)
+
+**Visible**
+```powerfx
+CountRows(Filter(colSelected, Screen = "As")) > 0
+```
+
+#### `lblSelected_As` (Label)
+
+**Text**
+```powerfx
+CountRows(Filter(colSelected, Screen = "As")) & " selected"
+```
+
+#### `icoEmailHolders_As` (Image)
+
+**Image**
+```powerfx
+If(varDark, ic_dark_mail_24_regular, ic_mail_24_regular)
+```
+**OnSelect**
+```powerfx
+Select(btnEmailHolders_As)
+```
+**Visible**
+```powerfx
+varIsHr || varIsAdministrator
+```
+
+#### `btnEmailHolders_As` (Button)
+
+**Text**
+```powerfx
+"Email current holders"
+```
+**OnSelect**
+```powerfx
+Launch("mailto:" & Concat(Distinct(Filter(colSelected, Screen = "As" && !IsBlank(Email)), Email), Value, ";") & "?subject=" & EncodeUrl("EELP asset " & Concat(Filter(colSelected, Screen = "As"), Ref, ", ")))
+```
+**Visible**
+```powerfx
+varIsHr || varIsAdministrator
+```
+
+#### `icoClearSelection_As` (Image)
+
+**Image**
+```powerfx
+If(varDark, ic_dark_dismiss_circle_24_regular, ic_dismiss_circle_24_regular)
+```
+**OnSelect**
+```powerfx
+Select(btnClearSelection_As)
+```
+
+#### `btnClearSelection_As` (Button)
+
+**Text**
+```powerfx
+"Clear selection"
+```
+**OnSelect**
+```powerfx
+RemoveIf(colSelected, Screen = "As")
+```
+
 #### `conHead_As` (Horizontal container)
 
 **Visible**
@@ -15390,6 +15686,21 @@ If(App.Width < varBreakpointTablet, With({rec: ThisItem},
   );
   Set(varTab_Rd, "Overview");
   Navigate(scrRecord, ScreenTransition.None), Set(varPanelOpen, true))
+```
+
+#### `chkSelect_As` (Check box)
+
+**Default**
+```powerfx
+!IsBlank(LookUp(colSelected, Screen = "As" && ItemId = ThisItem.ItemId))
+```
+**OnCheck**
+```powerfx
+Collect(colSelected, {Screen: "As", ItemId: ThisItem.ItemId, Ref: ThisItem.AssetTag, Email: Coalesce(LookUp(colAssignments, AssetTag = ThisItem.AssetTag && Status = "Active").AssigneeEmail, "")})
+```
+**OnUncheck**
+```powerfx
+RemoveIf(colSelected, Screen = "As" && ItemId = ThisItem.ItemId)
 ```
 
 #### `lblCol1_As` (Label)
@@ -15654,6 +15965,72 @@ If(ThisItem.Value = varChipAsg_As, varTheme.OnAccent, varTheme.Text)
 "Showing " & CountRows(galGridAsg_As.AllItems) & " of " & CountRows(colAssignments) & " records" & If(varChipAsg_As = "All", "", ", filter " & varChipAsg_As)
 ```
 
+#### `conBulkAsg_As` (Horizontal container)
+
+**Visible**
+```powerfx
+CountRows(Filter(colSelected, Screen = "AsAsg")) > 0
+```
+
+#### `lblSelectedAsg_As` (Label)
+
+**Text**
+```powerfx
+CountRows(Filter(colSelected, Screen = "AsAsg")) & " selected"
+```
+
+#### `icoEmailAssignees_As` (Image)
+
+**Image**
+```powerfx
+If(varDark, ic_dark_mail_24_regular, ic_mail_24_regular)
+```
+**OnSelect**
+```powerfx
+Select(btnEmailAssignees_As)
+```
+**Visible**
+```powerfx
+varIsHr || varIsAdministrator
+```
+
+#### `btnEmailAssignees_As` (Button)
+
+**Text**
+```powerfx
+"Email selected assignees"
+```
+**OnSelect**
+```powerfx
+Launch("mailto:" & Concat(Distinct(Filter(colSelected, Screen = "AsAsg" && !IsBlank(Email)), Email), Value, ";") & "?subject=" & EncodeUrl("EELP asset assignment " & Concat(Filter(colSelected, Screen = "AsAsg"), Ref, ", ")))
+```
+**Visible**
+```powerfx
+varIsHr || varIsAdministrator
+```
+
+#### `icoClearSelectionAsg_As` (Image)
+
+**Image**
+```powerfx
+If(varDark, ic_dark_dismiss_circle_24_regular, ic_dismiss_circle_24_regular)
+```
+**OnSelect**
+```powerfx
+Select(btnClearSelectionAsg_As)
+```
+
+#### `btnClearSelectionAsg_As` (Button)
+
+**Text**
+```powerfx
+"Clear selection"
+```
+**OnSelect**
+```powerfx
+RemoveIf(colSelected, Screen = "AsAsg")
+```
+
 #### `conHeadAsg_As` (Horizontal container)
 
 **Visible**
@@ -15744,6 +16121,21 @@ With({rec: LookUp(colAssets, AssetTag = ThisItem.AssetTag)},
 );
 Set(varTab_Rd, "Overview");
 Navigate(scrRecord, ScreenTransition.None)
+```
+
+#### `chkSelectAsg_As` (Check box)
+
+**Default**
+```powerfx
+!IsBlank(LookUp(colSelected, Screen = "AsAsg" && ItemId = ThisItem.ItemId))
+```
+**OnCheck**
+```powerfx
+Collect(colSelected, {Screen: "AsAsg", ItemId: ThisItem.ItemId, Ref: ThisItem.Ref, Email: ThisItem.AssigneeEmail})
+```
+**OnUncheck**
+```powerfx
+RemoveIf(colSelected, Screen = "AsAsg" && ItemId = ThisItem.ItemId)
 ```
 
 #### `lblColAsg1_As` (Label)
@@ -22782,11 +23174,11 @@ Build or update the app in Power Apps Studio in this order. `docs/studio-build-c
 2. Flows: wait until no approval is open (or accept that open runs finish on Microsoft Approvals), turn off and re-import EELP Leave Approval, EELP Expense Approval, EELP Onboarding Approval, EELP Document Approval, EELP Visitor Host Approval and EELP Operations Maintenance from `flow/` (`docs/flow-deployment-guide.md`), then turn them on. The EELP Approvals connection reference is no longer needed.
 3. Open the app in Power Apps Studio, save a copy as a backup version (File, Save as), and confirm the settings in section 2 (modern controls on, data row limit 2000).
 4. Data: add the Document Acknowledgements source (section 3), refresh every existing data source, and confirm that Office 365 Users and the four flows (EELP Get User Context, EELP Request Action, EELP Attach File, EELP Submit Document) are connected.
-5. Media: import all 72 SVG files from `app/media/` (day and night drawings).
-6. App.OnStart: replace the formula with section 6 and run OnStart. Confirm in Variables that `varThemeLight`, `varThemeDark`, `colNavItems`, `colViews` and `colPersonas` are filled.
+5. Media: import all 72 SVG files from `app/media/` (day and night drawings). Skip this step when you use the paste-ready variant `app/src/paste/`, which has no icons.
+6. App.OnStart: replace the formula with section 6 and run OnStart. Confirm in Variables that `varThemeLight`, `varThemeDark`, `colNavItems`, `colViews` and `colPersonas` are filled. Skip this step with the paste-ready variant: its `scrHome.OnVisible` runs the start-up once.
 7. Remove the release 1.2 screen `scrMyRequests` after the new screens work: its content moves to `scrLeave`, `scrExpenses` and `scrMyWork`. Keep `scrHome`, `scrDashboard`, `scrNewLeave`, `scrExpense` and `scrManagerApprovals` and rebuild their controls from section 9.
 8. Build the shell once on `scrHome` (`conRoot_Hm` with header, command bar, left navigation, content and bottom navigation), test day and night mode, then copy it to every other screen and rename the suffix.
-9. Create the screens in section 9 order: `scrHome`, `scrMyWork`, `scrManagerApprovals`, `scrDashboard`, `scrLeave`, `scrNewLeave`, `scrExpenses`, `scrExpense`, `scrOnboarding`, `scrNewHire`, `scrJourney`, `scrAssets`, `scrAssetForm`, `scrVisitors`, `scrVisitorForm`, `scrDocuments`, `scrDocumentForm`, `scrRecord`, `scrAdminDiagnostics`. For each screen paste its control tree from `app/src/<screen>.pa.yaml` (Tree view, Paste code; procedure in `app/src/README.md`), or create the controls in the table order (parents first) and paste the properties.
+9. Create the screens in section 9 order: `scrHome`, `scrMyWork`, `scrManagerApprovals`, `scrDashboard`, `scrLeave`, `scrNewLeave`, `scrExpenses`, `scrExpense`, `scrOnboarding`, `scrNewHire`, `scrJourney`, `scrAssets`, `scrAssetForm`, `scrVisitors`, `scrVisitorForm`, `scrDocuments`, `scrDocumentForm`, `scrRecord`, `scrAdminDiagnostics`. For each screen paste its control tree from `app/src/paste/<screen>.pa.yaml` (paste-ready: no media, no theme variables, no App.OnStart; steps in `app/src/paste/README.md`) or, after steps 4 and 5, from `app/src/<screen>.pa.yaml` (full design with icons and night mode); or create the controls in the table order (parents first) and paste the properties.
 10. Build one grid completely (`scrLeave`, `conGrid_Le`) and test search, chips, sort, bulk bar, detail panel, and the empty, loading and error states; then copy it to the other list screens and adapt the formulas from section 9.
 11. Paste the OnVisible formula of every screen (included in each `.pa.yaml` file) and check the OnSelect formulas of the Home tiles and the Operations overview figures (sections 8.2 and 8.3).
 12. Approvals: as an approver, approve, reject with a reason, delegate and bulk-decide test tasks; confirm within 15 minutes that each request changes status and that the timeline shows the decision (section 10).

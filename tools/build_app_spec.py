@@ -36,7 +36,7 @@ def resolve(formula):
              "@VISITOR_DEPART": visitor_move("Checked Out", [("EelpDepartureTime", "Now()", "v")], "departed"),
              "@DOC_SUBMIT": doc_submit(), "@ACKNOWLEDGE": acknowledge(),
              "@QD_APPROVE": queue_decision("Approve"), "@QD_REJECT": queue_decision("Reject"), "@QD_DELEGATE": queue_decision("Delegate"),
-             "@QD_APPROVE_ROW": queue_decision("Approve", "ThisItem"), "@QD_BULK_APPROVE": bulk_decision("Approve"), "@QD_BULK_REJECT": bulk_decision("Reject")}
+             "@QD_APPROVE_ROW": queue_decision("Approve", "ThisItem"), "@QD_BULK_APPROVE": bulk_decision("Approve"), "@QD_BULK_REJECT": bulk_decision("Reject"), "@QD_BULK_DELEGATE": bulk_decision("Delegate")}
     return table.get(formula, formula)
 
 
@@ -321,7 +321,7 @@ def generate():
     ]:
         w("| %s | %s | %s |" % (a_, b_, c_))
     w()
-    w("Simulator scenarios QD-01 to QD-10 in `flow/test-cases.json` cover approve, reject with and without a reason, delegate, bulk, unauthorized and forged writers, a double decision, an HR decision and a two-stage expense.")
+    w("Simulator scenarios QD-01 to QD-11 in `flow/test-cases.json` cover approve, reject with and without a reason, delegate, bulk, unauthorized and forged writers, a double decision, an HR decision, a two-stage expense and a bulk delegation.")
     w()
     # ---------------------------------------------------------------- 9. screens
     w("## %d. Screens" % SCREEN_SECTION)
@@ -468,11 +468,11 @@ def studio_steps():
         "Flows: wait until no approval is open (or accept that open runs finish on Microsoft Approvals), turn off and re-import EELP Leave Approval, EELP Expense Approval, EELP Onboarding Approval, EELP Document Approval, EELP Visitor Host Approval and EELP Operations Maintenance from `flow/` (`docs/flow-deployment-guide.md`), then turn them on. The EELP Approvals connection reference is no longer needed.",
         "Open the app in Power Apps Studio, save a copy as a backup version (File, Save as), and confirm the settings in section 2 (modern controls on, data row limit 2000).",
         "Data: add the Document Acknowledgements source (section 3), refresh every existing data source, and confirm that Office 365 Users and the four flows (EELP Get User Context, EELP Request Action, EELP Attach File, EELP Submit Document) are connected.",
-        "Media: import all %d SVG files from `app/media/` (day and night drawings)." % (2 * len(ICONS)),
-        "App.OnStart: replace the formula with section 6 and run OnStart. Confirm in Variables that `varThemeLight`, `varThemeDark`, `colNavItems`, `colViews` and `colPersonas` are filled.",
+        "Media: import all %d SVG files from `app/media/` (day and night drawings). Skip this step when you use the paste-ready variant `app/src/paste/`, which has no icons." % (2 * len(ICONS)),
+        "App.OnStart: replace the formula with section 6 and run OnStart. Confirm in Variables that `varThemeLight`, `varThemeDark`, `colNavItems`, `colViews` and `colPersonas` are filled. Skip this step with the paste-ready variant: its `scrHome.OnVisible` runs the start-up once.",
         "Remove the release 1.2 screen `scrMyRequests` after the new screens work: its content moves to `scrLeave`, `scrExpenses` and `scrMyWork`. Keep `scrHome`, `scrDashboard`, `scrNewLeave`, `scrExpense` and `scrManagerApprovals` and rebuild their controls from section 9.",
         "Build the shell once on `scrHome` (`conRoot_Hm` with header, command bar, left navigation, content and bottom navigation), test day and night mode, then copy it to every other screen and rename the suffix.",
-        "Create the screens in section 9 order: %s. For each screen paste its control tree from `app/src/<screen>.pa.yaml` (Tree view, Paste code; procedure in `app/src/README.md`), or create the controls in the table order (parents first) and paste the properties." % ", ".join("`%s`" % sc["name"] for sc in SCREENS),
+        "Create the screens in section 9 order: %s. For each screen paste its control tree from `app/src/paste/<screen>.pa.yaml` (paste-ready: no media, no theme variables, no App.OnStart; steps in `app/src/paste/README.md`) or, after steps 4 and 5, from `app/src/<screen>.pa.yaml` (full design with icons and night mode); or create the controls in the table order (parents first) and paste the properties." % ", ".join("`%s`" % sc["name"] for sc in SCREENS),
         "Build one grid completely (`scrLeave`, `conGrid_Le`) and test search, chips, sort, bulk bar, detail panel, and the empty, loading and error states; then copy it to the other list screens and adapt the formulas from section 9.",
         "Paste the OnVisible formula of every screen (included in each `.pa.yaml` file) and check the OnSelect formulas of the Home tiles and the Operations overview figures (sections 8.2 and 8.3).",
         "Approvals: as an approver, approve, reject with a reason, delegate and bulk-decide test tasks; confirm within 15 minutes that each request changes status and that the timeline shows the decision (section 10).",

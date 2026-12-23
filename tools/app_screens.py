@@ -145,6 +145,7 @@ def build_screens():
                open_formula=lines('Set(varDrill, {Screen: ThisItem.Target, View: ThisItem.View, Chip: "All", Search: ThisItem.Ref});',
                                   'Switch(ThisItem.Target, %s)' % ", ".join('"%s", %s' % (t, GO(n)) for t, n in (("Le", "scrLeave"), ("Ec", "scrExpenses"), ("Ob", "scrOnboarding"), ("As", "scrAssets"),
                                                                                                            ("Vs", "scrVisitors"), ("Dc", "scrDocuments"), ("Ap", "scrManagerApprovals")))),
+               bulk=[("EmailMyList", "Mail", "Email selected to me", mail_self("Mw", "EELP: my work list"), "true")], select=("ThisItem.Ref", "varUserEmail"),
                panel=False, empty=("Nothing needs your attention.", "New requests, tasks, approvals and documents to acknowledge appear here."), search_words=("reference", "item", "module"))
     screen(2, "scrMyWork", "My work", s, "TaskList", "Unified work list of the signed-in user: own requests in every module, assigned onboarding tasks, approval tasks, hosted visitors, assigned assets and documents to acknowledge. Open goes to the module list, filtered to the reference.",
            lines(list_onvisible(s, "MyWork"), MYWORK_BUILD),
@@ -175,9 +176,13 @@ def build_screens():
                                   extra=[("DisplayMode", "If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)")], vis=CAN_DECIDE % (("ThisItem",) * 4)),
                bulk=[("BulkApprove", "Checkmark", "Approve selected", "@QD_BULK_APPROVE", "true"),
                      ("BulkReject", "DismissCircle", "Reject selected", "@QD_BULK_REJECT", "true"),
+                     ("BulkDelegate", "PersonAdd", "Delegate selected", "@QD_BULK_DELEGATE", "true"),
                      ("EmailRequesters", "Mail", "Email selected submitters", mail_selected("Ap", "EELP approval"), "true")],
                bulk_extra=[Ctl("txtBulkReason_Ap", "Text input", "conBulk_Ap", "Input.Compact", "Width 280; reason for Reject selected", "",
-                               [("HintText", '"Reason for rejection (sent to every requester)"'), ("MaxLength", "1000"), ("Width", "280")], aria="Reason for rejecting the selected tasks")],
+                               [("HintText", '"Reason for rejection (sent to every requester)"'), ("MaxLength", "1000"), ("Width", "280")], aria="Reason for rejecting the selected tasks"),
+                           Ctl("cmbBulkDelegate_Ap", "Combo box", "conBulk_Ap", "Input.Compact", "Width 240; colleague for Delegate selected", "",
+                               [("Items", "Office365Users.SearchUserV2({searchTerm: Self.SearchText, top: 10, isSearchTermRequired: true}).value"), ("SearchFields", '["DisplayName", "Mail"]'),
+                                ("DisplayFields", '["DisplayName", "Mail"]'), ("SelectMultiple", "false"), ("IsSearchable", "true"), ("Width", "240")], aria="Delegate the selected tasks to")],
                select=("ThisItem.Ref", "ThisItem.SubmitterEmail"), open_formula=open_record("Approval"), select_only=True,
                empty=("Nothing is waiting for your decision.", "Approval tasks assigned to you appear here with their escalation date."), search_words=("reference", "module", "submitter", "summary"))
     can_sel = CAN_DECIDE % ((SEL,) * 4)
@@ -205,7 +210,7 @@ def build_screens():
                           ("Escalates on", "Text(galGrid_Ap.Selected.DueDate, %s)" % DATE), ("Approver", "galGrid_Ap.Selected.ApproverEmail"),
                           ("Requested decision", 'Coalesce(galGrid_Ap.Selected.RequestedDecision, "None")'), ("Audit note", 'Coalesce(galGrid_Ap.Selected.AuditNote, "")')],
                          [("PanelOpen", "Open", "Open record", open_record("Approval", "galGrid_Ap.Selected"), "Button.Primary")])
-    screen(3, "scrManagerApprovals", "Approvals", s, "CheckmarkCircle", "Unified approvals inbox on the Approval Queue: service-level pills (overdue, due today, due soon, on track, decision pending), KPI tiles, filter chips by service level and module, search, sort; approve, reject with a required reason and delegate to a colleague; bulk approve and bulk reject with one reason; bulk email; right detail panel and record detail with the decision timeline. The app writes the requested decision on the queue item after a fresh check (task open, nothing pending, user is the approver, the delegate, EELP HR or EELP Administrators); the approval flow repeats the authorisation against the editor of the item and applies the decision within 15 minutes.",
+    screen(3, "scrManagerApprovals", "Approvals", s, "CheckmarkCircle", "Unified approvals inbox on the Approval Queue: service-level pills (overdue, due today, due soon, on track, decision pending), KPI tiles, filter chips by service level and module, search, sort; approve, reject with a required reason and delegate to a colleague; bulk approve, bulk reject with one reason and bulk delegate to one colleague; bulk email; right detail panel and record detail with the decision timeline. The app writes the requested decision on the queue item after a fresh check (task open, nothing pending, user is the approver, the delegate, EELP HR or EELP Administrators); the approval flow repeats the authorisation against the editor of the item and applies the decision within 15 minutes.",
            list_onvisible(s, "Approvals"), "Rows stack; tiles one per row.", "Grid; detail panel on the right.", "Grid with header; detail panel on the right.",
            shell(s, "Approvals", "CheckmarkCircle", "Approvals", ["Approvals"], [], ap, panel), "Approvals", "list")
 
@@ -452,6 +457,8 @@ def build_screens():
                 [("Asset tag", "ThisItem.AssetTag", "160"), ("Name", "ThisItem.AssetName", "240"), ("Category", "ThisItem.Category", "120"), ("Serial number", 'Coalesce(ThisItem.SerialNumber, "")', "180")],
                 chips_of("EelpAssetStatus"), [("Asset tag", "AssetTag", True), ("Name", "AssetName", True), ("Category", "Category", True), ("Newest first", "CreatedOn", False)],
                 ["AssetTag", "AssetName", "Category", "SerialNumber", "Status"], "ThisItem.Status", row_actions=reg_row, open_formula=open_record("Asset"), vis=view_is(s, "Asset register"),
+                bulk=[("EmailHolders", "Mail", "Email current holders", mail_selected("As", "EELP asset"), HRA)],
+                select=("ThisItem.AssetTag", 'Coalesce(LookUp(colAssignments, AssetTag = ThisItem.AssetTag && Status = "Active").AssigneeEmail, "")'),
                 empty=("No assets match.", "Clear the filters. EELP Administrators maintain the register in the Assets list."), search_words=("tag", "name", "category", "serial"))
     asg_row = [Ctl("txtReturnNote_As", "Text input", "galGridAsg_As", "Input.Compact", "template child", "", [("HintText", '"Condition on return"'), ("MaxLength", "500"), ("Visible", 'varIsAdministrator && ThisItem.Status = "Active"')], aria="Condition on return")]
     asg_row += action("ReturnAsset", s, "Checkmark", "Record return", "@RETURN_ASSET", "galGridAsg_As", "Button.Secondary", vis='varIsAdministrator && ThisItem.Status = "Active"')
@@ -460,7 +467,8 @@ def build_screens():
                 [("Reference", "ThisItem.Ref", "200"), ("Asset tag", "ThisItem.AssetTag", "140"), ("Assignee", "ThisItem.AssigneeEmail", "240"), ("Assigned", "Text(ThisItem.AssignedDate, %s)" % DATE, "120"),
                  ("Returned", 'If(IsBlank(ThisItem.ReturnDate), "", Text(ThisItem.ReturnDate, %s))' % DATE, "120")],
                 chips_of("EelpAssignmentStatus"), [("Newest first", "AssignedDate", False), ("Asset tag", "AssetTag", True), ("Assignee", "AssigneeEmail", True)],
-                ["Ref", "AssetTag", "AssigneeEmail", "Status"], "ThisItem.Status", row_actions=asg_row, open_formula=open_record("Asset", "LookUp(colAssets, AssetTag = ThisItem.AssetTag)"),
+                ["Ref", "AssetTag", "AssigneeEmail", "Status"], "ThisItem.Status", row_actions=asg_row,
+                bulk=[("EmailAssignees", "Mail", "Email selected assignees", mail_selected("AsAsg", "EELP asset assignment"), HRA)], select=("ThisItem.Ref", "ThisItem.AssigneeEmail"), open_formula=open_record("Asset", "LookUp(colAssets, AssetTag = ThisItem.AssetTag)"),
                 vis=view_is(s, "Assignments"), panel=False, empty=("No assignments match.", "Select Assign asset to record an assignment."), search_words=("reference", "tag", "assignee"))
     panel = detail_panel(s, "galGrid_As", 'galGrid_As.Selected.AssetName & " (" & galGrid_As.Selected.AssetTag & ")"', "galGrid_As.Selected.Status",
                          [("Category", "galGrid_As.Selected.Category"), ("Serial number", 'Coalesce(galGrid_As.Selected.SerialNumber, "Not recorded")'),

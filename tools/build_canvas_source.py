@@ -103,6 +103,8 @@ These files hold the SharePoint build of the release 1.3 specification (`app/app
 from section 4.5 of the specification are expanded into the properties of each control, and every formula starts with `=`.
 They are the fastest route to the live app `{app}` in environment `{env}`; the live app is **not** updated by this repository.
 
+For the live app as it is today (no EELP media, no release 1.3 App.OnStart) use the paste-ready variant in `app/src/paste/` instead: no media, no theme variables, no App.OnStart dependency, classic controls. Its steps are in `app/src/paste/README.md`.
+
 ## What these files are and are not
 
 - They are input for **Power Apps Studio code view** (copy and paste of YAML), which Studio supports for controls and screens.
