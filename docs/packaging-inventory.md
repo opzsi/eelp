@@ -29,7 +29,7 @@ Release scope: **SharePoint default** components are covered by release claims. 
 
 | Item | Path | Status | Scope | Notes |
 |---|---|---|---|---|
-| App specification, SharePoint build | `app/app-spec-sharepoint.md` | spec-only | SharePoint default | 19 screens, 1,534 controls. The build to use when Dataverse is not licensed. |
+| App specification, SharePoint build | `app/app-spec-sharepoint.md` | spec-only | SharePoint default | 19 screens, 1,558 controls. The build to use when Dataverse is not licensed. |
 | App specification, Dataverse build | `app/app-spec-dataverse.md` | spec-only | Dataverse experimental | Same screens; Dataverse loaders and writes. Premium licence for every user. |
 | App specification, switchable build | `app/app-spec.md` | spec-only | Not recommended for the pilot | Contains Dataverse tables, so it is a premium app even while `varDataSource` is `"SharePoint"`. |
 | Canvas source (Power Apps YAML) | `app/src/` (`App.pa.yaml` and 19 screen files) | spec-only | SharePoint default | Paste source for Studio code view. Not importable: no supported tool packs this format into an `.msapp`. Never pasted into Studio by the authoring environment. |
