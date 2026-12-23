@@ -3,7 +3,7 @@
   <defaultvalue>https://apps.powerapps.com/</defaultvalue>
   <description default="Deep link to the published EELP app."><label description="Deep link to the published EELP app." languagecode="1033" /></description>
   <displayname default="EELP App URL"><label description="EELP App URL" languagecode="1033" /></displayname>
-  <introducedversion>1.2.0.0</introducedversion>
+  <introducedversion>1.3.0.0</introducedversion>
   <iscustomizable>1</iscustomizable>
   <isrequired>0</isrequired>
   <secretstore>0</secretstore>

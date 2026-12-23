@@ -12,10 +12,12 @@ NS_GUID = uuid.UUID("6f1d2c3e-0000-4000-8000-00000000e1f9")  # fixed namespace, 
 
 APP_NAME = "EELP"
 SOLUTION_UNIQUE_NAME = "EELPCore"
-SOLUTION_VERSION = "1.2.0.0"
+SOLUTION_VERSION = "1.3.0.0"
 PUBLISHER_PREFIX = "eelp"
 OPTION_VALUE_PREFIX = 10000  # Dataverse choice values start at 100000000
 SITE_URL_EXAMPLE = "https://2s57pg.sharepoint.com/sites/EELP"
+LIVE_APP_ID = "bfcd97d9-68e8-4eea-a0e3-43d2a4d5515e"  # live canvas app EELP (release 1.2 build, six screens)
+LIVE_ENVIRONMENT_ID = "Default-f036fafc-8f94-4bf2-be83-7358053ccf04"
 
 
 def gid(name):
@@ -123,6 +125,8 @@ FIELDS = {
     "EelpDepartureTime": F(t="DateTime", d="Departure Time"),
     "EelpPrivacyConsent": F(t="Boolean", d="Privacy Notice Acknowledged"),
     "EelpRetentionDate": F(t="Date", d="Personal Data Retention Date"),
+    # ---- release 1.3 additions
+    "EelpAcknowledgedOn": F(t="DateTime", d="Acknowledged On"),
 }
 # Columns whose display name is not the internal name in words. Internal names never change after deployment
 # (see the rules at the top), so the display name carries the business term; docs/naming-conventions.md section 7
@@ -309,6 +313,12 @@ LISTS = [
          fields=[("EelpSourceModule", True), ("EelpCounterValue", True), ("EelpCounterAudience", True), ("EelpRefreshedOn", True)],
          views=[V("All Counters", ["LinkTitle", "EelpSourceModule", "EelpCounterValue", "EelpCounterAudience", "EelpRefreshedOn"], default=True, order=(("EelpSourceModule", True),))],
          security={G_HR: "Read", G_FIN: "Read", G_ADM: "Full Control"}, item="none"),
+    # ---- release 1.3 list: read-and-acknowledge record per user and document version (written by the app, no flow)
+    dict(title="Document Acknowledgements", url="Lists/DocumentAcknowledgements", module="Document Approval", singular="EELP Document Acknowledgement",
+         title_display="Acknowledgement Reference", status=None, prefix="AK", attachments=False, unique_title=False,
+         fields=[("EelpRequestRef", True), ("EelpDocumentVersion", True), ("EelpEmployeeEmail", True), ("EelpAcknowledgedOn", True)],
+         views=[V("All Acknowledgements", ["LinkTitle", "EelpRequestRef", "EelpDocumentVersion", "EelpEmployeeEmail", "EelpAcknowledgedOn"], default=True, order=(("EelpAcknowledgedOn", False),))],
+         security={G_EMP: P_SUBMIT, G_HR: P_RECORDS, G_ADM: "Full Control"}, item="own", flows=False),
 ]
 ORIGINAL_LISTS = ["New Hire Requests", "Onboarding Tasks", "Leave Requests", "Leave Balances", "Assets", "Asset Assignments", "Visitors",
                   "Expense Claims", "Document Approvals"]
@@ -354,6 +364,8 @@ ENV_VARS = [  # schema name, display, type, default, description, scope (both | 
     ("eelp_MaxAttachmentMegabytes", "EELP Maximum Attachment Size (MB)", "Decimal", 10, "Largest accepted attachment.", "both"),
 ]
 for _l in LISTS:
+    if not _l.get("flows", True):
+        continue  # written and read by the app only: no flow parameter, so the deployed flow definitions stay unchanged
     ENV_VARS.append(("eelp_List" + _l["title"].replace(" ", ""), "EELP List " + _l["title"], "String", _l["title"], "Title of the SharePoint list %s." % _l["title"], "sharepoint"))
 ENV_VARS.append(("eelp_LibraryOnboardingDocuments", "EELP Library Onboarding Documents", "String", LIBRARY["title"], "Title of the onboarding document library.", "sharepoint"))
 

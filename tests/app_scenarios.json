@@ -1,0 +1,79 @@
+{
+  "description": "Persona scenarios for the EELP canvas app. Hand-written expectations: who sees which navigation item, home role, saved view and operations figure, and where every figure and tile leads. tests/app_scenarios.py evaluates the role gates of the generated specifications (app/app-spec-sharepoint.md, app/app-spec-dataverse.md, app/app-spec.md) against these expectations. All identities are synthetic.",
+  "personas": [
+    {
+      "id": "APP-01",
+      "title": "Employee: own requests only, no organisation views, no operations figures",
+      "context": {"status": "Loaded", "ishr": false, "isfinance": false, "isadministrator": false, "ismanager": false},
+      "navigation": ["Home", "MyWork", "Approvals", "Leave", "Expenses", "Assets", "Visitors", "Documents"],
+      "homeRoles": ["Employee"],
+      "defaultHomeRole": "Employee",
+      "views": {
+        "scrLeave": ["My leave"], "scrExpenses": ["My claims"], "scrManagerApprovals": ["Awaiting my decision"],
+        "scrOnboarding": ["My onboarding tasks"], "scrAssets": ["My assets"], "scrVisitors": ["Today", "Upcoming", "My registrations"],
+        "scrDocuments": ["My documents", "Policies to acknowledge"], "scrMyWork": ["Open items", "All"]
+      },
+      "figures": 0,
+      "blockedScreens": ["scrDashboard", "scrAdminDiagnostics", "scrNewHire", "scrAssetForm"]
+    },
+    {
+      "id": "APP-02",
+      "title": "Manager: onboarding for own new hires, manager home role",
+      "context": {"status": "Loaded", "ishr": false, "isfinance": false, "isadministrator": false, "ismanager": true},
+      "navigation": ["Home", "MyWork", "Approvals", "Leave", "Expenses", "Onboarding", "Assets", "Visitors", "Documents"],
+      "homeRoles": ["Employee", "Manager"],
+      "defaultHomeRole": "Manager",
+      "views": {"scrOnboarding": ["My new hire requests", "My onboarding tasks"], "scrLeave": ["My leave"]},
+      "figures": 0,
+      "blockedScreens": ["scrDashboard", "scrAdminDiagnostics", "scrAssetForm"]
+    },
+    {
+      "id": "APP-03",
+      "title": "EELP HR: organisation views, Human Resources figures, every figure opens a list HR can see",
+      "context": {"status": "Loaded", "ishr": true, "isfinance": false, "isadministrator": false, "ismanager": false},
+      "navigation": ["Home", "MyWork", "Approvals", "Leave", "Expenses", "Onboarding", "Assets", "Visitors", "Documents", "Operations"],
+      "homeRoles": ["Employee", "Manager", "Human Resources"],
+      "defaultHomeRole": "Human Resources",
+      "views": {
+        "scrLeave": ["My leave", "All leave", "Balance exceptions"], "scrOnboarding": ["My new hire requests", "All new hires", "My onboarding tasks", "All open tasks"],
+        "scrManagerApprovals": ["Awaiting my decision", "All open approvals", "Expired approvals"], "scrDocuments": ["My documents", "All documents", "Policies to acknowledge"],
+        "scrVisitors": ["Today", "Upcoming", "My registrations", "All recent"], "scrAssets": ["My assets", "Asset register", "Assignments"], "scrExpenses": ["My claims"]
+      },
+      "figures": 7,
+      "blockedScreens": ["scrAdminDiagnostics", "scrAssetForm"]
+    },
+    {
+      "id": "APP-04",
+      "title": "EELP Finance: all claims, Finance figures only",
+      "context": {"status": "Loaded", "ishr": false, "isfinance": true, "isadministrator": false, "ismanager": false},
+      "navigation": ["Home", "MyWork", "Approvals", "Leave", "Expenses", "Assets", "Visitors", "Documents", "Operations"],
+      "homeRoles": ["Employee"],
+      "defaultHomeRole": "Employee",
+      "views": {"scrExpenses": ["My claims", "All claims"], "scrLeave": ["My leave"]},
+      "figures": 3,
+      "blockedScreens": ["scrAdminDiagnostics", "scrNewHire", "scrAssetForm"]
+    },
+    {
+      "id": "APP-05",
+      "title": "EELP Administrators: every figure, administration, asset assignment",
+      "context": {"status": "Loaded", "ishr": false, "isfinance": false, "isadministrator": true, "ismanager": false},
+      "navigation": ["Home", "MyWork", "Approvals", "Leave", "Expenses", "Onboarding", "Assets", "Visitors", "Documents", "Operations", "Administration"],
+      "homeRoles": ["Employee"],
+      "defaultHomeRole": "Employee",
+      "views": {"scrExpenses": ["My claims", "All claims"], "scrLeave": ["My leave", "All leave", "Balance exceptions"], "scrAssets": ["My assets", "Asset register", "Assignments"], "scrOnboarding": ["All new hires", "My onboarding tasks", "All open tasks"]},
+      "figures": 12,
+      "blockedScreens": ["scrNewHire"]
+    },
+    {
+      "id": "APP-06",
+      "title": "User context failure: an EELP HR member whose roles cannot be confirmed gets the employee app",
+      "context": {"status": "Error", "ishr": true, "isfinance": true, "isadministrator": true, "ismanager": true},
+      "navigation": ["Home", "MyWork", "Approvals", "Leave", "Expenses", "Assets", "Visitors", "Documents"],
+      "homeRoles": ["Employee"],
+      "defaultHomeRole": "Employee",
+      "views": {"scrLeave": ["My leave"], "scrDocuments": ["My documents", "Policies to acknowledge"]},
+      "figures": 0,
+      "blockedScreens": ["scrDashboard", "scrAdminDiagnostics", "scrNewHire", "scrAssetForm"]
+    }
+  ]
+}

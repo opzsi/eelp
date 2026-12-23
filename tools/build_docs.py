@@ -267,13 +267,12 @@ def naming():
 # ------------------------------------------------------------------ app flow wiring (child flows called by the canvas app)
 WIRING_FLOWS = ["EELPGetUserContext", "EELPRequestAction", "EELPAttachFile", "EELPSubmitDocument"]
 # behaviour per call site: (control, flow[, Request Action action]) -> (on success, on failure). build fails when a call has no entry or an entry has no call.
+REFRESH_NOTE = ("Runs only while `varContextLoaded` is false: the roles, the navigation, the saved views and the home roles are rebuilt, then the collections reload",
+                "Roles stay unconfirmed; Home keeps `lblContextError_Hm` and the refresh notification says the roles are still unconfirmed")
 WIRING_NOTES = {
     ("App", "EELPGetUserContext"): (
-        "`varContextLoaded` true; `varIsHr`, `varIsFinance`, `varIsAdministrator`, `varIsManager`, `varCanViewOperations` set from the groups; `varHrMailbox`, `varApprovalsUrl`, `colThresholds`, `varMaxAttachmentMb` from the environment variables; `colNavItems` lists the permitted screens",
+        "`varContextLoaded` true; `varIsHr`, `varIsFinance`, `varIsAdministrator`, `varIsManager`, `varCanViewOperations` set from the groups; `varHrMailbox`, `varApprovalsUrl`, `colThresholds`, `varMaxAttachmentMb` from the environment variables; `colNavItems`, `colViews` and `colPersonas` list the permitted screens, views and home roles",
         "Flow error, empty result or status Error: no role is granted, default configuration is used, `varContextError` is shown on Home (`lblContextError_Hm`) and Refresh retries the flow"),
-    ("btnReload_Hm", "EELPGetUserContext"): (
-        "Runs only while `varContextLoaded` is false: the roles and the navigation are rebuilt, then the collections reload",
-        "Roles stay unconfirmed; Home keeps `lblContextError_Hm` and the refresh notification says the roles are still unconfirmed"),
     ("btnLeaveSubmit_Lv", "EELPAttachFile"): (
         "File stored on the draft leave request (SharePoint item attachment, Dataverse file column Supporting Document); the returned `filename` is named in the success notification",
         "Refused or failed file: the new draft is cancelled through Request Action (next row); the warning gives the flow message; the form keeps every entry"),
@@ -281,7 +280,7 @@ WIRING_NOTES = {
         "Runs only after a refused file: the new draft becomes Cancelled, so no unsent draft is left behind",
         "The draft stays Draft and is added to `colLeaveRequests`; the warning names it and the flow message"),
     ("btnLeaveSubmit_Lv", "EELPRequestAction", "Submit"): (
-        "Draft to Submitted (stage Not Started), which starts EELP Leave Approval; row added to `colLeaveRequests` as Submitted; success notification; navigation to My requests",
+        "Draft to Submitted (stage Not Started), which starts EELP Leave Approval; row added to `colLeaveRequests` as Submitted; success notification; navigation to the Leave register",
         "The draft stays Draft and is added to `colLeaveRequests`; the warning gives the flow message and points to Submit draft; the form keeps every entry"),
     ("btnExpenseSubmit_Ex", "EELPAttachFile"): (
         "Receipt stored on the draft claim (SharePoint item attachment, Dataverse file column Receipt); the returned `filename` is named in the success notification",
@@ -290,68 +289,61 @@ WIRING_NOTES = {
         "Runs only after a refused receipt: the new draft becomes Cancelled, so no unsent draft is left behind",
         "The draft stays Draft and is added to `colExpenseClaims`; the warning names it and the flow message"),
     ("btnExpenseSubmit_Ex", "EELPRequestAction", "Submit"): (
-        "Draft to Submitted (stage Not Started), which starts EELP Expense Approval; row added to `colExpenseClaims` as Submitted; success notification; navigation to My requests",
+        "Draft to Submitted (stage Not Started), which starts EELP Expense Approval; row added to `colExpenseClaims` as Submitted; success notification; navigation to the Expense register",
         "The draft stays Draft and is added to `colExpenseClaims`; the warning gives the flow message and points to Submit draft; the form keeps every entry"),
-    ("btnSubmitDraftLeave_Rq", "EELPRequestAction"): ("Draft to Submitted; the gallery row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
-    ("btnCancelLeave_Rq", "EELPRequestAction"): ("Draft, Submitted or not yet started Approved leave to Cancelled; the gallery row shows Cancelled; for approved leave EELP Leave Approval posts the reversal",
+    ("btnSubmitDraftLeave_Le", "EELPRequestAction"): ("Draft to Submitted; the grid row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
+    ("btnCancelLeave_Le", "EELPRequestAction"): ("Draft, Submitted or not yet started Approved leave to Cancelled; the grid row shows Cancelled; for approved leave EELP Leave Approval posts the reversal",
                                                  "Status unchanged; the warning gives the flow message"),
-    ("btnSubmitDraftClaim_Rq", "EELPRequestAction"): ("Draft to Submitted; the gallery row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
-    ("btnCancelClaim_Rq", "EELPRequestAction"): ("Draft or Submitted to Cancelled; the gallery row shows Cancelled", "Status unchanged; the warning gives the flow message"),
-    ("btnNewHireSubmit_Ob", "EELPRequestAction"): (
-        "Draft to Submitted (stage Not Started), which starts EELP Onboarding Approval; row added to `colNewHires` as Submitted; success notification; the form is cleared",
+    ("btnSubmitDraftClaim_Ec", "EELPRequestAction"): ("Draft to Submitted; the grid row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
+    ("btnCancelClaim_Ec", "EELPRequestAction"): ("Draft or Submitted to Cancelled; the grid row shows Cancelled", "Status unchanged; the warning gives the flow message"),
+    ("btnNewHireSubmit_Nh", "EELPRequestAction"): (
+        "Draft to Submitted (stage Not Started), which starts EELP Onboarding Approval; row added to `colNewHires` as Submitted; success notification; the form is cleared and the Onboarding register opens",
         "The draft stays Draft and is added to `colNewHires`; the warning gives the flow message and points to Submit draft; the form keeps every entry"),
-    ("btnSubmitDraftNewHire_Ob", "EELPRequestAction"): ("Draft to Submitted; the gallery row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
-    ("btnCancelNewHire_Ob", "EELPRequestAction"): ("Draft or Submitted to Cancelled; the gallery row shows Cancelled", "Status unchanged; the warning gives the flow message"),
-    ("btnCancelVisit_Vs", "EELPRequestAction"): ("Submitted or Expected to Cancelled for the registrant; the gallery row shows Cancelled", "Status unchanged; the warning gives the flow message"),
-    ("btnDocSubmit_Dc", "EELPSubmitDocument"): (
-        "File stored in the department folder of Onboarding Documents (Dataverse: onboarding document row with file column), linked through Document URL, Draft to Submitted, which starts EELP Document Approval; row added to `colDocuments`; the notification names the stored file; the form is cleared",
+    ("btnSubmitDraftNewHire_Ob", "EELPRequestAction"): ("Draft to Submitted; the grid row shows Submitted; success notification", "The row stays Draft; the warning gives the flow message"),
+    ("btnCancelNewHire_Ob", "EELPRequestAction"): ("Draft or Submitted to Cancelled; the grid row shows Cancelled", "Status unchanged; the warning gives the flow message"),
+    ("btnCancelVisit_Vs", "EELPRequestAction"): ("Submitted or Expected to Cancelled for the registrant; the grid row shows Cancelled", "Status unchanged; the warning gives the flow message"),
+    ("btnDocSubmit_Df", "EELPSubmitDocument"): (
+        "File stored in the department folder of Onboarding Documents (Dataverse: onboarding document row with file column), linked through Document URL, Draft to Submitted, which starts EELP Document Approval; row added to `colDocuments`; the notification names the stored file; the form is cleared and the Documents register opens",
         "The Document Approvals item stays Draft; the warning gives the flow message; the form keeps every entry"),
 }
-NOT_NEEDED = {  # (screen, flow) -> reason the screen does not call the flow
-    ("App", "EELPRequestAction"): "No request changes status at start.",
-    ("App", "EELPAttachFile"): "No file is collected at start.",
-    ("App", "EELPSubmitDocument"): "No document is submitted at start.",
-    ("scrHome", "EELPRequestAction"): "Common tasks only navigate; no request is submitted or cancelled on Home.",
-    ("scrHome", "EELPAttachFile"): "No attachment control.",
-    ("scrHome", "EELPSubmitDocument"): "Submit a document navigates to Documents.",
-    ("scrDashboard", "EELPGetUserContext"): "Gated by `varCanViewOperations` from App.OnStart; Refresh selects `btnReload_Hm`, which retries the flow while the roles are unconfirmed.",
-    ("scrDashboard", "EELPRequestAction"): "Read-only counters.",
-    ("scrDashboard", "EELPAttachFile"): "No attachment control.",
-    ("scrDashboard", "EELPSubmitDocument"): "No document is submitted.",
-    ("scrNewLeave", "EELPGetUserContext"): "Uses `varHrMailbox` and `varMaxAttachmentMb` from App.OnStart.",
-    ("scrNewLeave", "EELPSubmitDocument"): "The supporting document is an item attachment stored by EELP Attach File, not a document for approval.",
-    ("scrMyRequests", "EELPGetUserContext"): "Uses `varHrMailbox` from App.OnStart in the Submit draft guard.",
-    ("scrMyRequests", "EELPAttachFile"): "No attachment control. A draft is listed here only when its submission failed after the file was stored, or when the cancellation of a draft with a refused file failed.",
-    ("scrMyRequests", "EELPSubmitDocument"): "Documents are listed read-only; this release has no withdrawal of a submitted document.",
-    ("scrExpense", "EELPGetUserContext"): "Uses `colThresholds`, `varHrMailbox` and `varMaxAttachmentMb` from App.OnStart.",
-    ("scrExpense", "EELPSubmitDocument"): "The receipt is an item attachment stored by EELP Attach File, not a document for approval.",
-    ("scrManagerApprovals", "EELPGetUserContext"): "Uses `varApprovalsUrl` from App.OnStart; Refresh selects `btnReload_Hm`.",
-    ("scrManagerApprovals", "EELPRequestAction"): "The app never records a decision; approvers decide in Microsoft Approvals and the approval flows apply it.",
-    ("scrManagerApprovals", "EELPAttachFile"): "No attachment control.",
-    ("scrManagerApprovals", "EELPSubmitDocument"): "No document is submitted.",
-    ("scrOnboarding", "EELPGetUserContext"): "Gated by `varIsManager` and `varIsHr` from App.OnStart.",
-    ("scrOnboarding", "EELPAttachFile"): "No attachment control: New Hire Requests has no attachments (attachments are enabled on Leave Requests and Expense Claims only, and EELP Attach File refuses any other list).",
-    ("scrOnboarding", "EELPSubmitDocument"): "Onboarding documents, for example the employment contract, are submitted on Documents, which stores them in the department folder of Onboarding Documents. Task status changes are records of the assignee (Patch on Onboarding Tasks), not requests.",
-    ("scrAssets", "EELPGetUserContext"): "Gated by `varIsAdministrator` from App.OnStart.",
-    ("scrAssets", "EELPRequestAction"): "Assignment, return and loss are records written by EELP Administrators, who hold edit permission; EELP Asset Status Sync updates the register. No requester status change.",
-    ("scrAssets", "EELPAttachFile"): "No attachment control.",
-    ("scrAssets", "EELPSubmitDocument"): "No document is submitted.",
-    ("scrVisitors", "EELPGetUserContext"): "Reception actions are gated by `varIsHr` and `varIsAdministrator` from App.OnStart.",
-    ("scrVisitors", "EELPAttachFile"): "No attachment control.",
-    ("scrVisitors", "EELPSubmitDocument"): "No document is submitted.",
-    ("scrDocuments", "EELPGetUserContext"): "Uses the approver from `colMatrix`; no role gate.",
-    ("scrDocuments", "EELPRequestAction"): "EELP Submit Document stores the file and changes Draft to Submitted in one call; EELP Request Action has no transition for Document Approvals.",
-    ("scrDocuments", "EELPAttachFile"): "The document file goes to the Onboarding Documents library through EELP Submit Document, not to an item attachment.",
-    ("scrAdminDiagnostics", "EELPGetUserContext"): "Shows `varContextLoaded` from App.OnStart; Refresh selects `btnReload_Hm`.",
-    ("scrAdminDiagnostics", "EELPRequestAction"): "Diagnostics only.",
-    ("scrAdminDiagnostics", "EELPAttachFile"): "No attachment control.",
-    ("scrAdminDiagnostics", "EELPSubmitDocument"): "No document is submitted.",
+NOT_NEEDED_SCREEN = {  # screen -> reason per flow that the screen does not call; generic reasons apply otherwise
+    "scrHome": {"EELPRequestAction": "Tiles and common tasks only navigate; no request is submitted or cancelled on Home.", "EELPSubmitDocument": "Send a document for approval navigates to the document form."},
+    "scrMyWork": {"EELPRequestAction": "My work lists items and opens the module list, where submission and cancellation happen."},
+    "scrDashboard": {"EELPRequestAction": "Read-only figures with drill-down navigation."},
+    "scrManagerApprovals": {"EELPRequestAction": "The app never records a decision; approvers decide in Microsoft Approvals and the approval flows apply it."},
+    "scrLeave": {"EELPAttachFile": "No attachment control. A draft is listed here only when its submission failed after the file was stored, or when the cancellation of a draft with a refused file failed.",
+                 "EELPSubmitDocument": "Leave has no document for approval."},
+    "scrExpenses": {"EELPAttachFile": "No attachment control; receipts are attached on the expense claim form.", "EELPSubmitDocument": "Receipts are item attachments, not documents for approval."},
+    "scrNewLeave": {"EELPSubmitDocument": "The supporting document is an item attachment stored by EELP Attach File, not a document for approval."},
+    "scrExpense": {"EELPSubmitDocument": "The receipt is an item attachment stored by EELP Attach File, not a document for approval."},
+    "scrOnboarding": {"EELPAttachFile": "No attachment control: New Hire Requests has no attachments (attachments are enabled on Leave Requests and Expense Claims only, and EELP Attach File refuses any other list).",
+                      "EELPSubmitDocument": "Onboarding documents, for example the employment contract, are submitted on the document form. Task status changes are records of the assignee (Patch on Onboarding Tasks), not requests."},
+    "scrNewHire": {"EELPAttachFile": "New Hire Requests has no attachments.", "EELPSubmitDocument": "Contracts are submitted on the document form."},
+    "scrJourney": {"EELPRequestAction": "Task status changes are records of the assignee or Human Resources (Patch on Onboarding Tasks), not requests."},
+    "scrAssets": {"EELPRequestAction": "Assignment, return and loss are records written by EELP Administrators, who hold edit permission; EELP Asset Status Sync updates the register. No requester status change."},
+    "scrAssetForm": {"EELPRequestAction": "The assignment is a record written by EELP Administrators; EELP Asset Status Sync updates the register."},
+    "scrVisitors": {},
+    "scrVisitorForm": {"EELPRequestAction": "The registration is created with status Submitted, which starts EELP Visitor Host Approval directly; Visitor Status has no Draft value."},
+    "scrDocuments": {"EELPRequestAction": "EELP Submit Document stores the file and changes Draft to Submitted in one call; acknowledgements are records of the user (Patch on Document Acknowledgements), not requests.",
+                     "EELPSubmitDocument": "Submission and new versions happen on the document form; the register lists documents and records acknowledgements."},
+    "scrDocumentForm": {"EELPRequestAction": "EELP Submit Document stores the file and changes Draft to Submitted in one call; EELP Request Action has no transition for Document Approvals.",
+                        "EELPAttachFile": "The document file goes to the Onboarding Documents library through EELP Submit Document, not to an item attachment."},
+    "scrRecord": {"EELPRequestAction": "Read-only record detail; actions stay on the list screens."},
+    "scrAdminDiagnostics": {"EELPRequestAction": "Diagnostics only."},
 }
+GENERIC_NOT_NEEDED = {"EELPRequestAction": "No request changes status on this screen.", "EELPAttachFile": "No attachment control.", "EELPSubmitDocument": "No document is submitted on this screen."}
+NOT_NEEDED = {("App", "EELPRequestAction"): "No request changes status at start.", ("App", "EELPAttachFile"): "No file is collected at start.",
+              ("App", "EELPSubmitDocument"): "No document is submitted at start."}
+for _scr, _reasons in NOT_NEEDED_SCREEN.items():
+    for _f, _why in _reasons.items():
+        NOT_NEEDED[(_scr, _f)] = _why
 SCREEN_NOTES = {  # writes on a screen that look like a submission but deliberately do not call EELP Request Action
-    "scrVisitors": "`btnRegisterVisitor_Vs` creates the registration with Visitor Status Submitted, which starts EELP Visitor Host Approval directly. "
-                   "Visitor Status has no Draft value and EELP Request Action defines no Submit transition for Visitors, so there is no draft to submit. "
-                   "`btnArrive_Vs` and `btnDepart_Vs` are reception records written by EELP HR and EELP Administrators, who hold edit permission.",
-    "scrOnboarding": "`btnSaveTask_Ob` writes Task Status on Onboarding Tasks, which the assignee may edit; it is not a request.",
+    "scrVisitorForm": "`btnRegisterVisitor_Vf` creates the registration with Visitor Status Submitted, which starts EELP Visitor Host Approval directly. "
+                      "Visitor Status has no Draft value and EELP Request Action defines no Submit transition for Visitors, so there is no draft to submit.",
+    "scrVisitors": "`btnArrive_Vs`, `btnDepart_Vs` and `btnCheckOutSelected_Vs` are reception records written by EELP HR and EELP Administrators, who hold edit permission.",
+    "scrOnboarding": "`btnSaveTask_Ob` and `btnCompleteTasks_Ob` write Task Status on Onboarding Tasks, which the assignee and Human Resources may edit; they are not requests.",
+    "scrJourney": "`btnSaveJourneyTask_Jn` writes Task Status on Onboarding Tasks, which the assignee and Human Resources may edit.",
+    "scrDocuments": "`btnAcknowledge_Dc` and `btnAckSelected_Dc` create Document Acknowledgements items owned by the user; no flow is involved.",
 }
 WIRING_SCENARIOS = [("E2E-OB-01", "Onboarding full approval"), ("E2E-OPS-01", "Operations maintenance success"), ("E2E-LV-01", "Leave submitted, approved and cancelled through Request Action")]
 
@@ -365,6 +357,9 @@ def app_flow_wiring():
     defs = {f["properties"]["displayName"]: f for f in (b(build_flows.SP()) for fn, b in build_flows.FLOWS)}
     note_key = lambda c: (c["control"], c["flow"]) + ((c["args"][-1].strip('"'),) if c["flow"] == "EELPRequestAction" and c["control"] in ("btnLeaveSubmit_Lv", "btnExpenseSubmit_Ex") else ())
     keys = {note_key(c) for c in calls}
+    for c in calls:  # Refresh on every screen: one shared note
+        if c["control"].startswith("btnRefresh_") and c["flow"] == "EELPGetUserContext":
+            WIRING_NOTES[note_key(c)] = REFRESH_NOTE
     if set(WIRING_NOTES) != keys:
         raise ValueError("WIRING_NOTES differ from the flow calls in the app: %s" % sorted(set(WIRING_NOTES) ^ keys))
     o = []
@@ -443,9 +438,9 @@ def app_flow_wiring():
                     raise ValueError("%s calls %s but NOT_NEEDED gives a reason" % (sn, f))
                 cells.append("Called: " + ", ".join("`%s`" % x for x in dict.fromkeys(here)))
             else:
-                if (sn, f) not in NOT_NEEDED:
+                if (sn, f) not in NOT_NEEDED and f not in GENERIC_NOT_NEEDED:
                     raise ValueError("%s does not call %s and NOT_NEEDED gives no reason" % (sn, f))
-                cells.append("Not needed: " + NOT_NEEDED[(sn, f)])
+                cells.append("Not needed: " + NOT_NEEDED.get((sn, f), GENERIC_NOT_NEEDED.get(f, "")))
         w("| %s (`%s`) | %s |" % (title, sn, " | ".join(cells)) if sn != "App" else "| App (OnStart) (`App`) | %s |" % " | ".join(cells))
     w()
     for sn, note in SCREEN_NOTES.items():
@@ -487,8 +482,52 @@ def app_flow_wiring():
     return "\n".join(o)
 
 
+def studio_checklist():
+    import build_app_spec
+    appctx.MODE = "SP"
+    build_app_spec.build_screens()
+    o = []
+    w = lambda x="": o.append(x)
+    w("# EELP release 1.3: Power Apps Studio build checklist")
+    w()
+    w("GENERATED by `tools/build.py` from the app model (`tools/app_*.py`). Do not edit by hand.")
+    w()
+    w("| Item | Value |\n|---|---|\n| Live app | EELP, app ID `%s` |\n| Environment | `%s` |\n| Studio link | `https://make.powerapps.com/environments/%s/apps/%s/edit` (open from the maker portal when the link does not resolve) |\n"
+      "| Live today | Release 1.2 build with six screens: Home, Operations overview, New leave request, My requests, Expense claim, Approvals |\n| Target | Release 1.3 specification, %d screens (`app/app-spec-sharepoint.md`) |"
+      % (LIVE_APP_ID, LIVE_ENVIRONMENT_ID, LIVE_ENVIRONMENT_ID, LIVE_APP_ID, len(build_app_spec.SCREENS)))
+    w()
+    w("The repository holds the specification; the live app changes only when someone builds it in Studio. Nothing in this release is published automatically. "
+      "Use the SharePoint build (`app/app-spec-sharepoint.md`): the live app uses SharePoint lists.")
+    w()
+    w("## Order")
+    w()
+    for n, step in enumerate(build_app_spec.studio_steps(), 1):
+        w("%d. [ ] %s" % (n, step))
+    w()
+    w("## Screens to build")
+    w()
+    w("| # | Screen | Title | Type | Exists in the live app | Controls |\n|---|---|---|---|---|---|")
+    live = {"scrHome", "scrDashboard", "scrNewLeave", "scrExpense", "scrManagerApprovals"}
+    for sc in build_app_spec.SCREENS:
+        w("| %d | `%s` | %s | %s | %s | %d |" % (sc["code"], sc["name"], sc["title"], sc["kind"], "yes, rebuild" if sc["name"] in live else "no, create", len(sc["controls"])))
+    w()
+    w("The live screen `scrMyRequests` has no successor of the same name: remove it after `scrLeave`, `scrExpenses` and `scrMyWork` pass their tests.")
+    w()
+    w("## Checks after each screen")
+    w()
+    w("- App checker shows no formula error on the screen.")
+    w("- The screen works at phone, tablet and desktop width and in day and night mode.")
+    w("- Every list screen: search, filter chips with counts, sort, Clear filters, row selection with the bulk bar, detail panel, Open record, and the empty, loading and error states.")
+    w("- Every figure and tile opens the list, view and chip in section 8 of the specification.")
+    w()
+    appctx.MODE = "ALL"
+    return "\n".join(o)
+
+
 def build_docs(out):
     os.makedirs(os.path.join(out, "docs"), exist_ok=True)
+    with open(os.path.join(out, "docs", "studio-build-checklist.md"), "w", encoding="utf-8") as fh:
+        fh.write(studio_checklist())
     with open(os.path.join(out, "docs", "security-model.md"), "w", encoding="utf-8") as fh:
         fh.write(security_model())
     with open(os.path.join(out, "docs", "naming-conventions.md"), "w", encoding="utf-8") as fh:

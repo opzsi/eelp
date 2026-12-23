@@ -50,13 +50,14 @@ Every list breaks inheritance (`BreakRoleInheritance CopyRoleAssignments="false"
 | Approval Matrix | Document Approval | Read | No access | Contribute | No access | Full Control | List permissions only |
 | Approval Queue | Approvals | No access | No access | Read | No access | Full Control | Unique item permissions applied by a flow or script |
 | Operations Counters | Operations Overview | No access | No access | Read | Read | Full Control | List permissions only |
+| Document Acknowledgements | Document Approval | EELP Submit Own | No access | EELP Records Manager | No access | Full Control | Own items only (create and read own; status changes through flows) |
 | Onboarding Documents (library) | Employee Onboarding | No access | Read | Contribute | No access | Full Control | Department folders with unique permissions; contract files restricted |
 
 ## 5. Item-level security
 
 ### 5.1 Own items on personal lists
 
-Lists: New Hire Requests, Leave Requests, Visitors, Expense Claims, Document Approvals. `scripts/Set-EELPSecurity.ps1` sets **Read access: Read items that were created by the user** and **Create and Edit access: Create items and edit items that were created by the user** (`ReadSecurity = 2`, `WriteSecurity = 2`). These settings are not part of the PnP template, so the script applies them and verifies them on every run.
+Lists: New Hire Requests, Leave Requests, Visitors, Expense Claims, Document Approvals, Document Acknowledgements. `scripts/Set-EELPSecurity.ps1` sets **Read access: Read items that were created by the user** and **Create and Edit access: Create items and edit items that were created by the user** (`ReadSecurity = 2`, `WriteSecurity = 2`). These settings are not part of the PnP template, so the script applies them and verifies them on every run.
 
 - An employee sees only requests they created. Requests are always created by the requester in EELP, so the author is the requester.
 - The EELP Submit Own level grants Add Items but not Edit Items. After creation a requester cannot change their item, so they cannot set their own status to Approved, change the number of days after a decision or remove a receipt from a submitted claim. Submission and cancellation go through the EELP Request Action flow, which checks ownership and the allowed transition and writes as the service account.
@@ -106,6 +107,7 @@ Privilege letters: C create, R read, W write, D delete, A append, T append to, S
 | `eelp_approvaltask` | Rb | Rb | Rg Tg | none | Cg Rg Wg Dg Ag Tg Sg Hg |
 | `eelp_asset` | Rg Tg | none | Rg Tg | Rg Tg | Cg Rg Wg Dg Ag Tg Sg Hg |
 | `eelp_assetassignment` | Rb | none | Rg Tg | none | Cg Rg Wg Dg Ag Tg Sg Hg |
+| `eelp_documentacknowledgement` | Cb Rb Ab Tb | Cb Rb Ab Tb | Cg Rg Wg Ag Tg Sg | none | Cg Rg Wg Dg Ag Tg Sg Hg |
 | `eelp_documentapproval` | Cb Rb Ab Tb | Cb Rb Ab Tb | Cg Rg Wg Ag Tg Sg | none | Cg Rg Wg Dg Ag Tg Sg Hg |
 | `eelp_expenseclaim` | Cb Rb Ab Tb | Cb Rb Ab Tb | none | Cg Rg Wg Ag Tg Sg | Cg Rg Wg Dg Ag Tg Sg Hg |
 | `eelp_leavebalance` | Rb | none | Cg Rg Wg Ag Tg Sg | none | Cg Rg Wg Dg Ag Tg Sg Hg |

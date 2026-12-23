@@ -4,7 +4,7 @@
 <pnp:Provisioning xmlns:pnp="http://schemas.dev.office.com/PnP/2022/09/ProvisioningSchema">
   <pnp:Preferences Generator="EELP tools/build.py" />
   <pnp:Templates ID="CONTAINER-EELP">
-    <pnp:ProvisioningTemplate ID="EELP-TEMPLATE" Version="1.2" BaseSiteTemplate="SITEPAGEPUBLISHING#0" Scope="RootSite" DisplayName="EELP site template">
+    <pnp:ProvisioningTemplate ID="EELP-TEMPLATE" Version="1.3" BaseSiteTemplate="SITEPAGEPUBLISHING#0" Scope="RootSite" DisplayName="EELP site template">
       <pnp:Security>
         <pnp:SiteGroups>
           <pnp:SiteGroup Title="EELP Employees" Description="All employees who use EELP. Submit and read their own requests." Owner="{associatedownergroup}" AllowMembersEditMembership="false" AllowRequestToJoinLeave="false" AutoAcceptRequestToJoinLeave="false" OnlyAllowMembersViewMembership="true" />
@@ -135,6 +135,7 @@
         <Field Type="DateTime" ID="{2eedc1ac-4380-5a52-a090-676461906221}" Name="EelpDepartureTime" StaticName="EelpDepartureTime" DisplayName="Departure Time" Group="EELP Columns" Format="DateTime" />
         <Field Type="Boolean" ID="{5bc4aa04-a858-58bf-be69-f769a5b4b3f1}" Name="EelpPrivacyConsent" StaticName="EelpPrivacyConsent" DisplayName="Privacy Notice Acknowledged" Group="EELP Columns"><Default>0</Default></Field>
         <Field Type="DateTime" ID="{f845f7d2-c161-5cce-9de9-fc891da28884}" Name="EelpRetentionDate" StaticName="EelpRetentionDate" DisplayName="Personal Data Retention Date" Group="EELP Columns" Format="DateOnly" />
+        <Field Type="DateTime" ID="{18208458-060b-5642-a82e-61c0bc8711ef}" Name="EelpAcknowledgedOn" StaticName="EelpAcknowledgedOn" DisplayName="Acknowledged On" Group="EELP Columns" Format="DateTime" />
       </pnp:SiteFields>
       <pnp:ContentTypes>
         <pnp:ContentType ID="0x01000CC618679DA5508AA98EA95013FC81BC" Name="EELP New Hire Request" Description="EELP New Hire Requests item" Group="EELP Content Types">
@@ -317,6 +318,14 @@
             <pnp:FieldRef ID="85337f62-ab12-5f90-9bb5-5ab650763f76" Name="EelpCounterValue" Required="true" />
             <pnp:FieldRef ID="9b851784-1237-5e9f-8eee-d74f266b0a7b" Name="EelpCounterAudience" Required="true" />
             <pnp:FieldRef ID="d65e4f64-4dd5-5902-86d6-253613b1fee8" Name="EelpRefreshedOn" Required="true" />
+          </pnp:FieldRefs>
+        </pnp:ContentType>
+        <pnp:ContentType ID="0x010088FADEDAD6475F589F9B534B3508DC8B" Name="EELP Document Acknowledgement" Description="EELP Document Acknowledgements item" Group="EELP Content Types">
+          <pnp:FieldRefs>
+            <pnp:FieldRef ID="fae6de25-24f9-59da-a909-1dbb3696db6c" Name="EelpRequestRef" Required="true" />
+            <pnp:FieldRef ID="987d720b-4631-5d4a-8548-dfc1b5bd3464" Name="EelpDocumentVersion" Required="true" />
+            <pnp:FieldRef ID="337c7660-0eb4-5913-a6fb-1ba75d712c52" Name="EelpEmployeeEmail" Required="true" />
+            <pnp:FieldRef ID="18208458-060b-5642-a82e-61c0bc8711ef" Name="EelpAcknowledgedOn" Required="true" />
           </pnp:FieldRefs>
         </pnp:ContentType>
         <pnp:ContentType ID="0x010100FC16043E7BF853819B30E06EAE0D79F2" Name="EELP Onboarding Document" Description="EELP onboarding document" Group="EELP Content Types">
@@ -726,6 +735,29 @@
               <pnp:RoleAssignment Principal="{associatedownergroup}" RoleDefinition="Full Control" />
               <pnp:RoleAssignment Principal="EELP HR" RoleDefinition="Read" />
               <pnp:RoleAssignment Principal="EELP Finance" RoleDefinition="Read" />
+              <pnp:RoleAssignment Principal="EELP Administrators" RoleDefinition="Full Control" />
+            </pnp:BreakRoleInheritance>
+          </pnp:Security>
+        </pnp:ListInstance>
+        <pnp:ListInstance Title="Document Acknowledgements" Description="EELP Document Approval: Document Acknowledgements" TemplateType="100" Url="Lists/DocumentAcknowledgements" EnableVersioning="true" MinorVersionLimit="0" MaxVersionLimit="50" ContentTypesEnabled="true" EnableAttachments="false" RemoveExistingContentTypes="true">
+          <pnp:ContentTypeBindings>
+            <pnp:ContentTypeBinding ContentTypeID="0x010088FADEDAD6475F589F9B534B3508DC8B" Default="true" />
+          </pnp:ContentTypeBindings>
+          <pnp:Views>
+            <View Name="{37986bed-1cbe-5fe9-836b-033984b59726}" DefaultView="TRUE" MobileView="TRUE" Type="HTML" DisplayName="All Acknowledgements" Url="AllItems.aspx" Level="1" BaseViewID="1" ContentTypeID="0x"><Query><OrderBy><FieldRef Name="EelpAcknowledgedOn" Ascending="FALSE" /></OrderBy></Query><ViewFields><FieldRef Name="LinkTitle" /><FieldRef Name="EelpRequestRef" /><FieldRef Name="EelpDocumentVersion" /><FieldRef Name="EelpEmployeeEmail" /><FieldRef Name="EelpAcknowledgedOn" /></ViewFields><RowLimit Paged="TRUE">50</RowLimit><JSLink>clienttemplates.js</JSLink></View>
+          </pnp:Views>
+          <pnp:FieldRefs>
+            <pnp:FieldRef ID="fa564e0f-0c70-4ab9-b863-0177e6ddd247" Name="Title" DisplayName="Acknowledgement Reference" Required="true" />
+            <pnp:FieldRef ID="fae6de25-24f9-59da-a909-1dbb3696db6c" Name="EelpRequestRef" DisplayName="Request Reference" Required="true" />
+            <pnp:FieldRef ID="987d720b-4631-5d4a-8548-dfc1b5bd3464" Name="EelpDocumentVersion" DisplayName="Document Version" Required="true" />
+            <pnp:FieldRef ID="337c7660-0eb4-5913-a6fb-1ba75d712c52" Name="EelpEmployeeEmail" DisplayName="Employee Email" Required="true" />
+            <pnp:FieldRef ID="18208458-060b-5642-a82e-61c0bc8711ef" Name="EelpAcknowledgedOn" DisplayName="Acknowledged On" Required="true" />
+          </pnp:FieldRefs>
+          <pnp:Security>
+            <pnp:BreakRoleInheritance CopyRoleAssignments="false" ClearSubscopes="false">
+              <pnp:RoleAssignment Principal="{associatedownergroup}" RoleDefinition="Full Control" />
+              <pnp:RoleAssignment Principal="EELP Employees" RoleDefinition="EELP Submit Own" />
+              <pnp:RoleAssignment Principal="EELP HR" RoleDefinition="EELP Records Manager" />
               <pnp:RoleAssignment Principal="EELP Administrators" RoleDefinition="Full Control" />
             </pnp:BreakRoleInheritance>
           </pnp:Security>

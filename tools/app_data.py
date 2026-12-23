@@ -1,5 +1,10 @@
 """Data access per source for the app specification: column and table names (Src), the per-source
-formula switch, and the collection loaders of App.OnStart."""
+formula switch, and the collection loaders of App.OnStart and Refresh.
+
+Two kinds of collections: personal collections (the signed-in user's own items, loaded for everyone) and
+organisation collections (colOrg*, colQueueAll, colAssets, colAssignments, colBalanceExceptions, colOrgAcks), loaded only for the roles whose
+permissions already allow them to read every item. The gate in the app hides nothing that permissions allow;
+permissions on the lists and tables protect the data."""
 import app_context as appctx
 from app_context import *
 
@@ -30,6 +35,18 @@ class Src:
 
     def modified(self):
         return "%s.Modified" % self.a if self.s == "SP" else "%s.'Modified On'" % self.a
+
+    def created(self):
+        return "%s.Created" % self.a if self.s == "SP" else "%s.'Created On'" % self.a
+
+    def modcol(self):
+        return "Modified" if self.s == "SP" else "'Modified On'"
+
+    def is_choice(self, f, value):
+        """Delegable comparison of a choice column with one value inside Filter."""
+        if self.s == "SP":
+            return '%s.Value = "%s"' % (self.c(f), value)
+        return "%s = '%s (%s)'.%s" % (self.c(f), FIELDS[f]["d"], dv_table(self.t).strip("'"), "'%s'" % value if " " in value else value)
 
     def val(self, f, expr, kind):
         """Write value for Patch: kind c = choice label expression, v = plain value."""
@@ -72,79 +89,141 @@ def indent(s, n):
     return s.replace("\n", "\n" + " " * n)
 
 
-def loaders(src):
-    out = []
-    S = lambda t, a="r": Src(t, src, a)
-    s = S("Leave Requests")
-    out.append("ClearCollect(colLeaveRequests, ForAll(Filter(%s, %s = varUserEmail) As r, {ItemId: %s, Ref: %s, LeaveType: %s, StartDate: %s, EndDate: %s, Days: %s, Reason: %s, Status: %s, Stage: %s, ManagerEmail: %s, DecisionComment: %s, DecisionBy: %s, AuditNote: %s, ModifiedOn: %s}))" % (
-        s.table(), s.c("EelpEmployeeEmail"), s.id(), s.r("Title"), s.ch("EelpLeaveType"), s.r("EelpLeaveStart"), s.r("EelpLeaveEnd"), s.r("EelpDays"), s.r("EelpReason"),
-        s.ch("EelpLeaveStatus"), s.ch("EelpFlowStage"), s.r("EelpManagerEmail"), s.r("EelpManagerComment"), s.r("EelpDecisionBy"), s.r("EelpAuditNote"), s.modified()))
-    s = S("Leave Balances")
-    out.append("ClearCollect(colLeaveBalances, ForAll(Filter(%s, %s = varUserEmail) As r, {ItemId: %s, LeaveType: %s, BalanceYear: %s, Entitled: %s, Used: %s, Remaining: %s}))" % (
-        s.table(), s.c("EelpEmployeeEmail"), s.id(), s.ch("EelpLeaveType"), s.r("EelpBalanceYear"), s.r("EelpEntitledDays"), s.r("EelpUsedDays"), s.r("EelpRemainingDays")))
-    s = S("Expense Claims")
-    out.append("ClearCollect(colExpenseClaims, ForAll(Filter(%s, %s = varUserEmail) As r, {ItemId: %s, Ref: %s, Category: %s, Amount: %s, CurrencyCode: %s, ExpenseDate: %s, Notes: %s, Status: %s, Stage: %s, ManagerEmail: %s, DecisionComment: %s, AuditNote: %s, ModifiedOn: %s}))" % (
-        s.table(), s.c("EelpEmployeeEmail"), s.id(), s.r("Title"), s.ch("EelpExpenseCategory"), s.r("EelpAmount"), s.ch("EelpCurrencyCode"), s.r("EelpExpenseDate"),
-        s.r("EelpExpenseNotes"), s.ch("EelpExpenseStatus"), s.ch("EelpFlowStage"), s.r("EelpManagerEmail"), s.r("EelpManagerComment"), s.r("EelpAuditNote"), s.modified()))
-    s = S("Approval Queue")
-    out.append("ClearCollect(colApprovals, ForAll(Filter(%s, %s = varUserEmail, %s = %s) As r, {ItemId: %s, Ref: %s, Module: %s, SubmitterEmail: %s, Stage: %s, Summary: %s, DueDate: %s, Status: %s}))" % (
-        s.table(), s.c("EelpApproverEmail"), s.c("EelpQueueStatus"), '"Submitted"' if src == "SP" else "'Decision Status (EELP Approval Queue)'.Submitted",
-        s.id(), s.r("EelpRequestRef"), s.ch("EelpSourceModule"), s.r("EelpSubmitterEmail"), s.ch("EelpApprovalStage"), s.r("EelpQueueSummary"), s.r("EelpDueDate"), s.ch("EelpQueueStatus")))
-    if src == "SP":
-        out[-1] = out[-1].replace("EelpQueueStatus = \"Submitted\"", "EelpQueueStatus.Value = \"Submitted\"")
-    s, a = S("Asset Assignments"), S("Assets", "ast")
-    out.append("ClearCollect(colMyAssets, ForAll(Filter(%s, %s = varUserEmail) As r, With({ast: LookUp(%s, %s = r.%s)}, {ItemId: %s, AssetTag: %s, AssetName: Coalesce(%s, %s), Category: %s, SerialNumber: %s, AssignedDate: %s, ReturnDate: %s, Status: %s})))" % (
-        s.table(), s.c("EelpAssigneeEmail"), a.table(), a.c("Title"), s.c("EelpAssetTag"), s.id(), s.r("EelpAssetTag"), a.r("EelpAssetName"), s.r("EelpAssetTag"),
-        a.ch("EelpAssetCategory"), a.r("EelpSerialNumber"), s.r("EelpAssignedDate"), s.r("EelpReturnDate"), s.ch("EelpAssignmentStatus")))
-    s = S("Visitors")
-    out.append("ClearCollect(colVisitors, ForAll(Filter(%s, %s >= DateAdd(varToday, -30, TimeUnit.Days)) As r, {ItemId: %s, VisitorName: %s, Company: %s, HostEmail: %s, VisitDate: %s, Purpose: %s, Status: %s, BadgeNumber: %s, ArrivalTime: %s, DepartureTime: %s, RegisteredBy: %s}))" % (
-        s.table(), s.c("EelpVisitDate"), s.id(), s.r("Title"), s.r("EelpVisitorCompany"), s.r("EelpHostEmail"), s.r("EelpVisitDate"), s.r("EelpVisitPurpose"),
-        s.ch("EelpVisitorStatus"), s.r("EelpBadgeNumber"), s.r("EelpArrivalTime"), s.r("EelpDepartureTime"), s.created_by()))
-    s = S("New Hire Requests")
-    out.append("ClearCollect(colNewHires, ForAll(Filter(%s, %s = varUserEmail) As r, {ItemId: %s, Ref: %s, EmployeeName: %s, JobTitle: %s, Department: %s, StartDate: %s, ApproverEmail: %s, Status: %s, DecisionComment: %s, ModifiedOn: %s}))" % (
-        s.table(), s.c("EelpManagerEmail"), s.id(), s.r("Title"), s.r("EelpEmployeeName"), s.r("EelpJobTitle"), s.ch("EelpDepartment"), s.r("EelpHireStartDate"),
-        s.r("EelpApproverEmail"), s.ch("EelpRequestStatus"), s.r("EelpApprovalComment"), s.modified()))
-    s = S("Onboarding Tasks")
-    out.append("ClearCollect(colTasks, ForAll(Filter(%s, %s = varUserEmail) As r, {ItemId: %s, TaskName: %s, RequestRef: %s, Category: %s, Status: %s, DueDate: %s}))" % (
-        s.table(), s.c("EelpAssignedToEmail"), s.id(), s.r("Title"), s.r("EelpRequestRef"), s.ch("EelpTaskCategory"), s.ch("EelpTaskState"), s.r("EelpDueDate")))
-    s = S("Document Approvals")
-    out.append("ClearCollect(colDocuments, ForAll(Filter(%s, %s = varUserEmail) As r, {ItemId: %s, Title: %s, Ref: %s, DocumentType: %s, Department: %s, Version: %s, ExpiryDate: %s, ApproverEmail: %s, Status: %s, DecisionComment: %s, ModifiedOn: %s}))" % (
-        s.table(), s.c("EelpSubmitterEmail"), s.id(), s.r("Title"), s.r("EelpRequestRef"), s.ch("EelpDocumentType"), s.ch("EelpDepartment"), s.r("EelpDocumentVersion"),
-        s.r("EelpExpiryDate"), s.r("EelpApproverEmail"), s.ch("EelpApprovalStatus"), s.r("EelpApprovalComment"), s.modified()))
-    s = S("Approval Matrix")
-    out.append("ClearCollect(colMatrix, ForAll(Filter(%s, %s = true) As r, {DocumentType: %s, Department: %s, ApproverEmail: %s}))" % (
-        s.table(), s.c("EelpMatrixActive"), s.ch("EelpDocumentType"), s.ch("EelpDepartment"), s.r("EelpApproverEmail")))
-    return out
+# ------------------------------------------------------------------ collection definitions
+# (collection, list, gate or None, filter(src) -> text, columns(src) -> [(column, expr)], description)
+def _leave_cols(s):
+    return [("ItemId", s.id()), ("Ref", s.r("Title")), ("Owner", "Lower(%s)" % s.r("EelpEmployeeEmail")), ("LeaveType", s.ch("EelpLeaveType")), ("StartDate", s.r("EelpLeaveStart")),
+            ("EndDate", s.r("EelpLeaveEnd")), ("Days", s.r("EelpDays")), ("Reason", s.r("EelpReason")), ("Status", s.ch("EelpLeaveStatus")), ("Stage", s.ch("EelpFlowStage")),
+            ("ManagerEmail", s.r("EelpManagerEmail")), ("DecisionComment", s.r("EelpManagerComment")), ("DecisionBy", s.r("EelpDecisionBy")), ("DecisionOn", s.r("EelpDecisionOn")),
+            ("AuditNote", s.r("EelpAuditNote")), ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
 
 
-def ops_loaders(src):
-    S = lambda t: Src(t, src)
-    s = S("Operations Counters")
-    a = S("Asset Assignments")
-    ast = S("Assets")
-    return [
-        "If(varCanViewOperations, ClearCollect(colCounters, ForAll(%s As r, {Name: %s, Module: %s, Count: %s, Audience: %s, RefreshedOn: %s})), Clear(colCounters))" % (
-            s.table(), s.r("Title"), s.ch("EelpSourceModule"), s.r("EelpCounterValue"), s.ch("EelpCounterAudience"), s.r("EelpRefreshedOn")),
-        "If(varIsAdministrator, ClearCollect(colAvailableAssets, ForAll(Filter(%s, %s = %s) As r, {AssetTag: %s, AssetName: %s, Category: %s})), Clear(colAvailableAssets))" % (
-            ast.table(), ast.c("EelpAssetStatus"), '"Available"' if src == "DV" else '"Available"', ast.r("Title"), ast.r("EelpAssetName"), ast.ch("EelpAssetCategory")),
-        "If(varIsAdministrator, ClearCollect(colActiveAssignments, ForAll(Filter(%s, %s = %s) As r, {ItemId: %s, Ref: %s, AssetTag: %s, AssigneeEmail: %s, AssignedDate: %s})), Clear(colActiveAssignments))" % (
-            a.table(), a.c("EelpAssignmentStatus"), '"Active"', a.id(), a.r("Title"), a.r("EelpAssetTag"), a.r("EelpAssigneeEmail"), a.r("EelpAssignedDate")),
-    ]
+def _expense_cols(s):
+    return [("ItemId", s.id()), ("Ref", s.r("Title")), ("Owner", "Lower(%s)" % s.r("EelpEmployeeEmail")), ("Category", s.ch("EelpExpenseCategory")), ("Amount", s.r("EelpAmount")),
+            ("CurrencyCode", s.ch("EelpCurrencyCode")), ("ExpenseDate", s.r("EelpExpenseDate")), ("Notes", s.r("EelpExpenseNotes")), ("Status", s.ch("EelpExpenseStatus")),
+            ("Stage", s.ch("EelpFlowStage")), ("ManagerEmail", s.r("EelpManagerEmail")), ("DecisionComment", s.r("EelpManagerComment")), ("DecisionBy", s.r("EelpDecisionBy")),
+            ("DecisionOn", s.r("EelpDecisionOn")), ("AuditNote", s.r("EelpAuditNote")), ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
 
 
-def fix_choice_filters(src, text):
-    """Choice comparisons inside Filter: SharePoint compares .Value, Dataverse compares the enumeration."""
-    if src == "SP":
-        text = text.replace('EelpAssetStatus = "Available"', 'EelpAssetStatus.Value = "Available"').replace('EelpAssignmentStatus = "Active"', 'EelpAssignmentStatus.Value = "Active"')
+def _queue_cols(s):
+    return [("ItemId", s.id()), ("Ref", s.r("EelpRequestRef")), ("QueueRef", s.r("Title")), ("Module", s.ch("EelpSourceModule")), ("SubmitterEmail", s.r("EelpSubmitterEmail")),
+            ("ApproverEmail", s.r("EelpApproverEmail")), ("Stage", s.ch("EelpApprovalStage")), ("Summary", s.r("EelpQueueSummary")), ("DueDate", s.r("EelpDueDate")),
+            ("Status", s.ch("EelpQueueStatus")), ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
+
+
+def _newhire_cols(s):
+    return [("ItemId", s.id()), ("Ref", s.r("Title")), ("Owner", "Lower(%s)" % s.r("EelpManagerEmail")), ("EmployeeName", s.r("EelpEmployeeName")), ("NewHireEmail", s.r("EelpNewHireEmail")),
+            ("JobTitle", s.r("EelpJobTitle")), ("Department", s.ch("EelpDepartment")), ("StartDate", s.r("EelpHireStartDate")), ("ApproverEmail", s.r("EelpApproverEmail")),
+            ("Status", s.ch("EelpRequestStatus")), ("Stage", s.ch("EelpFlowStage")), ("DecisionComment", s.r("EelpApprovalComment")), ("DecisionBy", s.r("EelpDecisionBy")),
+            ("DecisionOn", s.r("EelpDecisionOn")), ("AuditNote", s.r("EelpAuditNote")), ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
+
+
+def _task_cols(s):
+    return [("ItemId", s.id()), ("TaskName", s.r("Title")), ("RequestRef", s.r("EelpRequestRef")), ("Category", s.ch("EelpTaskCategory")), ("AssignedTo", "Lower(%s)" % s.r("EelpAssignedToEmail")),
+            ("Status", s.ch("EelpTaskState")), ("DueDate", s.r("EelpDueDate")), ("AuditNote", s.r("EelpAuditNote")), ("ModifiedOn", s.modified())]
+
+
+def _doc_cols(s):
+    return [("ItemId", s.id()), ("Title", s.r("Title")), ("Ref", s.r("EelpRequestRef")), ("Owner", "Lower(%s)" % s.r("EelpSubmitterEmail")), ("DocumentType", s.ch("EelpDocumentType")),
+            ("Department", s.ch("EelpDepartment")), ("Version", s.r("EelpDocumentVersion")), ("ExpiryDate", s.r("EelpExpiryDate")), ("ApproverEmail", s.r("EelpApproverEmail")),
+            ("Status", s.ch("EelpApprovalStatus")), ("DecisionComment", s.r("EelpApprovalComment")), ("DecisionBy", s.r("EelpDecisionBy")), ("DecisionOn", s.r("EelpDecisionOn")),
+            ("SubmittedDate", s.r("EelpSubmittedDate")), ("AuditNote", s.r("EelpAuditNote")), ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
+
+
+def _visitor_cols(s):
+    return [("ItemId", s.id()), ("VisitorName", s.r("Title")), ("Company", s.r("EelpVisitorCompany")), ("HostEmail", "Lower(%s)" % s.r("EelpHostEmail")), ("VisitDate", s.r("EelpVisitDate")),
+            ("Purpose", s.r("EelpVisitPurpose")), ("Status", s.ch("EelpVisitorStatus")), ("BadgeNumber", s.r("EelpBadgeNumber")), ("ArrivalTime", s.r("EelpArrivalTime")),
+            ("DepartureTime", s.r("EelpDepartureTime")), ("RegisteredBy", s.created_by()), ("DecisionBy", s.r("EelpDecisionBy")), ("DecisionOn", s.r("EelpDecisionOn")),
+            ("AuditNote", s.r("EelpAuditNote")), ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
+
+
+def _asset_cols(s):
+    return [("ItemId", s.id()), ("AssetTag", s.r("Title")), ("AssetName", s.r("EelpAssetName")), ("Category", s.ch("EelpAssetCategory")), ("SerialNumber", s.r("EelpSerialNumber")),
+            ("Status", s.ch("EelpAssetStatus")), ("PurchaseDate", s.r("EelpPurchaseDate")), ("PurchaseCost", s.r("EelpPurchaseCost")), ("CurrencyCode", s.ch("EelpCurrencyCode")),
+            ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
+
+
+def _assignment_cols(s):
+    return [("ItemId", s.id()), ("Ref", s.r("Title")), ("AssetTag", s.r("EelpAssetTag")), ("AssigneeEmail", "Lower(%s)" % s.r("EelpAssigneeEmail")), ("AssignedDate", s.r("EelpAssignedDate")),
+            ("ReturnDate", s.r("EelpReturnDate")), ("Status", s.ch("EelpAssignmentStatus")), ("AuditNote", s.r("EelpAuditNote")), ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
+
+
+def _ack_cols(s):
+    return [("ItemId", s.id()), ("Ref", s.r("Title")), ("DocumentRef", s.r("EelpRequestRef")), ("Version", s.r("EelpDocumentVersion")), ("EmployeeEmail", "Lower(%s)" % s.r("EelpEmployeeEmail")),
+            ("AcknowledgedOn", s.r("EelpAcknowledgedOn"))]
+
+
+def _txn_cols(s):
+    return [("ItemId", s.id()), ("Ref", s.r("Title")), ("RequestRef", s.r("EelpRequestRef")), ("EmployeeEmail", "Lower(%s)" % s.r("EelpEmployeeEmail")), ("LeaveType", s.ch("EelpLeaveType")),
+            ("TransactionType", s.ch("EelpTransactionType")), ("Days", s.r("EelpDaysDelta")), ("Status", s.ch("EelpTransactionStatus")), ("AuditNote", s.r("EelpAuditNote")), ("ModifiedOn", s.modified())]
+
+
+def _days_back(s, field, n):
+    return "%s >= DateAdd(varToday, -%d, TimeUnit.Days)" % (s.c(field), n)
+
+
+ME = lambda f: lambda s: "%s = varUserEmail" % s.c(f)
+COLLECTIONS = [  # name, list, gate, filter, columns, audience text
+    ("colLeaveRequests", "Leave Requests", None, ME("EelpEmployeeEmail"), _leave_cols, "Own leave requests"),
+    ("colOrgLeave", "Leave Requests", "varIsHr || varIsAdministrator", lambda s: _days_back(s, "EelpLeaveStart", 365), _leave_cols, "EELP HR and EELP Administrators: every leave request starting in the last 365 days or later"),
+    ("colLeaveBalances", "Leave Balances", None, ME("EelpEmployeeEmail"),
+     lambda s: [("ItemId", s.id()), ("LeaveType", s.ch("EelpLeaveType")), ("BalanceYear", s.r("EelpBalanceYear")), ("Entitled", s.r("EelpEntitledDays")), ("Used", s.r("EelpUsedDays")),
+                ("Remaining", s.r("EelpRemainingDays"))], "Own leave balances"),
+    ("colBalanceExceptions", "Leave Balance Transactions", "varIsHr || varIsAdministrator", lambda s: "%s || %s" % (s.is_choice("EelpTransactionStatus", "Error"), s.is_choice("EelpTransactionStatus", "Rejected")),
+     _txn_cols, "EELP HR and EELP Administrators: balance transactions with status Error or Rejected"),
+    ("colExpenseClaims", "Expense Claims", None, ME("EelpEmployeeEmail"), _expense_cols, "Own expense claims"),
+    ("colOrgExpenses", "Expense Claims", "varIsFinance || varIsAdministrator", lambda s: _days_back(s, "EelpExpenseDate", 365), _expense_cols, "EELP Finance and EELP Administrators: every claim dated in the last 365 days"),
+    ("colApprovals", "Approval Queue", None, lambda s: "%s = varUserEmail, %s" % (s.c("EelpApproverEmail"), s.is_choice("EelpQueueStatus", "Submitted")), _queue_cols, "Approval tasks awaiting the user"),
+    ("colQueueAll", "Approval Queue", "varIsHr || varIsAdministrator", lambda s: _days_back(s, "EelpDueDate", 400), _queue_cols, "EELP HR and EELP Administrators: every approval task due in the last 400 days or later"),
+    ("colMyAssets", "Asset Assignments", None, ME("EelpAssigneeEmail"), None, "Own asset assignments with the asset record"),
+    ("colAssets", "Assets", "varIsHr || varIsAdministrator", None, _asset_cols, "EELP HR and EELP Administrators: the asset register"),
+    ("colAssignments", "Asset Assignments", "varIsHr || varIsAdministrator", lambda s: _days_back(s, "EelpAssignedDate", 1825), _assignment_cols, "EELP HR and EELP Administrators: assignment history of the last five years"),
+    ("colVisitors", "Visitors", None, lambda s: _days_back(s, "EelpVisitDate", 30), _visitor_cols, "Own registrations and visits of the last 30 days and later (reception sees every visit)"),
+    ("colNewHires", "New Hire Requests", None, ME("EelpManagerEmail"), _newhire_cols, "New hire requests raised by the user"),
+    ("colOrgNewHires", "New Hire Requests", "varIsHr || varIsAdministrator", lambda s: _days_back(s, "EelpHireStartDate", 180), _newhire_cols, "EELP HR and EELP Administrators: every new hire starting in the last 180 days or later"),
+    ("colTasks", "Onboarding Tasks", None, ME("EelpAssignedToEmail"), _task_cols, "Onboarding tasks assigned to the user"),
+    ("colOrgTasks", "Onboarding Tasks", "varIsHr || varIsAdministrator", lambda s: _days_back(s, "EelpDueDate", 270), _task_cols, "EELP HR and EELP Administrators: every onboarding task due in the last 270 days or later"),
+    ("colDocuments", "Document Approvals", None, ME("EelpSubmitterEmail"), _doc_cols, "Documents submitted by the user"),
+    ("colOrgDocuments", "Document Approvals", "varIsHr || varIsAdministrator", lambda s: "%s >= DateAdd(varToday, -1095, TimeUnit.Days)" % s.modcol(), _doc_cols, "EELP HR and EELP Administrators: every document changed in the last three years"),
+    ("colAcks", "Document Acknowledgements", None, ME("EelpEmployeeEmail"), _ack_cols, "Acknowledgements recorded by the user"),
+    ("colOrgAcks", "Document Acknowledgements", "varIsHr || varIsAdministrator", lambda s: "%s >= DateAdd(varToday, -1095, TimeUnit.Days)" % s.c("EelpAcknowledgedOn"), _ack_cols, "EELP HR and EELP Administrators: every acknowledgement of the last three years"),
+    ("colMatrix", "Approval Matrix", None, lambda s: "%s = true" % s.c("EelpMatrixActive"),
+     lambda s: [("DocumentType", s.ch("EelpDocumentType")), ("Department", s.ch("EelpDepartment")), ("ApproverEmail", s.r("EelpApproverEmail"))], "Active approval matrix rules"),
+    ("colCounters", "Operations Counters", "varCanViewOperations", None,
+     lambda s: [("Name", s.r("Title")), ("Module", s.ch("EelpSourceModule")), ("Count", s.r("EelpCounterValue")), ("Audience", s.ch("EelpCounterAudience")), ("RefreshedOn", s.r("EelpRefreshedOn"))],
+     "EELP HR, EELP Finance and EELP Administrators: operations counters"),
+    ("colAvailableAssets", "Assets", "varIsAdministrator", lambda s: s.is_choice("EelpAssetStatus", "Available"),
+     lambda s: [("AssetTag", s.r("Title")), ("AssetName", s.r("EelpAssetName")), ("Category", s.ch("EelpAssetCategory"))], "EELP Administrators: assets available for assignment"),
+]
+
+
+def loader(name, title, gate, flt, cols, src):
+    s = Src(title, src)
+    if name == "colMyAssets":
+        a = Src("Assets", src, "ast")
+        body = ("ClearCollect(colMyAssets, ForAll(Filter(%s, %s = varUserEmail) As r, With({ast: LookUp(%s, %s = r.%s)}, {ItemId: %s, AssetTag: %s, AssetName: Coalesce(%s, %s), Category: %s, "
+                "SerialNumber: %s, AssignedDate: %s, ReturnDate: %s, Status: %s})))" % (
+                    s.table(), s.c("EelpAssigneeEmail"), a.table(), a.c("Title"), s.c("EelpAssetTag"), s.id(), s.r("EelpAssetTag"), a.r("EelpAssetName"), s.r("EelpAssetTag"),
+                    a.ch("EelpAssetCategory"), a.r("EelpSerialNumber"), s.r("EelpAssignedDate"), s.r("EelpReturnDate"), s.ch("EelpAssignmentStatus")))
     else:
-        text = text.replace("'Asset Status' = \"Available\"", "'Asset Status' = 'Asset Status (EELP Assets)'.Available").replace(
-            "'Assignment Status' = \"Active\"", "'Assignment Status' = 'Assignment Status (EELP Asset Assignments)'.Active")
-    return text
+        src_expr = "Filter(%s, %s)" % (s.table(), flt(s)) if flt else s.table()
+        rec = "{" + ", ".join("%s: %s" % kv for kv in cols(s)) + "}"
+        body = "ClearCollect(%s, ForAll(%s As r, %s))" % (name, src_expr, rec)
+    return "If(%s, %s, Clear(%s))" % (gate, body, name) if gate else body
+
+
+def collection_columns(name):
+    for n, t, g, f, cols, aud in COLLECTIONS:
+        if n == name:
+            if cols is None:
+                return ["ItemId", "AssetTag", "AssetName", "Category", "SerialNumber", "AssignedDate", "ReturnDate", "Status"]
+            return [k for k, _ in cols(Src(t, "SP"))]
+    raise KeyError(name)
 
 
 def load_block():
     def conc(src):
-        items = [fix_choice_filters(src, x) for x in loaders(src) + ops_loaders(src)]
+        items = [loader(n, t, g, f, c, src) for n, t, g, f, c, aud in COLLECTIONS]
         return "Concurrent(\n" + ",\n".join("  " + x for x in items) + "\n)"
     if appctx.MODE == "ALL":
         body = ('If(\n  varDataSource = "SharePoint",\n  %s,\n  varDataSource = "Dataverse",\n  %s,\n'
@@ -153,9 +232,12 @@ def load_block():
         body = conc(appctx.MODE)
     return lines(
         'Set(varLoadError, "");',
+        "Set(varLoading, true);",
+        "Set(varLoadStarted, Now());",
         "IfError(",
         "  " + indent(body, 2) + ";",
         "  Set(varLastLoaded, Now()),",
         "  Set(varLoadError, FirstError.Message);",
         '  Notify("EELP could not load your data. Select Refresh to try again. If the problem continues, contact the EELP Administrators group.", NotificationType.Error)',
-        ")")
+        ");",
+        "Set(varLoading, false)")

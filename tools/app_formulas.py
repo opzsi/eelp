@@ -26,10 +26,10 @@ def leave_submit():
     after_ok = lines(request_action(T, "varSavedId", "Submit") + ";",
                      'If(varActionResult.status <> "Completed",',
                      "  " + keep_draft + ";",
-                     '  Notify("Leave request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Open My requests and select Submit draft to try again.", NotificationType.Warning),',
+                     '  Notify("Leave request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Open the Leave register and select Submit draft to try again.", NotificationType.Warning),',
                      "  Collect(colLeaveRequests, %s);" % row("Submitted"),
                      '  Notify("Leave request " & varRef & " was sent to " & varManagerName & " for approval." & If(IsBlank(varAttachResult.filename), "", " Attached file: " & varAttachResult.filename & "."), NotificationType.Success);',
-                     "  Navigate(scrMyRequests, ScreenTransition.None))")
+                     "  Navigate(scrLeave, ScreenTransition.None))")
     return lines(
         "Select(btnLeaveRecalc_Lv);",
         "Set(varLeaveError, If(",
@@ -39,7 +39,7 @@ def leave_submit():
         '  dpLeaveEnd_Lv.SelectedDate < dpLeaveStart_Lv.SelectedDate, "The end date must not be earlier than the start date.",',
         '  dpLeaveStart_Lv.SelectedDate < varToday, "The start date must not be in the past.",',
         '  varLeaveDays < 1, "The selected period contains no working days.",',
-        '  varLeaveOverlap, "The selected period overlaps another leave request that is a draft, submitted or approved. Submit or cancel an unsent draft under My requests.",',
+        '  varLeaveOverlap, "The selected period overlaps another leave request that is a draft, submitted or approved. Submit or cancel the unsent draft in the Leave register.",',
         '  ddLeaveType_Lv.Selected.Value <> "Unpaid" && varLeaveDays > varLeaveAvailable, "Your available balance is " & Text(varLeaveAvailable) & " working days. Shorten the period or choose another leave type.",',
         '  CountRows(attLeave_Lv.Attachments) > 0 && !(' + TYPE_OK % "attLeave_Lv" + '), "Attach a PDF, JPG or PNG file.",',
         '  ""));',
@@ -72,10 +72,10 @@ def expense_submit():
     after_ok = lines(request_action(T, "varSavedId", "Submit") + ";",
                      'If(varActionResult.status <> "Completed",',
                      "  " + keep_draft + ";",
-                     '  Notify("Expense claim " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Open My requests and select Submit draft to try again.", NotificationType.Warning),',
+                     '  Notify("Expense claim " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Open the Expense register and select Submit draft to try again.", NotificationType.Warning),',
                      "  Collect(colExpenseClaims, %s);" % row("Submitted"),
                      '  Notify("Expense claim " & varRef & " was sent to " & varManagerName & " for approval." & If(IsBlank(varAttachResult.filename), "", " Attached receipt: " & varAttachResult.filename & "."), NotificationType.Success);',
-                     "  Navigate(scrMyRequests, ScreenTransition.None))")
+                     "  Navigate(scrExpenses, ScreenTransition.None))")
     return lines(
         "Set(varExpenseError, If(",
         "  !varHasManager, " + NO_MANAGER + ",",
@@ -89,7 +89,7 @@ def expense_submit():
         '  Len(Trim(txtExpenseNotes_Ex.Text)) < 10, "Describe the business purpose in at least 10 characters.",',
         '  Value(txtExpenseAmount_Ex.Text) > LookUp(colThresholds, Code = ddExpenseCurrency_Ex.Selected.Value).Receipt && CountRows(attReceipt_Ex.Attachments) = 0, "A receipt is required for claims above " & Text(LookUp(colThresholds, Code = ddExpenseCurrency_Ex.Selected.Value).Receipt, If(ddExpenseCurrency_Ex.Selected.Value = "IDR", "#,##0", "#,##0.00")) & " " & ddExpenseCurrency_Ex.Selected.Value & ". Attach a PDF, JPG or PNG file.",',
         '  CountRows(attReceipt_Ex.Attachments) > 0 && !(' + TYPE_OK % "attReceipt_Ex" + '), "Attach the receipt as a PDF, JPG or PNG file.",',
-        '  CountRows(Filter(colExpenseClaims, Category = ddExpenseCategory_Ex.Selected.Value && Amount = Value(txtExpenseAmount_Ex.Text) && ExpenseDate = dpExpenseDate_Ex.SelectedDate && Status <> "Rejected" && Status <> "Cancelled")) > 0, "A claim with the same category, amount and date already exists. If it is an unsent draft, submit or cancel it under My requests.",',
+        '  CountRows(Filter(colExpenseClaims, Category = ddExpenseCategory_Ex.Selected.Value && Amount = Value(txtExpenseAmount_Ex.Text) && ExpenseDate = dpExpenseDate_Ex.SelectedDate && Status <> "Rejected" && Status <> "Cancelled")) > 0, "A claim with the same category, amount and date already exists. If it is an unsent draft, submit or cancel it in the Expense register.",',
         '  ""));',
         "If(",
         "  !IsBlank(varExpenseError),",
@@ -115,7 +115,7 @@ def cancel(T, allowed_expr, coll, label, approved_note="", upd='{Status: "Cancel
         "  " + request_action(T, "ThisItem.ItemId", "Cancel") + ";",
         "  If(",
         '    varActionResult.status = "Completed",',
-        "    UpdateIf(%s, ItemId = ThisItem.ItemId, %s);" % (coll, upd),
+        *["    UpdateIf(%s, ItemId = ThisItem.ItemId, %s);" % (c_, upd) for c_ in ([coll] if isinstance(coll, str) else coll)],
         '    Notify(%s & " was cancelled.%s", NotificationType.Success),' % (subject or '"%s " & ThisItem.Ref' % (label[0].upper() + label[1:]), approved_note),
         '    Notify("The %s was not cancelled: " & varActionResult.message, NotificationType.Warning)' % label,
         "  );",
@@ -146,7 +146,7 @@ def submit_draft(T, coll, label, upd):
         "  " + request_action(T, "ThisItem.ItemId", "Submit") + ";",
         "  If(",
         '    varActionResult.status = "Completed",',
-        "    UpdateIf(%s, ItemId = ThisItem.ItemId, %s);" % (coll, upd),
+        *["    UpdateIf(%s, ItemId = ThisItem.ItemId, %s);" % (c_, upd) for c_ in ([coll] if isinstance(coll, str) else coll)],
         '    Notify("%s " & ThisItem.Ref & " was sent to " & varManagerName & " for approval.", NotificationType.Success),' % (label[0].upper() + label[1:]),
         '    Notify("%s " & ThisItem.Ref & " was not submitted and stays a draft: " & varActionResult.message, NotificationType.Warning)' % (label[0].upper() + label[1:]),
         "  );",
@@ -156,21 +156,21 @@ def submit_draft(T, coll, label, upd):
 
 def newhire_submit():
     T = "New Hire Requests"
-    pairs = [("Title", "varRef", "v"), ("EelpEmployeeName", "Trim(txtNewHireName_Ob.Text)", "v"), ("EelpNewHireEmail", "Lower(Trim(txtNewHireEmail_Ob.Text))", "v"),
-             ("EelpJobTitle", "Trim(txtJobTitle_Ob.Text)", "v"), ("EelpDepartment", "ddDepartment_Ob.Selected.Value", "c"), ("EelpHireStartDate", "dpHireStart_Ob.SelectedDate", "v"),
+    pairs = [("Title", "varRef", "v"), ("EelpEmployeeName", "Trim(txtNewHireName_Nh.Text)", "v"), ("EelpNewHireEmail", "Lower(Trim(txtNewHireEmail_Nh.Text))", "v"),
+             ("EelpJobTitle", "Trim(txtJobTitle_Nh.Text)", "v"), ("EelpDepartment", "ddDepartment_Nh.Selected.Value", "c"), ("EelpHireStartDate", "dpHireStart_Nh.SelectedDate", "v"),
              ("EelpManagerEmail", "varUserEmail", "v"), ("EelpApproverEmail", "varManagerEmail", "v"), ("EelpRequestStatus", '"Draft"', "c"), ("EelpFlowStage", '"Not Started"', "c")]
     create = per_source(lambda s: lines("If(%s, Set(varRef, varRef & \"-\" & Text(RandBetween(10, 99))));" % Src(T, s).ref_taken("varRef"), "Set(varSavedId, %s)" % Src(T, s).saved_id(Src(T, s).new(pairs))))
-    row = lambda status: ('{ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, '
-                          'StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "%s", DecisionComment: "", ModifiedOn: Now()}' % status)
+    row = lambda status: ('{ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Nh.Text), JobTitle: Trim(txtJobTitle_Nh.Text), Department: ddDepartment_Nh.Selected.Value, '
+                          'StartDate: dpHireStart_Nh.SelectedDate, ApproverEmail: varManagerEmail, Status: "%s", DecisionComment: "", ModifiedOn: Now()}' % status)
     return lines(
         "Set(varNewHireError, If(",
         "  !varHasManager, " + NO_MANAGER + ",",
-        '  Len(Trim(txtNewHireName_Ob.Text)) < 3, "Enter the full name of the new employee.",',
-        '  !IsBlank(txtNewHireEmail_Ob.Text) && !IsMatch(Trim(txtNewHireEmail_Ob.Text), Match.Email), "Enter a valid email address or leave it empty.",',
-        '  Len(Trim(txtJobTitle_Ob.Text)) < 2, "Enter the job title.",',
-        '  IsBlank(ddDepartment_Ob.Selected.Value), "Select the department.",',
-        '  dpHireStart_Ob.SelectedDate < DateAdd(varToday, 5, TimeUnit.Days), "The start date must be at least 5 days ahead so that IT, Human Resources and Facilities can prepare.",',
-        '  CountRows(Filter(colNewHires, Status = "Draft" && Lower(EmployeeName) = Lower(Trim(txtNewHireName_Ob.Text)))) > 0, "An unsent draft for this employee exists. Submit or cancel it under My new hire requests.",',
+        '  Len(Trim(txtNewHireName_Nh.Text)) < 3, "Enter the full name of the new employee.",',
+        '  !IsBlank(txtNewHireEmail_Nh.Text) && !IsMatch(Trim(txtNewHireEmail_Nh.Text), Match.Email), "Enter a valid email address or leave it empty.",',
+        '  Len(Trim(txtJobTitle_Nh.Text)) < 2, "Enter the job title.",',
+        '  IsBlank(ddDepartment_Nh.Selected.Value), "Select the department.",',
+        '  dpHireStart_Nh.SelectedDate < DateAdd(varToday, 5, TimeUnit.Days), "The start date must be at least 5 days ahead so that IT, Human Resources and Facilities can prepare.",',
+        '  CountRows(Filter(colNewHires, Status = "Draft" && Lower(EmployeeName) = Lower(Trim(txtNewHireName_Nh.Text)))) > 0, "An unsent draft for this employee exists. Submit or cancel it in the Onboarding register, view My new hire requests.",',
         '  ""));',
         "If(",
         "  !IsBlank(varNewHireError),",
@@ -184,9 +184,10 @@ def newhire_submit():
         '      varActionResult.status = "Completed",',
         "      Collect(colNewHires, %s);" % row("Submitted"),
         '      Notify("New hire request " & varRef & " was sent to " & varManagerName & " for approval.", NotificationType.Success);',
-        "      Reset(txtNewHireName_Ob); Reset(txtNewHireEmail_Ob); Reset(txtJobTitle_Ob); Reset(ddDepartment_Ob); Reset(dpHireStart_Ob),",
+        "      Reset(txtNewHireName_Nh); Reset(txtNewHireEmail_Nh); Reset(txtJobTitle_Nh); Reset(ddDepartment_Nh); Reset(dpHireStart_Nh);",
+        "      Navigate(scrOnboarding, ScreenTransition.None),",
         "      Collect(colNewHires, %s);" % row("Draft"),
-        '      Notify("New hire request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Select Submit draft under My new hire requests to try again.", NotificationType.Warning)',
+        '      Notify("New hire request " & varRef & " was saved as a draft but not submitted: " & varActionResult.message & " Your entries are kept. Select Submit draft in the Onboarding register to try again.", NotificationType.Warning)',
         "    ),",
         '    Notify("The new hire request could not be saved. " & ' + ERR_TAIL + ', NotificationType.Error)',
         "  );",
@@ -194,35 +195,61 @@ def newhire_submit():
         ")")
 
 
-def save_task():
+def save_task(dd, colls):
+    """Task status update by the assignee or Human Resources; dd is the status dropdown in the task row."""
     T = "Onboarding Tasks"
-    write = per_source(lambda s: Src(T, s).upd("ThisItem.ItemId", [("EelpTaskState", "ddTaskStatus_Ob.Selected.Value", "c"),
-                                                                     ("EelpAuditNote", '"Status set to " & ddTaskStatus_Ob.Selected.Value & " by " & varUserEmail & " on " & Text(Now(), "yyyy-mm-dd hh:mm")', "v")]))
+    write = per_source(lambda s: Src(T, s).upd("ThisItem.ItemId", [("EelpTaskState", "%s.Selected.Value" % dd, "c"),
+                                                                     ("EelpAuditNote", '"Status set to " & %s.Selected.Value & " by " & varUserEmail & " on " & Text(Now(), "yyyy-mm-dd hh:mm")' % dd, "v")]))
     return lines("IfError(", "  " + indent(write, 2) + ";",
-                 "  UpdateIf(colTasks, ItemId = ThisItem.ItemId, {Status: ddTaskStatus_Ob.Selected.Value});",
-                 '  Notify("Task " & ThisItem.TaskName & " is now " & ddTaskStatus_Ob.Selected.Value & ".", NotificationType.Success),',
+                 *["  UpdateIf(%s, ItemId = ThisItem.ItemId, {Status: %s.Selected.Value, ModifiedOn: Now()});" % (c, dd) for c in colls],
+                 '  Notify("Task " & ThisItem.TaskName & " is now " & %s.Selected.Value & ".", NotificationType.Success),' % dd,
                  '  Notify("The task status could not be saved. " & ' + ERR_TAIL + ', NotificationType.Error)', ")")
+
+
+def bulk_complete_tasks(scope):
+    """Marks every selected task Completed; each write is checked, failures are counted and reported."""
+    T = "Onboarding Tasks"
+    write = per_source(lambda s: Src(T, s).upd("x.ItemId", [("EelpTaskState", '"Completed"', "c"),
+                                                              ("EelpAuditNote", '"Status set to Completed by " & varUserEmail & " on " & Text(Now(), "yyyy-mm-dd hh:mm") & " (bulk action)"', "v")]))
+    n = 'CountRows(Filter(colSelected, Screen = "%s"))' % scope
+    return lines(
+        "Set(varSubmitting, true);",
+        "Clear(colBulkFailed);",
+        'ForAll(Filter(colSelected, Screen = "%s") As x,' % scope,
+        "  IfError(",
+        "    " + indent(write, 4) + ";",
+        '    UpdateIf(colTasks, ItemId = x.ItemId, {Status: "Completed", ModifiedOn: Now()});',
+        '    UpdateIf(colOrgTasks, ItemId = x.ItemId, {Status: "Completed", ModifiedOn: Now()}),',
+        "    Collect(colBulkFailed, {ItemId: x.ItemId})",
+        "  )",
+        ");",
+        'Notify(If(CountRows(colBulkFailed) = 0, Text(%s) & " tasks are now Completed.", Text(CountRows(colBulkFailed)) & " of " & Text(%s) & " tasks could not be saved. Refresh and try the remaining tasks again. If the problem continues, contact the EELP Administrators group."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));' % (n, n),
+        'RemoveIf(colSelected, Screen = "%s");' % scope,
+        "Set(varSubmitting, false)")
 
 
 def assign_asset():
     T = "Asset Assignments"
-    pairs = [("Title", "varRef", "v"), ("EelpAssetTag", "ddAsset_As.Selected.AssetTag", "v"), ("EelpAssigneeEmail", "Lower(cmbAssignee_As.Selected.Mail)", "v"),
-             ("EelpAssignedDate", "dpAssigned_As.SelectedDate", "v"), ("EelpAssignmentStatus", '"Active"', "c")]
+    pairs = [("Title", "varRef", "v"), ("EelpAssetTag", "ddAsset_Af.Selected.AssetTag", "v"), ("EelpAssigneeEmail", "Lower(cmbAssignee_Af.Selected.Mail)", "v"),
+             ("EelpAssignedDate", "dpAssigned_Af.SelectedDate", "v"), ("EelpAssignmentStatus", '"Active"', "c")]
     create = per_source(lambda s: Src(T, s).new(pairs))
     return lines(
         "Set(varAssetError, If(",
-        '  IsBlank(ddAsset_As.Selected.AssetTag), "Select an available asset.",',
-        '  IsBlank(cmbAssignee_As.Selected.Mail), "Select the employee from the directory.",',
-        '  dpAssigned_As.SelectedDate > varToday, "The assignment date must not be in the future.",',
+        '  IsBlank(ddAsset_Af.Selected.AssetTag), "Select an available asset.",',
+        '  IsBlank(cmbAssignee_Af.Selected.Mail), "Select the employee from the directory.",',
+        '  dpAssigned_Af.SelectedDate > varToday, "The assignment date must not be in the future.",',
         '  ""));',
         "If(!IsBlank(varAssetError), Notify(varAssetError, NotificationType.Warning),",
         "  Set(varSubmitting, true);",
         '  Set(varRef, "AS-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));',
         "  IfError(",
         "    " + indent(create, 4) + ";",
-        "    RemoveIf(colAvailableAssets, AssetTag = ddAsset_As.Selected.AssetTag);",
-        '    Notify("Asset " & ddAsset_As.Selected.AssetTag & " is recorded as assigned to " & cmbAssignee_As.Selected.DisplayName & ". The asset register will be updated within a few minutes.", NotificationType.Success);',
-        "    Reset(ddAsset_As); Reset(cmbAssignee_As),",
+        "    RemoveIf(colAvailableAssets, AssetTag = ddAsset_Af.Selected.AssetTag);",
+        '    Collect(colAssignments, {ItemId: "", Ref: varRef, AssetTag: ddAsset_Af.Selected.AssetTag, AssigneeEmail: Lower(cmbAssignee_Af.Selected.Mail), AssignedDate: dpAssigned_Af.SelectedDate, ReturnDate: Blank(), Status: "Active", AuditNote: "", CreatedOn: Now(), ModifiedOn: Now()});',
+        '    UpdateIf(colAssets, AssetTag = ddAsset_Af.Selected.AssetTag, {Status: "Assigned"});',
+        '    Notify("Asset " & ddAsset_Af.Selected.AssetTag & " is recorded as assigned to " & cmbAssignee_Af.Selected.DisplayName & ". The asset register will be updated within a few minutes.", NotificationType.Success);',
+        "    Set(varAssetPrefill, \"\"); Reset(ddAsset_Af); Reset(cmbAssignee_Af);",
+        "    Navigate(scrAssets, ScreenTransition.None),",
         '    Notify("The assignment could not be recorded. " & ' + ERR_TAIL + ', NotificationType.Error)',
         "  );",
         "  Set(varSubmitting, false)",
@@ -232,32 +259,33 @@ def assign_asset():
 def close_assignment(status, note_expr, label, what):
     T = "Asset Assignments"
     write = per_source(lambda s: Src(T, s).upd("ThisItem.ItemId", [("EelpAssignmentStatus", '"%s"' % status, "c"), ("EelpReturnDate", "varToday", "v"), ("EelpAuditNote", note_expr, "v")]))
-    return lines("IfError(", "  " + indent(write, 2) + ";", "  RemoveIf(colActiveAssignments, ItemId = ThisItem.ItemId);",
+    return lines("IfError(", "  " + indent(write, 2) + ";", '  UpdateIf(colAssignments, ItemId = ThisItem.ItemId, {Status: "%s", ReturnDate: varToday, ModifiedOn: Now()});' % status,
                  '  Notify("Asset " & ThisItem.AssetTag & " is recorded as %s." , NotificationType.Success),' % label,
                  '  Notify("The %s could not be recorded. " & %s, NotificationType.Error)' % (what, ERR_TAIL), ")")
 
 
 def register_visitor():
     T = "Visitors"
-    pairs = [("Title", "Trim(txtVisitorName_Vs.Text)", "v"), ("EelpVisitorCompany", "Trim(txtVisitorCompany_Vs.Text)", "v"), ("EelpHostEmail", "Lower(cmbVisitorHost_Vs.Selected.Mail)", "v"),
-             ("EelpVisitDate", "dpVisitDate_Vs.SelectedDate", "v"), ("EelpVisitPurpose", "Trim(txtVisitPurpose_Vs.Text)", "v"), ("EelpPrivacyConsent", "chkPrivacy_Vs.Value", "v"),
+    pairs = [("Title", "Trim(txtVisitorName_Vf.Text)", "v"), ("EelpVisitorCompany", "Trim(txtVisitorCompany_Vf.Text)", "v"), ("EelpHostEmail", "Lower(cmbVisitorHost_Vf.Selected.Mail)", "v"),
+             ("EelpVisitDate", "dpVisitDate_Vf.SelectedDate", "v"), ("EelpVisitPurpose", "Trim(txtVisitPurpose_Vf.Text)", "v"), ("EelpPrivacyConsent", "chkPrivacy_Vf.Value", "v"),
              ("EelpVisitorStatus", '"Submitted"', "c"), ("EelpFlowStage", '"Not Started"', "c")]
     create = per_source(lambda s: "Set(varSavedId, %s)" % Src(T, s).saved_id(Src(T, s).new(pairs)))
     return lines(
         "Set(varVisitorError, If(",
-        '  Len(Trim(txtVisitorName_Vs.Text)) < 3, "Enter the visitor\'s full name.",',
-        '  IsBlank(cmbVisitorHost_Vs.Selected.Mail), "Select the host from the directory.",',
-        '  dpVisitDate_Vs.SelectedDate < varToday, "The visit date must not be in the past.",',
-        '  Len(Trim(txtVisitPurpose_Vs.Text)) < 5, "Describe the purpose of the visit.",',
-        '  !chkPrivacy_Vs.Value, "Confirm that the visitor has received the privacy notice.",',
+        '  Len(Trim(txtVisitorName_Vf.Text)) < 3, "Enter the visitor\'s full name.",',
+        '  IsBlank(cmbVisitorHost_Vf.Selected.Mail), "Select the host from the directory.",',
+        '  dpVisitDate_Vf.SelectedDate < varToday, "The visit date must not be in the past.",',
+        '  Len(Trim(txtVisitPurpose_Vf.Text)) < 5, "Describe the purpose of the visit.",',
+        '  !chkPrivacy_Vf.Value, "Confirm that the visitor has received the privacy notice.",',
         '  ""));',
         "If(!IsBlank(varVisitorError), Notify(varVisitorError, NotificationType.Warning),",
         "  Set(varSubmitting, true);",
         "  IfError(",
         "    " + indent(create, 4) + ";",
-        '    Collect(colVisitors, {ItemId: varSavedId, VisitorName: Trim(txtVisitorName_Vs.Text), Company: Trim(txtVisitorCompany_Vs.Text), HostEmail: Lower(cmbVisitorHost_Vs.Selected.Mail), VisitDate: dpVisitDate_Vs.SelectedDate, Purpose: Trim(txtVisitPurpose_Vs.Text), Status: "Submitted", BadgeNumber: "", ArrivalTime: Blank(), DepartureTime: Blank(), RegisteredBy: varUserEmail});',
-        '    Notify(If(Lower(cmbVisitorHost_Vs.Selected.Mail) = varUserEmail, "The visit is registered and confirmed.", "The visit is registered. " & cmbVisitorHost_Vs.Selected.DisplayName & " has been asked to confirm the visit."), NotificationType.Success);',
-        "    Reset(txtVisitorName_Vs); Reset(txtVisitorCompany_Vs); Reset(txtVisitPurpose_Vs); Reset(chkPrivacy_Vs),",
+        '    Collect(colVisitors, {ItemId: varSavedId, VisitorName: Trim(txtVisitorName_Vf.Text), Company: Trim(txtVisitorCompany_Vf.Text), HostEmail: Lower(cmbVisitorHost_Vf.Selected.Mail), VisitDate: dpVisitDate_Vf.SelectedDate, Purpose: Trim(txtVisitPurpose_Vf.Text), Status: "Submitted", BadgeNumber: "", ArrivalTime: Blank(), DepartureTime: Blank(), RegisteredBy: varUserEmail});',
+        '    Notify(If(Lower(cmbVisitorHost_Vf.Selected.Mail) = varUserEmail, "The visit is registered and confirmed.", "The visit is registered. " & cmbVisitorHost_Vf.Selected.DisplayName & " has been asked to confirm the visit."), NotificationType.Success);',
+        "    Reset(txtVisitorName_Vf); Reset(txtVisitorCompany_Vf); Reset(txtVisitPurpose_Vf); Reset(chkPrivacy_Vf);",
+        "    Navigate(scrVisitors, ScreenTransition.None),",
         '    Notify("The visit could not be registered. " & ' + ERR_TAIL + ', NotificationType.Error)',
         "  );",
         "  Set(varSubmitting, false)",
@@ -286,32 +314,33 @@ def visitor_move(status, extra, label):
 
 def doc_submit():
     T = "Document Approvals"
-    pairs = [("Title", "Trim(txtDocTitle_Dc.Text)", "v"), ("EelpDocumentType", "ddDocType_Dc.Selected.Value", "c"), ("EelpDepartment", "ddDocDepartment_Dc.Selected.Value", "c"),
-             ("EelpDocumentVersion", "Trim(txtDocVersion_Dc.Text)", "v"), ("EelpExpiryDate", "dpDocExpiry_Dc.SelectedDate", "v"), ("EelpSubmitterEmail", "varUserEmail", "v"),
+    pairs = [("Title", "Trim(txtDocTitle_Df.Text)", "v"), ("EelpDocumentType", "ddDocType_Df.Selected.Value", "c"), ("EelpDepartment", "ddDocDepartment_Df.Selected.Value", "c"),
+             ("EelpDocumentVersion", "Trim(txtDocVersion_Df.Text)", "v"), ("EelpExpiryDate", "dpDocExpiry_Df.SelectedDate", "v"), ("EelpSubmitterEmail", "varUserEmail", "v"),
              ("EelpApproverEmail", "varDocApprover", "v"), ("EelpApprovalStatus", '"Draft"', "c"), ("EelpRequestRef", "varRef", "v"), ("EelpFlowStage", '"Not Started"', "c")]
     create = per_source(lambda s: "Set(varSavedId, %s)" % Src(T, s).saved_id(Src(T, s).new(pairs)))
     return lines(
         "Set(varDocError, If(",
-        '  Len(Trim(txtDocTitle_Dc.Text)) < 3, "Enter the document title.",',
-        '  IsBlank(ddDocType_Dc.Selected.Value) || IsBlank(ddDocDepartment_Dc.Selected.Value), "Select the document type and the department.",',
+        '  Len(Trim(txtDocTitle_Df.Text)) < 3, "Enter the document title.",',
+        '  IsBlank(ddDocType_Df.Selected.Value) || IsBlank(ddDocDepartment_Df.Selected.Value), "Select the document type and the department.",',
         '  IsBlank(varDocApprover), "No approver is defined for this document type and department. Ask Human Resources to add a rule to the Approval Matrix.",',
         '  varDocApprover = varUserEmail, "You are the approver for this document type and department. Ask Human Resources to name another approver; self-approval is not permitted.",',
-        '  !IsMatch(Trim(txtDocVersion_Dc.Text), "^\\d+(\\.\\d+){0,2}$"), "Enter the version as a number such as 1.0 or 2.1.",',
-        '  !IsBlank(dpDocExpiry_Dc.SelectedDate) && dpDocExpiry_Dc.SelectedDate <= varToday, "The expiry date must be in the future.",',
-        '  CountRows(attDocument_Dc.Attachments) = 0, "Attach the document file.",',
-        '  !(Lower(Last(Split(First(attDocument_Dc.Attachments).Name, ".")).Value) in ["pdf", "docx", "xlsx", "pptx"]), "Attach the document as a PDF, DOCX, XLSX or PPTX file.",',
+        '  !IsMatch(Trim(txtDocVersion_Df.Text), "^\\d+(\\.\\d+){0,2}$"), "Enter the version as a number such as 1.0 or 2.1.",',
+        '  !IsBlank(dpDocExpiry_Df.SelectedDate) && dpDocExpiry_Df.SelectedDate <= varToday, "The expiry date must be in the future.",',
+        '  CountRows(attDocument_Df.Attachments) = 0, "Attach the document file.",',
+        '  !(Lower(Last(Split(First(attDocument_Df.Attachments).Name, ".")).Value) in ["pdf", "docx", "xlsx", "pptx"]), "Attach the document as a PDF, DOCX, XLSX or PPTX file.",',
         '  ""));',
         "If(!IsBlank(varDocError), Notify(varDocError, NotificationType.Warning),",
         "  Set(varSubmitting, true);",
         '  Set(varRef, "DA-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));',
         "  IfError(",
         "    " + indent(create, 4) + ";",
-        "    " + run_flow("varDocResult", "EELPSubmitDocument.Run(varSavedId, {file: {contentBytes: First(attDocument_Dc.Attachments).Value, name: First(attDocument_Dc.Attachments).Name}})", ', filename: ""') + ";",
+        "    " + run_flow("varDocResult", "EELPSubmitDocument.Run(varSavedId, {file: {contentBytes: First(attDocument_Df.Attachments).Value, name: First(attDocument_Df.Attachments).Name}})", ', filename: ""') + ";",
         "    If(",
         '      varDocResult.status = "Submitted",',
-        '      Collect(colDocuments, {ItemId: varSavedId, Title: Trim(txtDocTitle_Dc.Text), Ref: varRef, DocumentType: ddDocType_Dc.Selected.Value, Department: ddDocDepartment_Dc.Selected.Value, Version: Trim(txtDocVersion_Dc.Text), ExpiryDate: dpDocExpiry_Dc.SelectedDate, ApproverEmail: varDocApprover, Status: "Submitted", DecisionComment: "", ModifiedOn: Now()});',
-        '      Notify("The document was stored in the " & ddDocDepartment_Dc.Selected.Value & " folder as " & varDocResult.filename & " and sent to " & varDocApprover & " for approval.", NotificationType.Success);',
-        "      Reset(txtDocTitle_Dc); Reset(ddDocType_Dc); Reset(ddDocDepartment_Dc); Reset(txtDocVersion_Dc); Reset(dpDocExpiry_Dc); Reset(attDocument_Dc); Set(varDocApprover, \"\"),",
+        '      Collect(colDocuments, {ItemId: varSavedId, Title: Trim(txtDocTitle_Df.Text), Ref: varRef, DocumentType: ddDocType_Df.Selected.Value, Department: ddDocDepartment_Df.Selected.Value, Version: Trim(txtDocVersion_Df.Text), ExpiryDate: dpDocExpiry_Df.SelectedDate, ApproverEmail: varDocApprover, Status: "Submitted", DecisionComment: "", ModifiedOn: Now()});',
+        '      Notify("The document was stored in the " & ddDocDepartment_Df.Selected.Value & " folder as " & varDocResult.filename & " and sent to " & varDocApprover & " for approval.", NotificationType.Success);',
+        "      Set(varDocPrefill, Blank()); Reset(txtDocTitle_Df); Reset(ddDocType_Df); Reset(ddDocDepartment_Df); Reset(txtDocVersion_Df); Reset(dpDocExpiry_Df); Reset(attDocument_Df); Set(varDocApprover, \"\");",
+        "      Navigate(scrDocuments, ScreenTransition.None),",
         '      Notify("The document was saved as a draft and not sent: " & varDocResult.message & " Your entries are kept; correct them and submit again.", NotificationType.Warning)',
         "    ),",
         '    Notify("The document could not be submitted. " & ' + ERR_TAIL + ', NotificationType.Error)',
@@ -320,9 +349,262 @@ def doc_submit():
         ")")
 
 
+
+def bulk_checkout():
+    """Reception: records the departure of every selected visitor who is checked in; other selected rows are skipped and counted."""
+    T = "Visitors"
+    write = per_source(lambda s: Src(T, s).upd("x.ItemId", [("EelpVisitorStatus", '"Checked Out"', "c"), ("EelpDepartureTime", "Now()", "v")]))
+    sel_in = 'Filter(colSelected As sx, sx.Screen = "Vs" && !IsBlank(LookUp(colVisitors, ItemId = sx.ItemId && Status = "Checked In")))'
+    return lines(
+        "Set(varSubmitting, true);",
+        "Clear(colBulkFailed);",
+        "ClearCollect(colBulkVisitors, %s);" % sel_in,
+        'Set(varBulkSkipped, CountRows(Filter(colSelected, Screen = "Vs")) - CountRows(colBulkVisitors));',
+        "ForAll(colBulkVisitors As x,",
+        "  IfError(",
+        "    " + indent(write, 4) + ";",
+        '    UpdateIf(colVisitors, ItemId = x.ItemId, {Status: "Checked Out", DepartureTime: Now()}),',
+        "    Collect(colBulkFailed, {ItemId: x.ItemId})",
+        "  )",
+        ");",
+        'Notify("Departures recorded. Not checked in, so skipped: " & Text(varBulkSkipped) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and record the failed departures again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));',
+        'RemoveIf(colSelected, Screen = "Vs");',
+        "Set(varSubmitting, false)")
+
+
+def acknowledge(row="ThisItem"):
+    """Read-and-acknowledge of one approved document version; one Document Acknowledgements item per user and version."""
+    T = "Document Acknowledgements"
+    pairs = [("Title", "varRef", "v"), ("EelpRequestRef", "%s.Ref" % row, "v"), ("EelpDocumentVersion", "%s.Version" % row, "v"), ("EelpEmployeeEmail", "varUserEmail", "v"), ("EelpAcknowledgedOn", "Now()", "v")]
+    create = per_source(lambda s: "Set(varSavedId, %s)" % Src(T, s).saved_id(Src(T, s).new(pairs)))
+    return lines(
+        "If(",
+        '  %s.Status <> "Approved",' % row,
+        '  Notify("Only an approved document can be acknowledged. Current status: " & %s.Status & ".", NotificationType.Warning),' % row,
+        "  !IsBlank(LookUp(colAcks, DocumentRef = %s.Ref && Version = %s.Version))," % (row, row),
+        '  Notify("You already acknowledged version " & %s.Version & " of " & %s.Title & ".", NotificationType.Information),' % (row, row),
+        "  Set(varSubmitting, true);",
+        '  Set(varRef, "AK-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999)));',
+        "  IfError(",
+        "    " + indent(create, 4) + ";",
+        "    Collect(colAcks, {ItemId: varSavedId, Ref: varRef, DocumentRef: %s.Ref, Version: %s.Version, EmployeeEmail: varUserEmail, AcknowledgedOn: Now()});" % (row, row),
+        '    Notify("You acknowledged " & %s.Title & ", version " & %s.Version & ".", NotificationType.Success),' % (row, row),
+        '    Notify("The acknowledgement could not be recorded. " & ' + ERR_TAIL + ', NotificationType.Error)',
+        "  );",
+        "  Set(varSubmitting, false)",
+        ")")
+
+
+def bulk_acknowledge():
+    T = "Document Acknowledgements"
+    pairs = [("Title", '"AK-" & Text(Now(), "yyyymmdd-hhmmss") & "-" & Text(RandBetween(1000, 9999))', "v"), ("EelpRequestRef", "d.Ref", "v"), ("EelpDocumentVersion", "d.Version", "v"),
+             ("EelpEmployeeEmail", "varUserEmail", "v"), ("EelpAcknowledgedOn", "Now()", "v")]
+    create = per_source(lambda s: Src(T, s).new(pairs))
+    pending = ('Filter(If(varIsHr || varIsAdministrator, colOrgDocuments, colDocuments) As dd, dd.Status = "Approved" && !IsBlank(LookUp(colSelected, Screen = "Dc" && ItemId = dd.ItemId)) '
+            '&& IsBlank(LookUp(colAcks, DocumentRef = dd.Ref && Version = dd.Version)))')
+    return lines(
+        "Set(varSubmitting, true);",
+        "Clear(colBulkFailed);",
+        "ClearCollect(colBulkDocuments, %s);" % pending,
+        "ForAll(colBulkDocuments As d,",
+        "  IfError(",
+        "    " + indent(create, 4) + ";",
+        "    Collect(colAcks, {ItemId: \"\", Ref: \"\", DocumentRef: d.Ref, Version: d.Version, EmployeeEmail: varUserEmail, AcknowledgedOn: Now()}),",
+        "    Collect(colBulkFailed, {ItemId: d.ItemId})",
+        "  )",
+        ");",
+        'Notify(If(CountRows(colBulkFailed) = 0, Text(CountRows(colBulkDocuments)) & " documents are acknowledged. Documents that are not approved or already acknowledged were skipped.", Text(CountRows(colBulkFailed)) & " acknowledgements could not be recorded. Refresh and try again."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));',
+        'RemoveIf(colSelected, Screen = "Dc");',
+        "Set(varSubmitting, false)")
+
+
+def mail_selected(scope, subject):
+    return ('Launch("mailto:" & Concat(Distinct(Filter(colSelected, Screen = "%s" && !IsBlank(Email)), Email), Value, ";") & "?subject=" & EncodeUrl("%s " & '
+            'Concat(Filter(colSelected, Screen = "%s"), Ref, ", ")))' % (scope, subject, scope))
+
+
+# ------------------------------------------------------------------ derived values used by grids, panels and the record detail
+def dt(d):
+    """Date to date-time at midnight, so the timeline sorts dates and date-times together."""
+    return "DateTime(Year(%s), Month(%s), Day(%s), 0, 0, 0)" % (d, d, d)
+
+
+def sla(r):
+    return ('If(%s.Status <> "Submitted", %s.Status, %s.DueDate < varToday, "Overdue", %s.DueDate = varToday, "Due today", '
+            '%s.DueDate <= DateAdd(varToday, 2, TimeUnit.Days), "Due soon", "On track")' % ((r,) * 5))
+
+
+def expiry(r):
+    return ('If(IsBlank(%s.ExpiryDate), "No expiry", %s.ExpiryDate < varToday, "Expired", %s.ExpiryDate <= DateAdd(varToday, 30, TimeUnit.Days), "Expiring", "Valid")' % ((r,) * 3))
+
+
+PHASES = ["Preboarding", "Day 1", "Week 1", "First 30 days", "Days 31 to 90"]
+
+
+def phase(r):
+    """Journey phase of a new hire: approval states, then preboarding until the start date, then the first 90 days."""
+    d = "DateDiff(%s.StartDate, varToday, TimeUnit.Days)" % r
+    return ('If(%s.Status = "Completed", "Completed", %s.Status <> "Approved", %s.Status, %s.StartDate > varToday, "Preboarding", %s = 0, "Day 1", %s < 7, "Week 1", '
+            '%s < 30, "First 30 days", %s < 90, "Days 31 to 90", "Beyond 90 days")' % (r, r, r, r, d, d, d, d))
+
+
+TASK_PHASES = ["Preboarding", "Day 1", "Week 1", "First 30 days", "Days 31 to 60", "Days 61 to 90"]
+
+
+def task_phase(t, start):
+    d = "DateDiff(%s, %s.DueDate, TimeUnit.Days)" % (start, t)
+    return ('If(IsBlank(%s.DueDate), "Preboarding", %s < 0, "Preboarding", %s = 0, "Day 1", %s < 7, "Week 1", %s < 30, "First 30 days", %s < 60, "Days 31 to 60", "Days 61 to 90")' % (t, d, d, d, d, d))
+
+
+QUEUE_OF = 'If(varIsHr || varIsAdministrator, Filter(colQueueAll, Ref = rec.Ref), Filter(colApprovals, Ref = rec.Ref))'
+QUEUE_EVENTS = ('ForAll(%s As q, {When: q.CreatedOn, Event: q.Stage & " approval: " & q.Status, Actor: q.ApproverEmail, Detail: "Due " & Text(q.DueDate, %s) & ". " & q.Summary})' % (QUEUE_OF, DATE))
+QUEUE_RELATED = 'ForAll(%s As q, {Label: q.Stage & " approval task " & q.QueueRef, Detail: "Approver " & q.ApproverEmail & ", due " & Text(q.DueDate, %s), Status: q.Status})' % (QUEUE_OF, DATE)
+AUDIT_EVENTS = ('ForAll(Filter(Split(Coalesce(rec.AuditNote, ""), ". "), !IsBlank(Trim(ThisRecord.Value))) As n, {When: rec.ModifiedOn, Event: "Processing note", Actor: "EELP automation", Detail: n.Value})')
+
+
+def _event(when, event, actor, detail):
+    return "{When: %s, Event: %s, Actor: %s, Detail: %s}" % (when, event, actor, detail)
+
+
+def _fields(rows):
+    return "Table(%s)" % ", ".join('{Section: "%s", Label: "%s", Value: %s}' % (sec, lab, val) for sec, lab, val in rows)
+
+
+def open_record(module, row="ThisItem"):
+    """Record detail: varRecord (header), colRecordFields (Details tab), colTimeline (audit timeline), colRelated (Related tab).
+    Every module opens the same screen scrRecord; Back returns to the list."""
+    R = RECORDS[module]
+    ev = ["Filter(Table(%s), !IsBlank(When))" % ", ".join(_event(*e) for e in R["events"])] + R.get("more_events", [])
+    return lines(
+        "With({rec: %s}," % row,
+        '  Set(varRecord, {Module: "%s", Ref: %s, Title: %s, Subtitle: %s, Status: %s, NextStep: %s, ListScreen: "%s"});' % (module, R["ref"], R["title"], R["subtitle"], R["status"], R["next"], R["list"]),
+        "  ClearCollect(colRecordFields, %s);" % _fields(R["fields"]),
+        "  ClearCollect(colTimeline, %s);" % ", ".join(ev),
+        "  ClearCollect(colRelated, %s)" % (", ".join(R["related"]) if R["related"] else 'Table({Label: "No related records", Detail: "", Status: ""})'),
+        ");",
+        'Set(varTab_Rd, "Overview");',
+        "Navigate(scrRecord, ScreenTransition.None)")
+
+
+T_ = lambda x: 'Coalesce(Text(%s), "")' % x
+D_ = lambda x: 'If(IsBlank(%s), "", Text(%s, %s))' % (x, x, DATE)
+DT_ = lambda x: 'If(IsBlank(%s), "", Text(%s, %s))' % (x, x, DATETIME)
+NEXT_REQUEST = ('Switch(rec.Status, "Draft", "Submit the draft or cancel it from the register.", "Submitted", "Waiting for a decision. Approvers decide in Microsoft Approvals.", '
+                '"Approved", "Approved. Follow-up processing is done by EELP.", "Rejected", "Not approved. The decision comment states the reason.", '
+                '"Error", "Processing stopped. The audit note states the cause; the EELP Administrators group resolves it.", "No action is needed.")')
+RECORDS = {
+    "Leave": dict(list="Le", ref="rec.Ref", title='rec.LeaveType & " leave"', subtitle='Text(rec.StartDate, %s) & " to " & Text(rec.EndDate, %s) & ", " & Text(rec.Days) & " working days"' % (DATE, DATE),
+                  status="rec.Status", next=NEXT_REQUEST,
+                  fields=[("Request", "Reference", "rec.Ref"), ("Request", "Employee", "rec.Owner"), ("Request", "Leave type", "rec.LeaveType"), ("Request", "Start date", D_("rec.StartDate")),
+                          ("Request", "End date", D_("rec.EndDate")), ("Request", "Working days", T_("rec.Days")), ("Request", "Reason", T_("rec.Reason")),
+                          ("Decision", "Approver", T_("rec.ManagerEmail")), ("Decision", "Status", "rec.Status"), ("Decision", "Processing stage", T_("rec.Stage")),
+                          ("Decision", "Decision by", T_("rec.DecisionBy")), ("Decision", "Decision on", DT_("rec.DecisionOn")), ("Decision", "Decision comment", T_("rec.DecisionComment")),
+                          ("Audit", "Created on", DT_("rec.CreatedOn")), ("Audit", "Last changed", DT_("rec.ModifiedOn")), ("Audit", "Audit note", T_("rec.AuditNote"))],
+                  events=[("rec.CreatedOn", '"Request created"', "rec.Owner", '"Draft saved by the employee"'),
+                          ("rec.DecisionOn", '"Decision: " & rec.Status', "rec.DecisionBy", 'Coalesce(rec.DecisionComment, "")'),
+                          ("rec.ModifiedOn", '"Last change"', '""', '"Status " & rec.Status & ", stage " & rec.Stage')],
+                  more_events=[QUEUE_EVENTS, AUDIT_EVENTS],
+                  related=[QUEUE_RELATED, 'ForAll(Filter(colBalanceExceptions, RequestRef = rec.Ref) As b, {Label: "Balance transaction " & b.Ref, Detail: b.TransactionType & " of " & Text(b.Days) & " days. " & b.AuditNote, Status: b.Status})']),
+    "Expense": dict(list="Ec", ref="rec.Ref", title='rec.Category & " expense, " & ' + money("rec.Amount", "rec.CurrencyCode"), subtitle='"Expense date " & Text(rec.ExpenseDate, %s)' % DATE,
+                    status="rec.Status", next=NEXT_REQUEST,
+                    fields=[("Claim", "Reference", "rec.Ref"), ("Claim", "Employee", "rec.Owner"), ("Claim", "Category", "rec.Category"), ("Claim", "Amount", money("rec.Amount", "rec.CurrencyCode")),
+                            ("Claim", "Expense date", D_("rec.ExpenseDate")), ("Claim", "Business justification", T_("rec.Notes")), ("Decision", "Approver", T_("rec.ManagerEmail")),
+                            ("Decision", "Status", "rec.Status"), ("Decision", "Processing stage", T_("rec.Stage")), ("Decision", "Decision by", T_("rec.DecisionBy")),
+                            ("Decision", "Decision on", DT_("rec.DecisionOn")), ("Decision", "Decision comment", T_("rec.DecisionComment")),
+                            ("Audit", "Created on", DT_("rec.CreatedOn")), ("Audit", "Last changed", DT_("rec.ModifiedOn")), ("Audit", "Audit note", T_("rec.AuditNote"))],
+                    events=[("rec.CreatedOn", '"Claim created"', "rec.Owner", '"Draft saved by the employee"'),
+                            ("rec.DecisionOn", '"Decision: " & rec.Status', "rec.DecisionBy", 'Coalesce(rec.DecisionComment, "")'),
+                            ("rec.ModifiedOn", '"Last change"', '""', '"Status " & rec.Status & ", stage " & rec.Stage')],
+                    more_events=[QUEUE_EVENTS, AUDIT_EVENTS], related=[QUEUE_RELATED]),
+    "Onboarding": dict(list="Ob", ref="rec.Ref", title="rec.EmployeeName", subtitle='rec.JobTitle & ", " & rec.Department & ", starts " & Text(rec.StartDate, %s)' % DATE,
+                       status="rec.Status", next=NEXT_REQUEST,
+                       fields=[("New hire", "Reference", "rec.Ref"), ("New hire", "Employee name", "rec.EmployeeName"), ("New hire", "Email", T_("rec.NewHireEmail")),
+                               ("New hire", "Job title", "rec.JobTitle"), ("New hire", "Department", "rec.Department"), ("New hire", "Start date", D_("rec.StartDate")),
+                               ("New hire", "Journey phase", phase("rec")), ("Decision", "Hiring manager", "rec.Owner"), ("Decision", "Approver", T_("rec.ApproverEmail")),
+                               ("Decision", "Status", "rec.Status"), ("Decision", "Decision by", T_("rec.DecisionBy")), ("Decision", "Decision on", DT_("rec.DecisionOn")),
+                               ("Decision", "Approval comment", T_("rec.DecisionComment")), ("Audit", "Created on", DT_("rec.CreatedOn")), ("Audit", "Last changed", DT_("rec.ModifiedOn"))],
+                       events=[("rec.CreatedOn", '"Request created"', "rec.Owner", '"Draft saved by the hiring manager"'),
+                               ("rec.DecisionOn", '"Decision: " & rec.Status', "rec.DecisionBy", 'Coalesce(rec.DecisionComment, "")'),
+                               (dt("rec.StartDate"), '"Start date"', "rec.EmployeeName", 'rec.JobTitle & ", " & rec.Department')],
+                       more_events=[QUEUE_EVENTS, AUDIT_EVENTS,
+                                    'ForAll(Filter(If(varIsHr || varIsAdministrator, colOrgTasks, colTasks), RequestRef = rec.Ref && Status = "Completed") As t, {When: t.ModifiedOn, Event: "Task completed: " & t.TaskName, Actor: t.AssignedTo, Detail: t.Category})'],
+                       related=['ForAll(Filter(If(varIsHr || varIsAdministrator, colOrgTasks, colTasks), RequestRef = rec.Ref) As t, {Label: t.TaskName, Detail: t.Category & ", " & t.AssignedTo & ", due " & Text(t.DueDate, %s), Status: t.Status})' % DATE, QUEUE_RELATED]),
+    "Task": dict(list="Ob", ref="rec.RequestRef", title="rec.TaskName", subtitle='rec.Category & " task for " & rec.RequestRef', status="rec.Status",
+                 next='Switch(rec.Status, "Blocked", "Blocked. State the cause in the task and contact Human Resources.", "Completed", "Completed.", "Cancelled", "Cancelled.", "Update the status when the work is done.")',
+                 fields=[("Task", "Task", "rec.TaskName"), ("Task", "New hire request", "rec.RequestRef"), ("Task", "Owner team", "rec.Category"), ("Task", "Assigned to", "rec.AssignedTo"),
+                         ("Task", "Due date", D_("rec.DueDate")), ("Task", "Status", "rec.Status"), ("Audit", "Last changed", DT_("rec.ModifiedOn")), ("Audit", "Audit note", T_("rec.AuditNote"))],
+                 events=[("rec.ModifiedOn", '"Last change"', "rec.AssignedTo", '"Status " & rec.Status')], more_events=[AUDIT_EVENTS],
+                 related=['ForAll(Filter(If(varIsHr || varIsAdministrator, colOrgNewHires, colNewHires), Ref = rec.RequestRef) As h, {Label: h.EmployeeName & ", " & h.JobTitle, Detail: "Starts " & Text(h.StartDate, %s), Status: h.Status})' % DATE]),
+    "Asset": dict(list="As", ref="rec.AssetTag", title='rec.AssetName & " (" & rec.AssetTag & ")"', subtitle='rec.Category & ", serial " & Coalesce(rec.SerialNumber, "not recorded")', status="rec.Status",
+                  next='Switch(rec.Status, "Available", "Available for assignment.", "Assigned", "Assigned. Record the return when the asset comes back.", "Maintenance", "In maintenance.", "Retired.")',
+                  fields=[("Asset", "Asset tag", "rec.AssetTag"), ("Asset", "Name", "rec.AssetName"), ("Asset", "Category", "rec.Category"), ("Asset", "Serial number", T_("rec.SerialNumber")),
+                          ("Asset", "Status", "rec.Status"), ("Purchase", "Purchase date", D_("rec.PurchaseDate")),
+                          ("Purchase", "Purchase cost", 'If(IsBlank(rec.PurchaseCost), "", %s)' % money("rec.PurchaseCost", "rec.CurrencyCode")),
+                          ("Audit", "Created on", DT_("rec.CreatedOn")), ("Audit", "Last changed", DT_("rec.ModifiedOn"))],
+                  events=[("rec.CreatedOn", '"Asset registered"', '""', 'rec.Category'), ("rec.ModifiedOn", '"Last change"', '""', '"Status " & rec.Status')],
+                  more_events=['ForAll(Filter(colAssignments, AssetTag = rec.AssetTag) As a, {When: %s, Event: "Assigned to " & a.AssigneeEmail, Actor: "EELP Administrators", Detail: a.Ref})' % dt("a.AssignedDate"),
+                               'ForAll(Filter(colAssignments, AssetTag = rec.AssetTag && !IsBlank(ReturnDate)) As a, {When: %s, Event: a.Status & " by " & a.AssigneeEmail, Actor: "EELP Administrators", Detail: Coalesce(a.AuditNote, "")})' % dt("a.ReturnDate")],
+                  related=['ForAll(Filter(colAssignments, AssetTag = rec.AssetTag) As a, {Label: a.Ref & ", " & a.AssigneeEmail, Detail: Text(a.AssignedDate, %s) & If(IsBlank(a.ReturnDate), " to today", " to " & Text(a.ReturnDate, %s)), Status: a.Status})' % (DATE, DATE)]),
+    "Assignment": dict(list="As", ref="rec.AssetTag", title='rec.AssetName & " (" & rec.AssetTag & ")"', subtitle='rec.Category & ", serial " & Coalesce(rec.SerialNumber, "not recorded")', status="rec.Status",
+                       next='If(rec.Status = "Active", "Assigned to you. Return it to IT when you no longer need it.", "Closed.")',
+                       fields=[("Assignment", "Asset tag", "rec.AssetTag"), ("Assignment", "Name", "rec.AssetName"), ("Assignment", "Category", "rec.Category"),
+                               ("Assignment", "Serial number", T_("rec.SerialNumber")), ("Assignment", "Assigned date", D_("rec.AssignedDate")), ("Assignment", "Return date", D_("rec.ReturnDate")),
+                               ("Assignment", "Status", "rec.Status")],
+                       events=[(dt("rec.AssignedDate"), '"Assigned to you"', '"EELP Administrators"', "rec.AssetTag")],
+                       more_events=['Filter(Table({When: If(IsBlank(rec.ReturnDate), Blank(), %s), Event: rec.Status, Actor: "EELP Administrators", Detail: rec.AssetTag}), !IsBlank(When))' % dt("rec.ReturnDate")],
+                       related=[]),
+    "Visitor": dict(list="Vs", ref="rec.ItemId", title="rec.VisitorName", subtitle='Coalesce(rec.Company, "No company") & ", " & Text(rec.VisitDate, %s)' % DATE, status="rec.Status",
+                    next='Switch(rec.Status, "Submitted", "Waiting for the host to confirm the visit.", "Expected", "Expected. Reception records the arrival with a badge number.", "Checked In", "On site. Reception records the departure.", "No action is needed.")',
+                    fields=[("Visit", "Visitor", "rec.VisitorName"), ("Visit", "Company", T_("rec.Company")), ("Visit", "Host", "rec.HostEmail"), ("Visit", "Visit date", D_("rec.VisitDate")),
+                            ("Visit", "Purpose", T_("rec.Purpose")), ("Visit", "Status", "rec.Status"), ("Reception", "Badge number", T_("rec.BadgeNumber")),
+                            ("Reception", "Arrival", DT_("rec.ArrivalTime")), ("Reception", "Departure", DT_("rec.DepartureTime")), ("Audit", "Registered by", "rec.RegisteredBy"),
+                            ("Audit", "Host decision by", T_("rec.DecisionBy")), ("Audit", "Host decision on", DT_("rec.DecisionOn")), ("Audit", "Created on", DT_("rec.CreatedOn"))],
+                    events=[("rec.CreatedOn", '"Visit registered"', "rec.RegisteredBy", 'rec.Purpose'), ("rec.DecisionOn", '"Host decision"', "rec.DecisionBy", "rec.Status"),
+                            ("rec.ArrivalTime", '"Arrived"', '"Reception"', '"Badge " & rec.BadgeNumber'), ("rec.DepartureTime", '"Departed"', '"Reception"', '""')],
+                    more_events=[AUDIT_EVENTS], related=[]),
+    "Document": dict(list="Dc", ref="rec.Ref", title="rec.Title", subtitle='rec.DocumentType & ", " & rec.Department & ", version " & rec.Version', status="rec.Status",
+                     next='Switch(rec.Status, "Submitted", "Waiting for the decision of " & rec.ApproverEmail & ".", "Approved", If(%s = "Valid" || %s = "No expiry", "Approved and in force.", "Approved; review is due. Submit a new version."), "Rejected", "Not approved. Submit a corrected version.", "No action is needed.")' % (expiry("rec"), expiry("rec")),
+                     fields=[("Document", "Reference", "rec.Ref"), ("Document", "Title", "rec.Title"), ("Document", "Document type", "rec.DocumentType"), ("Document", "Department", "rec.Department"),
+                             ("Document", "Version", "rec.Version"), ("Document", "Expiry date", D_("rec.ExpiryDate")), ("Document", "Expiry status", expiry("rec")),
+                             ("Decision", "Submitted by", "rec.Owner"), ("Decision", "Approver", T_("rec.ApproverEmail")), ("Decision", "Status", "rec.Status"),
+                             ("Decision", "Decision by", T_("rec.DecisionBy")), ("Decision", "Decision on", DT_("rec.DecisionOn")), ("Decision", "Approval comment", T_("rec.DecisionComment")),
+                             ("Acknowledgement", "Your acknowledgement", 'If(IsBlank(LookUp(colAcks, DocumentRef = rec.Ref && Version = rec.Version)), "Not acknowledged", "Acknowledged on " & Text(LookUp(colAcks, DocumentRef = rec.Ref && Version = rec.Version).AcknowledgedOn, %s))' % DATETIME),
+                             ("Acknowledgement", "Acknowledgements recorded", 'If(varIsHr || varIsAdministrator, Text(CountRows(Filter(colOrgAcks, DocumentRef = rec.Ref && Version = rec.Version))), "Visible to Human Resources")'),
+                             ("Audit", "Created on", DT_("rec.CreatedOn")), ("Audit", "Last changed", DT_("rec.ModifiedOn"))],
+                     events=[("rec.CreatedOn", '"Document created"', "rec.Owner", '"Version " & rec.Version'),
+                             ("If(IsBlank(rec.SubmittedDate), Blank(), %s)" % dt("rec.SubmittedDate"), '"Submitted for approval"', "rec.Owner", "rec.ApproverEmail"),
+                             ("rec.DecisionOn", '"Decision: " & rec.Status', "rec.DecisionBy", 'Coalesce(rec.DecisionComment, "")')],
+                     more_events=[QUEUE_EVENTS, AUDIT_EVENTS,
+                                  'ForAll(Filter(If(varIsHr || varIsAdministrator, colOrgAcks, colAcks), DocumentRef = rec.Ref) As k, {When: k.AcknowledgedOn, Event: "Acknowledged version " & k.Version, Actor: k.EmployeeEmail, Detail: k.Ref})'],
+                     related=['ForAll(Filter(If(varIsHr || varIsAdministrator, colOrgDocuments, colDocuments), Title = rec.Title) As v, {Label: "Version " & v.Version & ", " & v.Ref, Detail: "Changed " & Text(v.ModifiedOn, %s) & ", expiry " & If(IsBlank(v.ExpiryDate), "none", Text(v.ExpiryDate, %s)), Status: v.Status})' % (DATE, DATE)]),
+    "Approval": dict(list="Ap", ref="rec.Ref", title='rec.Module & " " & rec.Ref', subtitle='rec.Stage & " decision for " & rec.SubmitterEmail', status=sla("rec"),
+                     next='If(rec.Status = "Submitted", "Decide in Microsoft Approvals (Outlook, Teams or Open Microsoft Approvals). To reject, enter the reason in the comment: EELP stores it as the decision comment and sends it to the requester.", "Closed: " & rec.Status & ".")',
+                     fields=[("Task", "Request reference", "rec.Ref"), ("Task", "Module", "rec.Module"), ("Task", "Stage", "rec.Stage"), ("Task", "Submitted by", "rec.SubmitterEmail"),
+                             ("Task", "Approver", "rec.ApproverEmail"), ("Task", "Summary", T_("rec.Summary")), ("Service level", "Escalates on", D_("rec.DueDate")), ("Service level", "Service level", sla("rec")),
+                             ("Service level", "Status", "rec.Status"), ("Audit", "Created on", DT_("rec.CreatedOn")), ("Audit", "Last changed", DT_("rec.ModifiedOn"))],
+                     events=[("rec.CreatedOn", 'rec.Stage & " approval requested"', "rec.SubmitterEmail", "rec.Summary"), ("rec.ModifiedOn", '"Last change"', "rec.ApproverEmail", '"Status " & rec.Status')],
+                     more_events=[QUEUE_EVENTS], related=[QUEUE_RELATED]),
+}
+
+
 def nav_table():
-    nav = ",\n".join('  {Key: "%s", Label: "%s", Icon: %s, Primary: %s, Show: %s}' % (k, l, M(ic), "true" if p else "false", v) for k, l, ic, _, v, p in NAV)
-    return "ClearCollect(colNavItems, Filter(Table(\n%s\n), Show))" % nav
+    rows, prev = [], None
+    for k, l, ic, _, v, p, sec in NAV:
+        m = ICONS[ic][0]
+        rows.append('  {Key: "%s", Label: "%s", Section: "%s", SectionStart: %s, Icon: %s, IconDark: %s, Primary: %s, Show: %s}' % (
+            k, l, sec, "true" if sec != prev else "false", m, dark(m), "true" if p else "false", v))
+        prev = sec
+    return "ClearCollect(colNavItems, Filter(Table(\n%s\n), Show))" % ",\n".join(rows)
+
+
+def views_table():
+    rows = ['  {Screen: "%s", Label: "%s", Show: %s}' % (s, lab, gate) for s, vs in VIEWS.items() for lab, gate in vs]
+    return "ClearCollect(colViews, Filter(Table(\n%s\n), Show))" % ",\n".join(rows)
+
+
+def persona_block():
+    return lines('ClearCollect(colPersonas, Filter(Table({Value: "Employee", Show: true}, {Value: "Manager", Show: varIsManager}, {Value: "Human Resources", Show: varIsHr}), Show));',
+                 'Set(varPersona, If(varIsHr, "Human Resources", varIsManager, "Manager", "Employee"))')
 
 
 CONTEXT_ERROR = ('"EELP could not confirm your group membership, so the screens for managers, Human Resources, Finance and administrators are hidden and default settings are in use. '
@@ -348,8 +630,10 @@ def context_block():
 
 
 def reload_formula():
-    """Refresh: retries EELP Get User Context while the roles are unconfirmed, rebuilds the navigation, then reloads the collections."""
-    return lines("If(", "  !varContextLoaded,", "  " + indent(context_block(), 2) + ";", "  " + indent(nav_table(), 2), ");",
+    """Refresh: retries EELP Get User Context while the roles are unconfirmed, rebuilds navigation, views and personas, then reloads the collections."""
+    return lines("Set(varToday, Today());",
+                 "If(", "  !varContextLoaded,", "  " + indent(context_block(), 2) + ";", "  " + indent(nav_table(), 2) + ";", "  " + indent(views_table(), 2) + ";",
+                 "  " + indent(persona_block(), 2), ");",
                  load_block() + ";",
                  'If(IsBlank(varLoadError), Notify(If(varContextLoaded, "Your data is up to date.", "Your data is up to date, but your EELP roles are still unconfirmed."), If(varContextLoaded, NotificationType.Success, NotificationType.Warning)))')
 
@@ -359,9 +643,12 @@ def onstart():
             ["// 1. Data source: %s. This build has no data source switch." % sel("", "SharePoint Online", "Microsoft Dataverse")]
     return lines(*first,
                  "// 2. Responsive breakpoints (pixels).", "Set(varBreakpointPhone, %d);" % BP_PHONE, "Set(varBreakpointTablet, %d);" % BP_TABLET,
-                 "// 3. Fluent design tokens: 4 px spacing grid and one accent colour.",
-                 "Set(varSpacing, {XS: 4, S: 8, M: 12, L: 16, XL: 24});",
-                 'Set(varTheme, {Accent: ColorValue("#0F6CBD"), AccentHover: ColorValue("#115EA3"), AccentPressed: ColorValue("#0C3B5E"), Text: ColorValue("#242424"), Subtle: ColorValue("#616161"), Surface: ColorValue("#FFFFFF"), Background: ColorValue("#F5F5F5"), Stroke: ColorValue("#E0E0E0"), StrokeAccessible: ColorValue("#616161"), Danger: ColorValue("#B10E1C"), Success: ColorValue("#107C10"), Warning: ColorValue("#BC4B09"), Radius: 8, RadiusSmall: 4});',
+                 "// 3. Fluent design tokens (app/theme/fluent-tokens.json): 4 px spacing grid, day and night themes.",
+                 "Set(varSpacing, {%s});" % ", ".join("%s: %d" % x for x in SPACING),
+                 "Set(varThemeLight, %s);" % theme_record(LIGHT),
+                 "Set(varThemeDark, %s);" % theme_record(DARKT),
+                 "Set(varDark, false);",
+                 "Set(varTheme, varThemeLight);",
                  "// 4. Signed-in user and directory manager (read-only approver; never typed by the user).",
                  "Set(varUserEmail, Lower(User().Email));", "Set(varUserName, User().FullName);", "Set(varToday, Today());",
                  'Set(varManager, IfError(Office365Users.ManagerV2(varUserEmail), Blank()));',
@@ -372,9 +659,13 @@ def onstart():
                  "//    An error or an empty result grants no role; Home shows varContextError and Refresh retries the flow.",
                  context_block() + ";",
                  "Set(varVisitorRetentionDays, 30);",
-                 'Set(varActiveScreen, "Home");', "Set(varSubmitting, false);",
+                 'Set(varActiveScreen, "Home");', "Set(varSubmitting, false);", "Set(varPanelOpen, false);", "Set(varDrill, Blank());",
                  'Set(varLeaveError, ""); Set(varExpenseError, ""); Set(varNewHireError, ""); Set(varAssetError, ""); Set(varVisitorError, ""); Set(varDocError, "");',
-                 "// 6. Navigation: screens a user may not use are not listed.",
+                 'Set(varAssetPrefill, ""); Set(varDocPrefill, Blank()); Set(varHire, Blank()); Set(varRecord, Blank());',
+                 "Clear(colSelected);",
+                 "// 6. Navigation, saved views and role-based home: screens and views a user may not use are not listed.",
                  nav_table() + ";",
+                 views_table() + ";",
+                 persona_block() + ";",
                  "// 7. Load collections (identical to the Refresh action).",
                  load_block())

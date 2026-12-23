@@ -1,4 +1,4 @@
-# Runs the EELP validator and the flow simulator on every push and pull request.
+# Runs the EELP validator, the flow simulator and the app persona simulator on every push and pull request.
 # No secrets and no tenant access: both run offline against the repository.
 name: validate
 
@@ -21,5 +21,7 @@ jobs:
           python-version: "3.11"
       - name: Flow simulator (every scenario in flow/test-cases.json)
         run: python tests/run_flow_scenarios.py
+      - name: App persona simulator (every persona in tests/app_scenarios.json)
+        run: python tests/app_scenarios.py
       - name: Validator (regenerates into a temporary folder and compares, then runs every check)
         run: python tests/validate.py

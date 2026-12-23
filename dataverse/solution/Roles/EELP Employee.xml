@@ -8,6 +8,10 @@
     <RolePrivilege name="prvReadeelp_asset" level="Global" />
     <RolePrivilege name="prvAppendToeelp_asset" level="Global" />
     <RolePrivilege name="prvReadeelp_assetassignment" level="Basic" />
+    <RolePrivilege name="prvCreateeelp_documentacknowledgement" level="Basic" />
+    <RolePrivilege name="prvReadeelp_documentacknowledgement" level="Basic" />
+    <RolePrivilege name="prvAppendeelp_documentacknowledgement" level="Basic" />
+    <RolePrivilege name="prvAppendToeelp_documentacknowledgement" level="Basic" />
     <RolePrivilege name="prvCreateeelp_documentapproval" level="Basic" />
     <RolePrivilege name="prvReadeelp_documentapproval" level="Basic" />
     <RolePrivilege name="prvAppendeelp_documentapproval" level="Basic" />

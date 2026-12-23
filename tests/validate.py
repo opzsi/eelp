@@ -951,8 +951,9 @@ except KeyError as e:
 # ================================================================== 5. app specifications
 SPECS = {"ALL": "app-spec.md", "SP": "app-spec-sharepoint.md", "DV": "app-spec-dataverse.md"}
 CONTROL_RE = re.compile(r"\b((?:con|gal|lbl|txt|dd|dp|rdo|btn|ico|cmb|chk|att)[A-Z][A-Za-z0-9]*_[A-Z][a-z])\b")
-REQUIRED_SCREENS = ["scrHome", "scrDashboard", "scrNewLeave", "scrMyRequests", "scrExpense", "scrManagerApprovals", "scrOnboarding", "scrAssets", "scrVisitors", "scrDocuments", "scrAdminDiagnostics"]
-SYSTEM_QUOTED = {"Modified On", "Created By", "Primary Email"}  # system columns: modified date, item author, author mailbox (Dataverse user)
+REQUIRED_SCREENS = ["scrHome", "scrMyWork", "scrManagerApprovals", "scrDashboard", "scrLeave", "scrNewLeave", "scrExpenses", "scrExpense", "scrOnboarding", "scrNewHire", "scrJourney",
+                    "scrAssets", "scrAssetForm", "scrVisitors", "scrVisitorForm", "scrDocuments", "scrDocumentForm", "scrRecord", "scrAdminDiagnostics"]
+SYSTEM_QUOTED = {"Modified On", "Created On", "Created By", "Primary Email"}  # system columns: modified and created date, item author, author mailbox (Dataverse user)
 enum_re = re.compile(r"^[A-Z][A-Za-z ]+ \(EELP [A-Za-z ]+\)$")
 
 
@@ -1006,7 +1007,7 @@ for mode, fn in SPECS.items():
     if mode == "DV" and re.search(r"sharepoint", spec, re.I):
         err("%s mentions SharePoint %d time(s); the Dataverse build must have none." % (tag, len(re.findall(r"sharepoint", spec, re.I))))
     blocks = re.findall(r"```powerfx\n(.*?)\n```", spec, re.S)
-    screens = re.findall(r"^### 8\.\d+ (.+?) \(`(scr\w+)`\)", spec, re.M)
+    screens = re.findall(r"^### 9\.\d+ (.+?) \(`(scr\w+)`\)", spec, re.M)
     sn = {s for _, s in screens}
     for need in REQUIRED_SCREENS:
         if need not in sn:
@@ -1085,14 +1086,14 @@ for mode, fn in SPECS.items():
             err("%s: %s is written from '%s'; approvers come only from the directory or the approval matrix." % (tag, m.group(1), m.group(2).strip()))
     if "Office365Users.ManagerV2(varUserEmail)" not in onstart:
         err("%s: the manager must be resolved with Office365Users.ManagerV2 in App.OnStart." % tag)
-    for key in ("btnLeaveSubmit_Lv", "btnExpenseSubmit_Ex", "btnNewHireSubmit_Ob"):
+    for key in ("btnLeaveSubmit_Lv", "btnExpenseSubmit_Ex", "btnNewHireSubmit_Nh"):
         blk = re.search(r"#### `%s` \(Button\)(.*?)(?=\n#### )" % key, spec, re.S)
         if not blk or "!varHasManager" not in blk.group(1) or "varHrMailbox" not in blk.group(1):
             err("%s: %s must block submission without a directory manager and name the Human Resources mailbox." % (tag, key))
     if "varContext.hrmailbox" not in onstart:
         err("%s: the Human Resources mailbox must come from the eelp_HumanResourcesMailbox environment variable through EELPGetUserContext." % tag)
     # attachments
-    for att in ("attLeave_Lv", "attReceipt_Ex", "attDocument_Dc"):
+    for att in ("attLeave_Lv", "attReceipt_Ex", "attDocument_Df"):
         if ctype.get(att) != "Attachments (modern)":
             err("%s: %s must be an Attachments (modern) control." % (tag, att))
     if spec.count('["pdf", "jpg", "jpeg", "png"]') < 2 or "LookUp(colThresholds, Code = ddExpenseCurrency_Ex.Selected.Value).Receipt && CountRows(attReceipt_Ex.Attachments) = 0" not in spec:
@@ -1108,7 +1109,8 @@ for mode, fn in SPECS.items():
         "Expense": ["Defaults(%s)" % ("'Expense Claims'" if mode != "DV" else "'EELP Expense Claims'"), "attReceipt_Ex"],
         "Onboarding": ["Defaults(%s)" % ("'New Hire Requests'" if mode != "DV" else "'EELP New Hire Requests'"), "btnSaveTask_Ob"],
         "Asset": ["Defaults(%s)" % ("'Asset Assignments'" if mode != "DV" else "'EELP Asset Assignments'"), "btnReturnAsset_As", "btnLostAsset_As"],
-        "Visitor": ["Defaults(%s)" % ("'Visitors'" if mode != "DV" else "'EELP Visitors'"), "btnArrive_Vs", "btnDepart_Vs", "chkPrivacy_Vs"],
+        "Visitor": ["Defaults(%s)" % ("'Visitors'" if mode != "DV" else "'EELP Visitors'"), "btnArrive_Vs", "btnDepart_Vs", "chkPrivacy_Vf"],
+        "Acknowledgement": ["Defaults(%s)" % ("'Document Acknowledgements'" if mode != "DV" else "'EELP Document Acknowledgements'"), "btnAcknowledge_Dc"],
         "Document": ["Defaults(%s)" % ("'Document Approvals'" if mode != "DV" else "'EELP Document Approvals'"), "EELPSubmitDocument.Run("],
     }
     for mod, needles in paths.items():
@@ -1121,13 +1123,13 @@ for mode, fn in SPECS.items():
         err("%s: Operations overview must be gated in OnVisible." % tag)
     if "Set(varCanViewOperations, varIsHr || varIsFinance || varIsAdministrator)" not in onstart:
         err("%s: the operations gate must be computed in App.OnStart from EELP HR, Finance and Administrators." % tag)
-    if '"Operations overview"' not in spec or "### 8.1 Home (`scrHome`)" not in spec or "My workload" not in spec:
+    if '"Operations overview"' not in spec or "### 9.1 Home (`scrHome`)" not in spec or "My workload" not in spec:
         err("%s: Home (My workload) and Operations overview must be separate, labelled screens." % tag)
     if "Common tasks" not in spec or re.search(r"quick actions", spec, re.I):
         err("%s: use 'Common tasks', not 'quick actions'." % tag)
     for m in re.finditer(r'"Data source: "', spec):
         before = spec[:m.start()]
-        if before.rfind("### 8.") != before.rfind("### 8.11"):
+        if before.rfind("### 9.") != before.rfind("### 9.%d Administration (`scrAdminDiagnostics`)" % (REQUIRED_SCREENS.index("scrAdminDiagnostics") + 1)):
             err("%s: the data source label belongs on Administration diagnostics only." % tag)
             break
     if spec.count('If(ThisItem.CurrencyCode = "IDR", "#,##0", "#,##0.00")') < 1:
@@ -1148,7 +1150,7 @@ for mode, fn in SPECS.items():
     if re.search(r"Property mapping", spec) or "could not be confirmed" not in spec:
         err("%s: Creator Kit property mappings must be removed unless confirmed from Microsoft documentation." % tag)
     for title, name in screens:
-        sec = re.search(r"### 8\.\d+ %s \(`%s`\)(.*?)(?=\n### 8\.|\n## 9\.)" % (re.escape(title), name), spec, re.S)
+        sec = re.search(r"### 9\.\d+ %s \(`%s`\)(.*?)(?=\n### 9\.|\n## 10\.)" % (re.escape(title), name), spec, re.S)
         if not sec:
             continue
         t = sec.group(1)
@@ -1163,6 +1165,254 @@ for mode, fn in SPECS.items():
             err("%s: screen %s accessibility table differs from its interactive controls: %s" % (tag, name, sorted(rows_ ^ expected)[:6]))
     stats["%s formula blocks" % fn] = len(blocks)
     stats["%s controls" % fn] = len(cnames)
+
+# ================================================================== 5a. enterprise structure (module map, shell, grids, drill-down, tokens, record detail)
+# Independent of the generator: the specifications are parsed as text; COUNTERS is the source of the operations figures.
+from flows_maintenance import COUNTERS as _COUNTERS  # noqa: E402
+
+ENTERPRISE_MODULES = {"Leave", "Expense", "Onboarding", "Asset", "Visitor", "Document", "Approvals"}
+NO_FORM_MODULES = {"Approvals"}  # decisions are recorded in Microsoft Approvals
+ICON_FREE_BUTTONS = re.compile(r"^btn(Chip\w*|Persona|CounterOpen|Phase)_[A-Z][a-z]$")  # template chips and tile-like gallery buttons
+
+
+def table_rows(spec, heading):
+    m = re.search(r"^### %s\n(.*?)(?=^### |^## )" % re.escape(heading), spec, re.S | re.M)
+    if not m:
+        return None
+    rows = []
+    for line in m.group(1).splitlines():
+        if line.startswith("| ") and not line.startswith("|---"):
+            rows.append([x.strip() for x in line.strip().strip("|").split(" | ")])
+    return rows[1:]
+
+
+def screen_sections(spec):
+    return {m.group(1): m.group(2) for m in re.finditer(r"^### 9\.\d+ .+? \(`(scr\w+)`\)\n(.*?)(?=^### 9\.|^## 10\.)", spec, re.S | re.M)}
+
+
+def props_of(section):
+    out = {}
+    for blk in section.split("\n#### `")[1:]:
+        name = blk.split("`", 1)[0]
+        out[name] = {p: f for p, f in re.findall(r"\*\*(\w+)\*\*\n```powerfx\n(.*?)\n```", blk, re.S)}
+    return out
+
+
+def check_enterprise(tag, spec):
+    e = []
+    secs = screen_sections(spec)
+    sn = set(secs)
+    allprops = {}
+    owner = {}
+    for scr, sec in secs.items():
+        for c, ps in props_of(sec).items():
+            allprops[c] = ps
+            owner[c] = scr
+    ctl_rows = re.findall(r"^\| \d+ \| `(\w+)` \| ([^|]+) \| `(\w+)` \|", spec, re.M)
+    ctype = {n: t.strip() for n, t, _ in ctl_rows}
+    parent = {n: p for n, _, p in ctl_rows}
+    suffix = {scr: (re.search(r"`conRoot_([A-Z][a-z])`", sec) or re.search("x(x)", "x")).group(1) if re.search(r"`conRoot_([A-Z][a-z])`", sec) else None for scr, sec in secs.items()}
+    # --- shell on every screen
+    for scr, s_ in suffix.items():
+        if not s_:
+            e.append("%s: %s has no application shell root conRoot_<suffix>." % (tag, scr))
+            continue
+        for need in ("conHeader", "conCommand", "btnCrumbHome", "lblCrumb", "btnTheme", "btnRefresh", "galSideNav", "conContent", "galBottomNav"):
+            if "%s_%s" % (need, s_) not in ctype:
+                e.append("%s: %s lacks the shell control %s_%s (header, breadcrumb, command bar, day and night switch, refresh, navigation)." % (tag, scr, need, s_))
+        th = allprops.get("btnTheme_" + s_, {}).get("OnSelect", "")
+        if "Set(varDark, !varDark)" not in th or "varThemeDark" not in th:
+            e.append("%s: btnTheme_%s must switch between the day and night themes." % (tag, s_))
+    # --- icons everywhere, day and night drawings
+    for c, t in ctype.items():
+        if t == "Image":
+            im = allprops.get(c, {}).get("Image", "")
+            m = re.fullmatch(r"If\(varDark, ic_dark_(\w+)_24_regular, ic_(\w+)_24_regular\)", im.strip())
+            if not (m and m.group(1) == m.group(2)) and im.strip() != "If(varDark, ThisItem.IconDark, ThisItem.Icon)" and \
+                    im.strip() != "If(varDark, ic_dark_weather_sunny_24_regular, ic_weather_moon_24_regular)":
+                e.append("%s: image %s must show the night drawing in night mode (If(varDark, ic_dark_<name>_24_regular, ic_<name>_24_regular)), found %s." % (tag, c, im[:80]))
+        if t == "Button" and allprops.get(c, {}).get("Visible", "true").strip() != "false" and not ICON_FREE_BUTTONS.match(c):
+            if "ico" + c[3:] not in ctype:
+                e.append("%s: button %s has no Fluent icon ico%s." % (tag, c, c[3:]))
+    # --- module map: list, detail and form per module
+    mm = table_rows(spec, "8.1 Module map")
+    if not mm:
+        e.append("%s: section 8.1 Module map is missing." % tag)
+        mm = []
+    seen = set()
+    for r in mm:
+        if len(r) != 6:
+            continue
+        mod, ls, ds, fs, oc, fc = r[0], r[1].strip("`"), r[2].strip("`"), r[3], r[4].strip("`"), r[5].strip("`")
+        seen.add(mod)
+        for what, scr in (("list", ls), ("detail", ds)):
+            if scr not in sn:
+                e.append("%s: module %s names %s screen %s, which does not exist." % (tag, mod, what, scr))
+        fsn = fs.strip("`") if fs.startswith("`") else None
+        if mod not in NO_FORM_MODULES and (not fsn or fsn not in sn):
+            e.append("%s: module %s has no form screen." % (tag, mod))
+        if ls not in sn:
+            continue
+        lsec = secs[ls]
+        lp = {c: ps for c, ps in props_of(lsec).items()}
+        if oc not in lp or ("Navigate(%s" % ds) not in "\n".join(lp[oc].values()):
+            e.append("%s: module %s: the open control %s on %s does not open the detail screen %s." % (tag, mod, oc, ls, ds))
+        if fsn and (fc not in lp or ("Navigate(%s" % fsn) not in lp[fc].get("OnSelect", "")):
+            e.append("%s: module %s: the form command %s on %s does not open the form screen %s." % (tag, mod, fc, ls, fsn))
+        if ds == "scrRecord" and ("Set(varRecord, {Module: " not in lsec or "ClearCollect(colTimeline, " not in lsec):
+            e.append("%s: module %s: %s does not build the record detail and its audit timeline." % (tag, mod, ls))
+    for mod in ENTERPRISE_MODULES - seen:
+        e.append("%s: module %s is missing from the module map." % (tag, mod))
+    # --- operable grids on every list screen
+    lists = {r[1].strip("`") for r in mm if len(r) == 6} | {"scrMyWork"}
+    for scr in sorted(lists & sn):
+        s_ = suffix[scr]
+        names = [c for c in ctype if c.endswith("_" + s_)]
+        grids = [c for c in names if re.match(r"galGrid\w*_", c)]
+        if not grids:
+            e.append("%s: list screen %s has no operable grid galGrid*_%s." % (tag, scr, s_))
+        if "ddView_%s" % s_ not in ctype:
+            e.append("%s: list screen %s has no saved-view selector ddView_%s." % (tag, scr, s_))
+        for g in grids:
+            k = g[len("galGrid"):-3]
+            for need in ("txtSearch", "galChips", "btnChip", "ddSort", "lblPill", "conEmpty", "lblLoading", "lblGridError", "btnClearFilters", "lblCount"):
+                if "%s%s_%s" % (need, k, s_) not in ctype:
+                    e.append("%s: grid %s lacks %s%s_%s (search, filter chips, sort, status pill, empty, loading and error states)." % (tag, g, need, k, s_))
+            it = allprops.get(g, {}).get("Items", "")
+            if "Filter(" not in it or "SortByColumns(" not in it or ("txtSearch%s_%s.Text" % (k, s_)) not in it or ("varChip%s_%s" % (k, s_)) not in it:
+                e.append("%s: grid %s Items must filter by search and chip and sort." % (tag, g))
+            if "!varLoading" not in allprops.get("conEmpty%s_%s" % (k, s_), {}).get("Visible", ""):
+                e.append("%s: the empty state of %s must not show while loading." % (tag, g))
+        if scr != "scrMyWork" and "conPanel_%s" % s_ not in ctype:
+            e.append("%s: list screen %s has no right detail panel conPanel_%s." % (tag, scr, s_))
+    # --- saved views and chips (sections 8.4, 8.5)
+    views = {}
+    for r in table_rows(spec, "8.4 Saved views") or []:
+        if len(r) == 3:
+            views.setdefault(r[0].strip("`"), {})[r[1]] = r[2]
+    chips = {}
+    for r in table_rows(spec, "8.5 Grids") or []:
+        if len(r) == 7:
+            chips.setdefault(r[0].strip("`"), set()).update(x.strip() for x in r[4].split(","))
+    onstart = next((b for b in re.findall(r"```powerfx\n(.*?)\n```", spec, re.S) if "Set(varUserEmail" in b), "")
+    for scr, vs in views.items():
+        for v in vs:
+            if '{Screen: "%s", Label: "%s", Show: ' % (suffix.get(scr), v) not in onstart:
+                e.append("%s: saved view %s / %s is not in colViews of App.OnStart." % (tag, scr, v))
+    aud_need = {"Human Resources": "EELP HR", "Finance": "EELP Finance", "Administrators": "EELP Administrators"}
+
+    def target_ok(where, scr, view, chip, audience=None):
+        if scr not in sn:
+            e.append("%s: %s opens %s, which does not exist." % (tag, where, scr))
+            return
+        if view not in views.get(scr, {}):
+            e.append("%s: %s opens view %s on %s, which is not a saved view of the screen." % (tag, where, view, scr))
+        elif audience and views[scr][view] != "everyone" and aud_need[audience] not in views[scr][view]:
+            e.append("%s: %s is shown to %s but its view %s on %s is shown to %s only." % (tag, where, audience, view, scr, views[scr][view]))
+        if chip not in chips.get(scr, set()):
+            e.append("%s: %s selects chip %s, which no grid on %s offers." % (tag, where, chip, scr))
+    # --- KPI drill-down: every operations figure opens a filtered list
+    dr = {r[0]: r for r in (table_rows(spec, "8.3 KPI drill-down") or []) if len(r) == 5}
+    dash = allprops.get("galCounters_Db", {}).get("OnSelect", "")
+    for row in _COUNTERS:
+        name, aud = row[1], row[6]
+        if name not in dr:
+            e.append("%s: operations figure '%s' has no drill-down target in section 8.3." % (tag, name))
+            continue
+        _, a_, scr, view, chip = dr[name]
+        scr = scr.strip("`")
+        target_ok("figure '%s'" % name, scr, view, chip, aud)
+        sfx = suffix.get(scr)
+        want = '"%s", Set(varDrill, {Screen: "%s", View: "%s", Chip: "%s"' % (name, sfx, view, chip)
+        if want not in dash or ("Navigate(%s, ScreenTransition.None)" % scr) not in dash:
+            e.append("%s: galCounters_Db.OnSelect does not drill '%s' down to %s (%s, %s)." % (tag, name, scr, view, chip))
+    for name in set(dr) - {r[1] for r in _COUNTERS}:
+        e.append("%s: section 8.3 lists '%s', which is not an operations figure." % (tag, name))
+    # --- Home tiles: role-based home, every tile drills down
+    tiles = [r for r in (table_rows(spec, "8.2 Navigation and role matrix") or []) if len(r) == 5 and r[0] in ("Employee", "Manager", "Human Resources")]
+    if {r[0] for r in tiles} != {"Employee", "Manager", "Human Resources"}:
+        e.append("%s: Home must define tiles for the Employee, Manager and Human Resources roles." % tag)
+    home = secs.get("scrHome", "")
+    for persona, cap, scr, view, chip in tiles:
+        scr = scr.strip("`")
+        target_ok("Home tile '%s'" % cap, scr, view, chip)
+        if 'Set(varDrill, {Screen: "%s", View: "%s", Chip: "%s"' % (suffix.get(scr), view, chip) not in home:
+            e.append("%s: Home tile '%s' does not drill down to %s (%s, %s)." % (tag, cap, scr, view, chip))
+    for persona in ("Employee", "Manager", "Human Resources"):
+        if 'varPersona = "%s"' % persona not in home:
+            e.append("%s: Home has no section for the %s role." % (tag, persona))
+    if "EELPGetUserContext.Run()" not in onstart or 'Set(varPersona, If(varIsHr, "Human Resources", varIsManager, "Manager", "Employee"))' not in onstart:
+        e.append("%s: the home role must come from EELP Get User Context (varIsHr, varIsManager) in App.OnStart." % tag)
+    # --- record detail with audit timeline
+    rd = props_of(secs.get("scrRecord", ""))
+    tabs = rd.get("galTabs_Rd", {}).get("Items", "")
+    for t in ("Overview", "Details", "Timeline", "Related"):
+        if '"%s"' % t not in tabs:
+            e.append("%s: the record detail lacks the tab %s." % (tag, t))
+    if "colTimeline" not in rd.get("galTimeline_Rd", {}).get("Items", ""):
+        e.append("%s: the record detail timeline must list colTimeline." % tag)
+    # --- approvals inbox: Approval Queue, service level, bulk
+    ap = allprops.get("galGrid_Ap", {}).get("Items", "")
+    if "colApprovals" not in ap or "colQueueAll" not in ap:
+        e.append("%s: the approvals inbox must list the Approval Queue for the approver and for EELP HR and EELP Administrators." % tag)
+    if '"Overdue"' not in allprops.get("lblPill_Ap", {}).get("Text", "") or "chkSelect_Ap" not in ctype:
+        e.append("%s: the approvals inbox needs service-level pills and row selection for bulk actions." % tag)
+    # --- Fluent tokens in the repository, day and night
+    if not exists("app", "theme", "fluent-tokens.json"):
+        e.append("app/theme/fluent-tokens.json is missing.")
+    else:
+        tok = json.loads(read("app", "theme", "fluent-tokens.json"))
+        lt = re.search(r"Set\(varThemeLight, \{(.*?)\}\);", onstart)
+        dk = re.search(r"Set\(varThemeDark, \{(.*?)\}\);", onstart)
+        for n, v in tok.get("color", {}).items():
+            if not lt or ('%s: ColorValue("%s")' % (n, v["day"])) not in lt.group(1):
+                e.append("%s: varThemeLight.%s differs from app/theme/fluent-tokens.json (%s)." % (tag, n, v["day"]))
+            if not dk or ('%s: ColorValue("%s")' % (n, v["night"])) not in dk.group(1):
+                e.append("%s: varThemeDark.%s differs from app/theme/fluent-tokens.json (%s)." % (tag, n, v["night"]))
+        for k, v in tok.get("spacing", {}).items():
+            if "%s: %d" % (k, v) not in (re.search(r"Set\(varSpacing, \{(.*?)\}\)", onstart) or re.search("()", "")).group(1):
+                e.append("%s: varSpacing.%s differs from app/theme/fluent-tokens.json." % (tag, k))
+    for mode_ in ("Day", "Night"):
+        if len(re.findall(r"^\| %s: " % mode_, spec, re.M)) < 20:
+            e.append("%s: the contrast table must cover the %s theme (at least 20 pairs)." % (tag, mode_.lower()))
+    return e
+
+
+for mode, spec in specs.items():
+    for x in check_enterprise("app/" + SPECS[mode], spec):
+        err(x)
+if "SP" in specs:  # self-tests: a removed drill-down, a removed search box and a missing form are reported
+    ENT_MUTATIONS = [("drill-down removed", '"Assets available", Set(varDrill, {Screen: "As"', '"Assets available", Set(varDrillX, {Screen: "As"', "does not drill 'Assets available'"),
+                     ("search box removed from the Leave grid", "| `txtSearch_Le` | Text input |", "| `txtSearchOld_Le` | Text input |", "lacks txtSearch_Le"),
+                     ("form command no longer opens the form", "Navigate(scrNewLeave, ScreenTransition.None)\n```\n\n#### `icoRefresh_Le`", "Back()\n```\n\n#### `icoRefresh_Le`", "does not open the form screen scrNewLeave"),
+                     ("night drawing missing on an icon", "If(varDark, ic_dark_search_24_regular, ic_search_24_regular)", "ic_search_24_regular", "must show the night drawing")]
+    for what, a_, b_, expect_ in ENT_MUTATIONS:
+        if a_ not in specs["SP"]:
+            err("Enterprise self-test '%s' could not be applied (the specification text changed)." % what)
+            continue
+        got_ = check_enterprise("self-test", specs["SP"].replace(a_, b_, 1))
+        if not any(expect_ in g for g in got_):
+            err("Enterprise self-test: %s was not detected (expected '%s', got %s)." % (what, expect_, got_[:2]))
+    stats["enterprise structure self-tests"] = len(ENT_MUTATIONS)
+    stats["modules with list, detail and form"] = len([r for r in (table_rows(specs["SP"], "8.1 Module map") or []) if len(r) == 6])
+    stats["operations figures with drill-down"] = len(_COUNTERS)
+
+
+# persona scenarios of the app (tests/app_scenarios.py): roles, navigation, views, drill-down reachability, screen guards
+import app_scenarios as _apps  # noqa: E402
+_app_cases = json.load(open(os.path.join(ROOT, "tests", "app_scenarios.json"), encoding="utf-8"))["personas"]
+_app_checks = 0
+for _fn in _apps.SPECS:
+    if not exists(*_fn.split("/")):
+        continue
+    _m = _apps.model(read(*_fn.split("/")))
+    for _p in _app_cases:
+        _c, _f = _apps.run_persona(_fn, _m, _p)
+        _app_checks += _c
+        for _x in _f:
+            err("App scenario failed: " + _x)
+stats["app persona scenarios"] = len(_app_cases)
+stats["app scenario checks"] = _app_checks
 
 # ================================================================== 5b. child flow wiring (app <-> Power Apps flows <-> docs/app-flow-wiring.md)
 # Independent of the generator: the specifications are parsed as text and compared with the flow definitions.
@@ -1180,7 +1430,7 @@ def spec_formulas(spec):
     m = re.search(r"\*\*App\.OnStart\*\*:\n```powerfx\n(.*?)\n```", spec, re.S)
     if m:
         out.append(("App", "App", "App", "OnStart", m.group(1)))
-    for sm in re.finditer(r"^### 8\.\d+ .+? \(`(scr\w+)`\)\n(.*?)(?=^### 8\.|^## 9\.)", spec, re.S | re.M):
+    for sm in re.finditer(r"^### 9\.\d+ .+? \(`(scr\w+)`\)\n(.*?)(?=^### 9\.|^## 10\.)", spec, re.S | re.M):
         scr, body = sm.group(1), sm.group(2)
         ov = re.search(r"\*\*%s\.OnVisible\*\*\n```powerfx\n(.*?)\n```" % scr, body, re.S)
         if ov:
@@ -1569,7 +1819,7 @@ if len({tuple(wiring_rows(c)) for c in wiring_calls.values()}) > 1:
 if "SP" in specs:
     stats["child flow calls checked per specification"] = len(wiring_calls["SP"])
     if exists("docs", "app-flow-wiring.md"):
-        scr_ = re.findall(r"^### 8\.\d+ .+? \(`(scr\w+)`\)", specs["SP"], re.M)
+        scr_ = re.findall(r"^### 9\.\d+ .+? \(`(scr\w+)`\)", specs["SP"], re.M)
         for x in check_wiring_doc(read("docs", "app-flow-wiring.md"), wiring_calls["SP"], scr_):
             err(x)
     else:
@@ -1586,10 +1836,10 @@ if "SP" in specs:
         ("Submit Document called with a missing parameter", 'EELPSubmitDocument.Run(varSavedId, {file:', 'EELPSubmitDocument.Run({file:', "takes 2 parameter(s)"),
         ("new hire created as Submitted", 'EelpRequestStatus: {Value: "Draft"}', 'EelpRequestStatus: {Value: "Submitted"}', "is created with status Submitted"),
         ("Get User Context error hidden on Home", "**Visible**\n```powerfx\n!IsBlank(varContextError)\n```", "**Visible**\n```powerfx\nfalse\n```", "Home must show the Get User Context error"),
-        ("Cancel claim sends the leave list", 'EELPRequestAction.Run("Expense Claims", ThisItem.ItemId, "Cancel")', 'EELPRequestAction.Run("Leave Requests", ThisItem.ItemId, "Cancel")', "but the button sits in galExpense_Rq"),
+        ("Cancel claim sends the leave list", 'EELPRequestAction.Run("Expense Claims", ThisItem.ItemId, "Cancel")', 'EELPRequestAction.Run("Leave Requests", ThisItem.ItemId, "Cancel")', "but the button sits in galGrid_Ec"),
         ("fallback record without filename", '{status: "Error", message: FirstError.Message, filename: ""})),\n      Set(varAttachResult', '{status: "Error", message: FirstError.Message})),\n      Set(varAttachResult', "the IfError fallback of EELPAttachFile has the keys"),
-        ("failure branch clears the new hire form", 'Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "Draft"',
-         'Reset(txtNewHireName_Ob); Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Ob.Text), JobTitle: Trim(txtJobTitle_Ob.Text), Department: ddDepartment_Ob.Selected.Value, StartDate: dpHireStart_Ob.SelectedDate, ApproverEmail: varManagerEmail, Status: "Draft"',
+        ("failure branch clears the new hire form", 'Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Nh.Text), JobTitle: Trim(txtJobTitle_Nh.Text), Department: ddDepartment_Nh.Selected.Value, StartDate: dpHireStart_Nh.SelectedDate, ApproverEmail: varManagerEmail, Status: "Draft"',
+         'Reset(txtNewHireName_Nh); Collect(colNewHires, {ItemId: varSavedId, Ref: varRef, EmployeeName: Trim(txtNewHireName_Nh.Text), JobTitle: Trim(txtJobTitle_Nh.Text), Department: ddDepartment_Nh.Selected.Value, StartDate: dpHireStart_Nh.SelectedDate, ApproverEmail: varManagerEmail, Status: "Draft"',
          "resets the form or navigates away"),
     ]
     n_mut = 0
@@ -1603,7 +1853,7 @@ if "SP" in specs:
         n_mut += 1
     if exists("docs", "app-flow-wiring.md"):
         doc_mut = read("docs", "app-flow-wiring.md").replace('`"Leave Requests", varSavedId, "Submit"`', '`"Leave Requests", varSavedId, "Cancel"`', 1)
-        if not check_wiring_doc(doc_mut, wiring_calls["SP"], re.findall(r"^### 8\.\d+ .+? \(`(scr\w+)`\)", specs["SP"], re.M)):
+        if not check_wiring_doc(doc_mut, wiring_calls["SP"], re.findall(r"^### 9\.\d+ .+? \(`(scr\w+)`\)", specs["SP"], re.M)):
             err("Wiring self-test: a wrong parameter in docs/app-flow-wiring.md was not detected.")
         n_mut += 1
     stats["child flow wiring self-tests"] = n_mut
@@ -1673,8 +1923,9 @@ for c_ in cases:
 import build_app_spec  # noqa: E402
 media = {os.path.splitext(f)[0] for f in os.listdir(os.path.join(ROOT, "app", "media")) if f.endswith(".svg")} if exists("app", "media") else set()
 reg = {v[0] for v in build_app_spec.ICONS.values()}
-if len(reg) != 18:
-    err("The icon registry must have 18 icons (found %d)." % len(reg))
+reg |= {build_app_spec.dark(m) for m in reg}
+if len(reg) < 2 * 30:
+    err("The icon registry must have at least 30 icons, each with a day and a night drawing (found %d files)." % len(reg))
 if media != reg:
     err("app/media SVG files differ from the registry: %s" % sorted(media ^ reg))
 for m in sorted(media):
@@ -1981,7 +2232,7 @@ if not exists(*CI.split(os.sep)):
     err("%s is missing (CI must run tests/validate.py on push and pull request)." % CI)
 else:
     ci_ = read(*CI.split(os.sep))
-    for need in ("push", "pull_request", "actions/setup-python", "python tests/validate.py", "python tests/run_flow_scenarios.py"):
+    for need in ("push", "pull_request", "actions/setup-python", "python tests/validate.py", "python tests/run_flow_scenarios.py", "python tests/app_scenarios.py"):
         if need not in ci_:
             err("%s lacks %s." % (CI, need))
     if re.search(r"secrets\.", ci_):

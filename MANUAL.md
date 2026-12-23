@@ -1,6 +1,8 @@
 # Panduan Pengguna dan Administrator EELP
 
-Rilis 1.2. Dokumen ini menjelaskan cara menggunakan, menerapkan, dan mengoperasikan **EELP**, aplikasi siklus hidup karyawan pada Microsoft 365. Seluruh data contoh dalam repositori bersifat sintetis, dan tidak ada kredensial yang disimpan.
+Rilis 1.3. Dokumen ini menjelaskan cara menggunakan, menerapkan, dan mengoperasikan **EELP**, aplikasi siklus hidup karyawan pada Microsoft 365. Seluruh data contoh dalam repositori bersifat sintetis, dan tidak ada kredensial yang disimpan.
+
+Status rilis 1.3: panduan pengguna di bagian 5 menjelaskan aplikasi menurut spesifikasi rilis 1.3 (`app/app-spec-sharepoint.md`, 19 layar). Aplikasi yang sedang berjalan (app ID `bfcd97d9-68e8-4eea-a0e3-43d2a4d5515e`) masih memakai versi rilis 1.2 dengan enam layar: Home, Operations overview, New leave request, My requests, Expense claim, dan Approvals. Layar baru baru tersedia setelah aplikasi dibangun ulang di Power Apps Studio mengikuti `docs/studio-build-checklist.md`.
 
 ## 1. Aturan bahasa
 
@@ -17,13 +19,14 @@ EELP adalah aplikasi kanvas Power Apps yang dapat dibuka di ponsel, tablet, dan 
 
 | Modul | Fungsi | Layar |
 |---|---|---|
-| Employee Onboarding | Permohonan karyawan baru serta tugas onboarding untuk IT, Human Resources, Facilities, dan atasan | Onboarding |
-| Leave Management | Permohonan cuti, saldo cuti, dan pembatalan dengan pengembalian saldo | New leave request, My requests |
-| Expense Claim | Klaim biaya dengan bukti pembayaran, persetujuan atasan, dan persetujuan Finance di atas ambang batas | Expense claim, My requests |
-| Asset Management | Aset yang dipinjamkan kepada Anda; penyerahan dan pengembalian oleh EELP Administrators | Assets |
-| Visitor Management | Pendaftaran tamu, konfirmasi tuan rumah, serta pencatatan kedatangan dan kepulangan | Visitors |
-| Document Approval | Pengajuan dokumen ke folder departemen dan persetujuan sesuai Approval Matrix | Documents |
-| Overview | My workload untuk semua pengguna; Operations overview untuk Human Resources, Finance, dan EELP Administrators | Home, Operations overview |
+| Employee Onboarding | Permohonan karyawan baru, pipeline per fase, perjalanan onboarding sampai hari ke-90, dan tugas untuk IT, Human Resources, Facilities, dan atasan | Onboarding, New hire request, Onboarding journey |
+| Leave Management | Permohonan cuti, saldo cuti, dan pembatalan dengan pengembalian saldo | Leave, New leave request |
+| Expense Claim | Klaim biaya dengan bukti pembayaran, persetujuan atasan, dan persetujuan Finance di atas ambang batas | Expenses, Expense claim |
+| Asset Management | Aset yang dipinjamkan kepada Anda; daftar aset, riwayat peminjaman, penyerahan dan pengembalian oleh EELP Administrators | Assets, Asset assignment |
+| Visitor Management | Konsol tamu hari ini, pendaftaran tamu, konfirmasi tuan rumah, serta pencatatan kedatangan dan kepulangan | Visitors, Visitor registration |
+| Document Approval | Daftar dokumen dengan versi dan tanggal kedaluwarsa, pengajuan ke folder departemen, persetujuan sesuai Approval Matrix, dan konfirmasi baca (acknowledgement) | Documents, Document submission |
+| Approvals | Kotak masuk persetujuan dari Approval Queue dengan penanda SLA | Approvals |
+| Ringkasan | Home sesuai peran, My work untuk semua pekerjaan Anda, Operations overview dengan drill-down, detail rekaman dengan timeline audit | Home, My work, Operations overview, Record detail, Administration |
 
 ## 3. Peran dan hak akses
 
@@ -57,62 +60,97 @@ Beberapa modul memiliki status tambahan: **Paid** untuk klaim yang sudah dibayar
 
 ## 5. Panduan pengguna
 
-### 5.1 Home
+### 5.1 Tata letak aplikasi
 
-Layar **Home** menampilkan My workload: permohonan Anda yang sedang diproses, keputusan yang menunggu Anda, tugas onboarding, dan tamu Anda hari ini. Bagian **Common tasks** berisi tombol untuk pekerjaan yang paling sering dilakukan, misalnya **Request leave** dan **Submit an expense claim**. Pilih **Refresh** untuk memuat ulang data.
+Setiap layar memiliki susunan yang sama:
+
+- Header di bagian atas: ikon layar, nama aplikasi, judul layar, tombol **Night mode** atau **Day mode** untuk beralih tema gelap dan terang, serta nama Anda dan peran halaman Home yang aktif.
+- Command bar di bawah header: breadcrumb (misalnya Home / Leave / New leave request; pilih **Home** untuk kembali), perintah layar seperti **New leave request**, dan **Refresh** untuk memuat ulang data.
+- Navigasi kiri berisi semua modul yang boleh Anda buka, dikelompokkan per bagian. Di ponsel, navigasi berpindah ke bagian bawah layar dengan lima item utama.
+- Panel detail kanan pada layar daftar (tablet dan desktop): pilih sebuah baris untuk melihat ringkasannya beserta tindakan berikutnya; pilih **Close panel** untuk menutupnya. Di ponsel, memilih baris langsung membuka detail rekaman.
+
+Setiap layar daftar memakai tabel yang sama: pilih view tersimpan di bagian atas (misalnya **My leave** atau **All leave**), ketik di kotak pencarian, pilih chip filter (setiap chip menampilkan jumlahnya), ubah urutan, lalu pilih **Clear filters** untuk mengembalikan tampilan awal. Status selalu tampil sebagai teks berwarna. Centang beberapa baris untuk menampilkan tindakan massal, misalnya **Mark selected complete**. Bila tidak ada data, tabel menampilkan pesan kosong; selama data dimuat, tampil pesan pemuatan; bila pemuatan gagal, tampil pesan galat.
+
+Pilih **Open** pada sebuah baris untuk membuka detail rekaman. Detail rekaman memiliki empat tab: **Overview** (langkah berikutnya dan fakta utama), **Details** (semua kolom), **Timeline** (pembuatan, tugas persetujuan, keputusan, kedatangan atau penyerahan, dan catatan pemrosesan flow, dari yang terbaru), dan **Related** (tugas persetujuan, tugas onboarding, versi dokumen, atau riwayat peminjaman). Pilih **Back** untuk kembali ke daftar.
+
+### 5.2 Home
+
+Layar **Home** menampilkan My workload sesuai peran Anda, yang dibaca dari keanggotaan grup melalui flow EELP Get User Context:
+
+- **Employee**: permohonan dan tugas yang masih terbuka, sisa cuti tahunan, dokumen yang perlu dikonfirmasi, aset yang Anda pinjam, dan tamu Anda hari ini.
+- **Manager**: keputusan yang menunggu Anda dan yang terlambat, karyawan baru Anda yang masih dalam fase preboarding, tugas onboarding Anda, dan tamu yang Anda terima hari ini.
+- **Human Resources**: cuti yang menunggu keputusan atau perlu ditindaklanjuti, karyawan baru dalam fase preboarding, tugas onboarding yang terhambat, tamu yang sedang berada di lokasi, dan dokumen yang kedaluwarsa dalam 30 hari.
+
+Jika Anda memiliki lebih dari satu peran, pilih chip peran di bagian atas Home. Pilih **View** pada sebuah angka untuk membuka daftar yang sudah tersaring. Bagian **Common tasks** berisi tombol untuk pekerjaan yang paling sering dilakukan, misalnya **Request leave**, **Claim an expense**, dan **Open my work**.
 
 Jika atasan Anda belum tercatat di direktori perusahaan, layar **Home** menampilkan pesan yang menyebutkan alamat email Human Resources. Selama atasan belum tercatat, permohonan yang memerlukan persetujuan tidak dapat dikirim.
 
-Saat dibuka, EELP membaca keanggotaan grup Anda melalui flow EELP Get User Context. Jika keanggotaan tersebut tidak dapat dipastikan, layar **Home** menampilkan pesan, dan layar untuk atasan, Human Resources, Finance, serta administrator disembunyikan. Pilih **Refresh** untuk mencoba lagi. Jika pesan tetap muncul, hubungi grup EELP Administrators.
+Jika keanggotaan grup Anda tidak dapat dipastikan, layar **Home** menampilkan pesan, dan layar untuk atasan, Human Resources, Finance, serta administrator disembunyikan. Pilih **Refresh** untuk mencoba lagi. Jika pesan tetap muncul, hubungi grup EELP Administrators.
 
-### 5.2 New leave request
+### 5.3 My work
 
-1. Buka **New leave request**.
+Layar **My work** menggabungkan semua pekerjaan Anda dalam satu daftar: permohonan di setiap modul, tugas onboarding, tugas persetujuan, tamu yang Anda terima, aset yang Anda pinjam, dan dokumen yang perlu dikonfirmasi. View **Open items** hanya menampilkan pekerjaan yang belum selesai. Chip **Overdue** menampilkan tugas dan persetujuan yang melewati tenggat. Pilih **Open** untuk membuka daftar modul yang tersaring pada nomor tersebut.
+
+### 5.4 Leave dan New leave request
+
+Layar **Leave** menampilkan permohonan cuti Anda (view **My leave**) beserta saldo tahun berjalan. EELP HR juga melihat semua permohonan (view **All leave**) dan transaksi saldo yang perlu ditindaklanjuti (view **Balance exceptions**).
+
+1. Pilih **New leave request**.
 2. Pilih jenis cuti, tanggal mulai, dan tanggal selesai. Aplikasi menghitung hari kerja (Senin sampai Jumat) dan saldo yang tersedia setelah dikurangi permohonan Anda yang masih berstatus **Submitted**.
 3. Periksa kolom **Approver (your manager in the company directory)**. Nilainya diambil dari direktori perusahaan dan tidak dapat diubah.
 4. Jika perlu, lampirkan satu dokumen pendukung berformat PDF, JPG, atau PNG.
-5. Pilih **Submit request**.
+5. Pilih **Submit request**. Setelah berhasil, layar **Leave** terbuka.
 
-Aplikasi menolak permohonan dengan tanggal di masa lalu, tanggal selesai sebelum tanggal mulai, periode yang bertumpang tindih, atau saldo yang tidak mencukupi. Jika lampiran ditolak, permohonan tidak dikirim dan draf yang baru tersimpan dibatalkan otomatis; isian formulir tidak hilang, jadi pilih berkas lain lalu kirim ulang. Jika pengiriman gagal setelah permohonan tersimpan, permohonan tetap berstatus **Draft**, isian formulir tidak hilang, dan permohonan tersebut tampil di **My requests** dengan tombol **Submit draft**.
+Aplikasi menolak permohonan dengan tanggal di masa lalu, tanggal selesai sebelum tanggal mulai, periode yang bertumpang tindih, atau saldo yang tidak mencukupi. Jika lampiran ditolak, permohonan tidak dikirim dan draf yang baru tersimpan dibatalkan otomatis; isian formulir tidak hilang. Jika pengiriman gagal setelah permohonan tersimpan, permohonan tetap berstatus **Draft** dan tampil di layar **Leave** dengan tombol **Submit draft**. Gunakan **Cancel request** untuk membatalkan cuti berstatus **Draft** atau **Submitted**, atau cuti berstatus **Approved** yang belum dimulai; saldo dikembalikan otomatis dalam beberapa menit.
 
-Atasan Anda menerima permintaan persetujuan di Outlook dan di aplikasi Approvals pada Microsoft Teams. Jika belum ada keputusan dalam tiga hari, atasan menerima pengingat. Jika tujuh hari berlalu tanpa keputusan, permohonan dialihkan kepada atasan dari atasan Anda. Setelah permohonan disetujui, saldo dipotong satu kali melalui ledger Leave Balance Transactions.
+Atasan Anda menerima permintaan persetujuan di Outlook dan di aplikasi Approvals pada Microsoft Teams. Jika belum ada keputusan dalam tiga hari, atasan menerima pengingat. Jika tujuh hari berlalu tanpa keputusan, permohonan dialihkan kepada atasan dari atasan Anda. Setelah disetujui, saldo dipotong satu kali melalui ledger Leave Balance Transactions.
 
-### 5.3 Expense claim
+### 5.5 Expenses dan Expense claim
 
-1. Buka **Expense claim**.
+Layar **Expenses** menampilkan klaim Anda (view **My claims**); EELP Finance dan EELP Administrators juga melihat semua klaim (view **All claims**). Chip **Finance review** menampilkan klaim yang sedang ditinjau Finance.
+
+1. Pilih **New expense claim**.
 2. Isi kategori, jumlah, mata uang, tanggal, dan justifikasi bisnis minimal 10 karakter.
 3. Lampirkan bukti pembayaran. Setelah Anda memilih mata uang, layar menampilkan batas jumlah yang mewajibkan bukti pembayaran.
 4. Pilih **Submit claim**.
 
-Jumlah ditampilkan dengan kode mata uang ISO, misalnya `245.50 USD` atau `1,250,000 IDR`; IDR ditampilkan tanpa desimal. Mata uang tidak dikonversi, dan setiap mata uang memiliki ambang batasnya sendiri. Klaim di atas ambang batas Finance disetujui dua kali: pertama oleh atasan, kemudian oleh Finance. Selama tahap kedua, **My requests** menampilkan keterangan **(Finance Review)** di samping status.
+Jumlah ditampilkan dengan kode mata uang ISO, misalnya `245.50 USD` atau `1,250,000 IDR`; IDR ditampilkan tanpa desimal. Mata uang tidak dikonversi. Klaim di atas ambang batas Finance disetujui dua kali: pertama oleh atasan, kemudian oleh Finance. Gunakan **Submit draft** untuk draf yang belum terkirim dan **Cancel claim** untuk klaim berstatus **Draft** atau **Submitted**.
 
-### 5.4 My requests
+### 5.6 Approvals
 
-Layar **My requests** menampilkan cuti, klaim, dan dokumen Anda beserta status, komentar keputusan (Decision Comment untuk cuti dan klaim, Approval Comment untuk dokumen), dan Audit Note. Gunakan **Submit draft** untuk mengirim cuti atau klaim berstatus **Draft** tanpa mengetik ulang, misalnya setelah pengiriman sebelumnya gagal. Gunakan **Cancel request** untuk membatalkan cuti yang masih berstatus **Draft** atau **Submitted**, atau cuti berstatus **Approved** yang belum dimulai; saldo dikembalikan otomatis dalam beberapa menit. Gunakan **Cancel claim** untuk klaim yang masih berstatus **Draft** atau **Submitted**.
+Layar **Approvals** adalah kotak masuk persetujuan dari Approval Queue. Angka di bagian atas menghitung tugas yang menunggu Anda, yang terlambat, yang jatuh tempo hari ini, dan yang jatuh tempo dalam dua hari. Setiap baris menampilkan penanda SLA: **Overdue**, **Due today**, **Due soon**, atau **On track**. Saring dengan chip SLA atau chip modul, lalu buka rekaman untuk melihat timeline persetujuannya. EELP HR dan EELP Administrators juga melihat semua tugas yang masih terbuka dan yang kedaluwarsa.
 
-### 5.5 Approvals
+Keputusan tidak dicatat di aplikasi, tetapi di Microsoft Approvals: melalui pesan Outlook, aplikasi Approvals di Microsoft Teams, atau tombol **Decide in Approvals**. Untuk menolak, tulis alasannya di kolom komentar persetujuan; EELP menyimpannya sebagai komentar keputusan dan mengirimkannya kepada pemohon. Centang beberapa baris untuk memakai **Email selected submitters** bila Anda memerlukan informasi tambahan. Aplikasi belum memiliki tombol setuju, tolak, atau delegasi (lihat bagian 10).
 
-Layar **Approvals** menampilkan tugas persetujuan yang ditujukan kepada Anda, lengkap dengan modul, nomor permohonan, tahap, dan tanggal eskalasi. Keputusan tidak dicatat di aplikasi, tetapi di Microsoft Approvals: melalui pesan Outlook, aplikasi Approvals di Microsoft Teams, atau Power Automate yang dibuka dengan **Open Approvals**. Dengan cara ini, seluruh jejak persetujuan berada di satu tempat. Jika permintaan persetujuan sudah dialihkan karena melewati tujuh hari, Anda menerima pemberitahuan dan tanggapan atas permintaan lama tersebut tidak lagi diterapkan.
+### 5.7 Onboarding
 
-### 5.6 Onboarding
+Layar **Onboarding** memiliki view **My new hire requests** untuk atasan, **All new hires** untuk EELP HR, serta **My onboarding tasks** dan **All open tasks** untuk tugas. Pipeline di bagian atas menghitung karyawan baru yang disetujui per fase: **Preboarding**, **Day 1**, **Week 1**, **First 30 days**, dan **Days 31 to 90**; pilih sebuah fase untuk menyaringnya.
 
-Atasan mengisi permohonan karyawan baru di layar **Onboarding**: nama, jabatan, departemen, dan tanggal mulai, paling cepat lima hari setelah tanggal pengajuan. Departemen wajib dipilih; tidak ada nilai bawaan. Permohonan disimpan sebagai **Draft**, lalu dikirim melalui flow EELP Request Action, dan disetujui oleh atasan Anda di direktori. Di bagian **My new hire requests**, gunakan **Submit draft** untuk mengirim draf yang belum terkirim dan **Cancel request** untuk membatalkan permohonan berstatus **Draft** atau **Submitted**. Dokumen onboarding, misalnya kontrak kerja, dikirim di layar **Documents**. Setelah disetujui, flow membuat lima tugas: dua untuk IT (akses sistem dan perangkat kerja), satu untuk Human Resources (kontrak dan penggajian), satu untuk Facilities (ruang kerja dan akses gedung), dan satu untuk Anda sebagai atasan (rencana orientasi). Perbarui status tugas Anda dengan memilih status, lalu pilih **Save status**. Permohonan berstatus **Completed** setelah semua tugas selesai.
+Atasan mengisi permohonan karyawan baru dengan **New hire request**: nama, jabatan, departemen, dan tanggal mulai, paling cepat lima hari setelah tanggal pengajuan. Permohonan disimpan sebagai **Draft**, dikirim melalui flow EELP Request Action, lalu disetujui oleh atasan Anda di direktori. Setelah disetujui, flow membuat lima tugas: dua untuk IT, satu untuk Human Resources, satu untuk Facilities, dan satu untuk Anda sebagai atasan.
 
-### 5.7 Assets
+Pilih **Open journey** untuk membuka perjalanan onboarding karyawan tersebut: fase saat ini, kemajuan tugas, tonggak dari preboarding sampai hari ke-90, dan daftar periksa per pemilik (HR, IT, Facilities, Manager). Ubah status tugas Anda, lalu pilih **Save status**. EELP HR dapat mencentang beberapa tugas dan memilih **Mark selected complete**. Permohonan berstatus **Completed** setelah semua tugas selesai.
 
-Layar **Assets** menampilkan aset yang dipinjamkan kepada Anda. EELP Administrators mencatat penyerahan dengan **Record assignment**, pengembalian dengan **Record return** beserta catatan kondisi, dan kehilangan dengan **Report lost**. Status aset di daftar aset (asset register) diperbarui otomatis oleh flow.
+### 5.8 Assets
 
-### 5.8 Visitors
+Layar **Assets** menampilkan aset yang Anda pinjam (view **My assets**). EELP HR dan EELP Administrators juga melihat daftar aset (view **Asset register**) dan riwayat peminjaman (view **Assignments**). EELP Administrators memilih **Assign asset** atau **Assign** pada aset yang tersedia, lalu **Record assignment**; pengembalian dicatat dengan **Record return** beserta catatan kondisi, dan kehilangan dengan **Report lost**. Status aset diperbarui otomatis oleh flow, dan timeline rekaman aset menampilkan setiap penyerahan dan pengembalian.
 
-Isi data tamu, pilih tuan rumah dari direktori, dan pastikan tamu telah menerima pemberitahuan privasi. Pilih **Register visitor**. Jika Anda sendiri tuan rumahnya, kunjungan otomatis berstatus **Expected**. Jika Anda mendaftarkan tamu untuk orang lain, tuan rumah diminta mengonfirmasi kunjungan. Petugas resepsionis dari EELP HR atau EELP Administrators mencatat kedatangan beserta nomor kartu tamu melalui **Record arrival**, dan kepulangan melalui **Record departure**. Gunakan **Cancel visit** untuk membatalkan kunjungan yang Anda daftarkan selama masih berstatus **Submitted** atau **Expected**. Data pribadi tamu disamarkan otomatis 30 hari setelah kunjungan.
+### 5.9 Visitors
 
-### 5.9 Documents
+Layar **Visitors** adalah konsol tamu: angka tamu yang diharapkan hari ini, yang sedang berada di lokasi, yang sudah pulang, dan yang menunggu konfirmasi tuan rumah. View **Today**, **Upcoming**, dan **My registrations** tersedia untuk semua pengguna; resepsionis dari EELP HR dan EELP Administrators juga memakai view **All recent**.
 
-Isi judul, jenis dokumen, departemen, versi, dan tanggal kedaluwarsa bila ada, lalu lampirkan berkas PDF, DOCX, XLSX, atau PPTX. Pemberi persetujuan diambil dari Approval Matrix dan tidak dapat diubah. Pilih **Submit for approval**. Berkas disimpan di folder departemen pada library Onboarding Documents, dan pemberi persetujuan mendapat akses baca ke berkas tersebut. Berkas kontrak hanya dapat dibuka oleh EELP HR, EELP Administrators, dan pemberi persetujuannya. Anda tidak dapat menyetujui dokumen Anda sendiri.
+Pilih **Pre-register visitor**, isi data tamu, pilih tuan rumah dari direktori, dan pastikan tamu telah menerima pemberitahuan privasi. Pilih **Register visitor**. Jika Anda sendiri tuan rumahnya, kunjungan otomatis berstatus **Expected**; jika tidak, tuan rumah diminta mengonfirmasi kunjungan. Resepsionis mengisi nomor kartu tamu lalu memilih **Check in**, dan memilih **Check out** saat tamu pulang; beberapa tamu sekaligus dapat dicentang lalu dipulangkan dengan **Check out selected**. Gunakan **Cancel visit** untuk membatalkan kunjungan yang Anda daftarkan selama masih berstatus **Submitted** atau **Expected**. Data pribadi tamu disamarkan otomatis 30 hari setelah kunjungan.
 
-### 5.10 Operations overview dan Administration
+### 5.10 Documents
 
-Layar **Operations overview** hanya tampil bagi anggota EELP HR, EELP Finance, dan EELP Administrators. Layar ini menampilkan angka operasional, misalnya jumlah permohonan yang menunggu keputusan, yang diperbarui flow setiap 30 menit. Layar **Administration** hanya tampil bagi EELP Administrators dan menampilkan sumber data, rilis, waktu pemuatan terakhir, status konteks pengguna, atasan di direktori, keanggotaan grup, dan pesan galat terakhir.
+Layar **Documents** menampilkan dokumen Anda (view **My documents**), semua dokumen untuk EELP HR (view **All documents**), dan kebijakan yang sudah disetujui untuk dikonfirmasi (view **Policies to acknowledge**). Setiap baris menampilkan versi, status kedaluwarsa (**Valid**, **Expiring** dalam 30 hari, atau **Expired**), dan status konfirmasi Anda.
+
+Pilih **Submit document**, isi judul, jenis dokumen, departemen, versi, dan tanggal kedaluwarsa bila ada, lalu lampirkan berkas PDF, DOCX, XLSX, atau PPTX. Pemberi persetujuan diambil dari Approval Matrix dan tidak dapat diubah. Pilih **Submit for approval**. Berkas kontrak hanya dapat dibuka oleh EELP HR, EELP Administrators, dan pemberi persetujuannya; Anda tidak dapat menyetujui dokumen Anda sendiri. Untuk dokumen yang sudah disetujui atau ditolak, pilih **New version**: formulir terbuka dengan data dokumen dan nomor versi berikutnya.
+
+Pilih **Acknowledge** untuk mengonfirmasi bahwa Anda telah membaca versi dokumen yang disetujui; konfirmasi dicatat satu kali per versi di list Document Acknowledgements. Beberapa dokumen dapat dikonfirmasi sekaligus dengan **Acknowledge selected**. Tab **Related** pada detail rekaman menampilkan semua versi dokumen dengan judul yang sama.
+
+### 5.11 Operations overview dan Administration
+
+Layar **Operations overview** hanya tampil bagi anggota EELP HR, EELP Finance, dan EELP Administrators. Layar ini menampilkan angka operasional yang diperbarui flow setiap 30 menit. Pilih sebuah angka untuk membuka daftar yang sudah tersaring, misalnya **Leave requests awaiting decision** membuka layar **Leave** dengan view **All leave** dan chip **Submitted**. Layar **Administration** hanya tampil bagi EELP Administrators dan menampilkan sumber data, rilis, waktu dan durasi pemuatan terakhir, tema dan lebar layar, status konteks pengguna, atasan di direktori, keanggotaan grup, peran Home, jumlah baris setiap koleksi terhadap batas 2000 baris, dan pesan galat terakhir.
 
 ## 6. Penerapan
 
@@ -124,7 +162,7 @@ Penerapan dilakukan oleh EELP Administrators yang juga memiliki izin Site Owner 
 4. Jalankan `./scripts/Set-EELPSecurity.ps1` untuk membuat grup, permission level, izin list, dan izin folder. Skrip ini aman dijalankan berulang kali dan diakhiri dengan pemeriksaan kepatuhan. Akun site collection administrator yang tetap memiliki akses pada folder departemen dicantumkan dalam hasil skrip dan perlu diperiksa pada tinjauan hak akses.
 5. Bila diperlukan, impor data contoh dengan `./scripts/Import-SampleData.ps1`.
 6. Impor flow dari folder `flow/` sesuai `docs/flow-deployment-guide.md`: buat connection reference, isi environment variable, lalu aktifkan flow.
-7. Bangun aplikasi di Power Apps Studio berdasarkan `app/app-spec-sharepoint.md`, lalu jalankan daftar periksa `docs/visual-qa-checklist.md` sebelum publikasi.
+7. Bangun atau perbarui aplikasi di Power Apps Studio berdasarkan `app/app-spec-sharepoint.md`, dengan urutan langkah di `docs/studio-build-checklist.md` (aplikasi live `bfcd97d9-68e8-4eea-a0e3-43d2a4d5515e` di environment `Default-f036fafc-8f94-4bf2-be83-7358053ccf04`), lalu jalankan daftar periksa `docs/visual-qa-checklist.md` sebelum publikasi. Rilis 1.3 menambahkan list Document Acknowledgements; jalankan `Deploy-EELP.ps1` (membuat list) dan `Set-EELPSecurity.ps1` (mengamankannya) terlebih dahulu.
 
 ## 7. Sumber data
 
@@ -212,12 +250,16 @@ Kolom yang ditambahkan rilis 1.2 tidak perlu dihapus saat rollback dilakukan; ri
 | Lampiran ditolak | Gunakan PDF, JPG, atau PNG dengan ukuran sesuai batas di layar, lalu kirim ulang. Isian formulir tetap ada; draf yang gagal dibatalkan otomatis. |
 | Permohonan berstatus **Error** dengan catatan "Manager mismatch" | Atasan yang tercatat berbeda dengan direktori. Perbarui direktori, lalu ajukan ulang permohonan. |
 | Layar **Approvals** tidak menampilkan tugas | Pilih **Refresh**. Tugas muncul setelah flow memprosesnya, biasanya dalam beberapa menit. |
+| Tabel kosong padahal data ada | Pilih **Clear filters**, lalu periksa view yang dipilih. Pada layar **Administration**, koleksi yang mencapai 2000 baris ditandai **Limit reached**. |
+| Teks sulit dibaca | Pilih **Night mode** atau **Day mode** di header. |
 | Saldo belum berubah setelah persetujuan | Periksa ledger Leave Balance Transactions. Status **Submitted** berarti pembukuan belum berjalan; status **Rejected** atau **Error** dijelaskan di Audit Note. |
 
 ## 10. Batasan
 
-- Solusi telah divalidasi secara otomatis, termasuk simulasi seluruh skenario flow, tetapi rilis 1.2 belum diimpor ke Power Apps Studio dan Power Automate, dan skrip PowerShell belum dijalankan pada tenant nyata. Hasil yang masih memerlukan bukti langsung tercantum di `docs/qa-report.md`.
+- Solusi telah divalidasi secara otomatis, termasuk simulasi seluruh skenario flow dan simulasi peran pengguna aplikasi. Aplikasi live masih memakai versi rilis 1.2 dengan enam layar; spesifikasi rilis 1.3 baru berlaku setelah dibangun di Power Apps Studio. Hasil yang masih memerlukan bukti langsung tercantum di `docs/qa-report.md`.
 - Aplikasi disediakan sebagai spesifikasi untuk dibangun di Power Apps Studio, bukan sebagai berkas `.msapp`.
+- Kotak masuk persetujuan belum memiliki tombol setuju, tolak, atau delegasi. Flow persetujuan menunggu jawaban di Microsoft Approvals, dan tidak ada aksi konektor resmi yang memungkinkan aplikasi menjawab persetujuan. Keputusan diambil di Outlook, Teams, atau pusat persetujuan.
+- Konfirmasi baca dokumen hanya mencakup dokumen yang dapat Anda baca: dokumen Anda sendiri, dan semua dokumen bagi EELP HR dan EELP Administrators. Kebijakan dari pengaju lain baru terlihat oleh semua karyawan setelah hak baca berkas kebijakan diperluas oleh pemilik situs.
 - Hari kerja tidak memperhitungkan hari libur nasional, dan mata uang tidak dikonversi.
 - Ikon di `app/media/` adalah padanan buatan EELP dengan gaya Fluent, bukan aset resmi Microsoft. Cara menggantinya dijelaskan di `app/media/NOTICE.md`.
 
@@ -244,7 +286,13 @@ Pertanyaan penggunaan diajukan kepada Human Resources melalui mailbox yang ditet
 | **Processing Stage** | Kolom yang mencatat tahap kerja flow: **Not Started**, **In Review**, **Escalated**, **Finance Review**, **Finalized**, atau **Closed**. |
 | **Audit Note** | Catatan otomatis tentang keputusan, eskalasi, dan penyebab status **Error**. |
 | **Correlation ID** | Nama run flow yang memproses sebuah item, untuk menelusuri riwayat run. |
-| **My workload** | Ringkasan pribadi di layar Home bagi setiap pengguna. |
+| **My workload** | Ringkasan pribadi di layar Home sesuai peran pengguna (Employee, Manager, atau Human Resources). |
+| **My work** | Layar yang menggabungkan semua permohonan, tugas, persetujuan, tamu, aset, dan dokumen yang perlu dikonfirmasi milik pengguna. |
+| **view tersimpan** | Pilihan di atas tabel yang menentukan data yang tampil, misalnya **My leave** atau **All leave**; view untuk seluruh organisasi hanya tampil bagi peran yang berwenang. |
+| **chip filter** | Tombol kecil di atas tabel yang menyaring baris menurut status atau kategori dan menampilkan jumlahnya. |
+| **drill-down** | Membuka daftar yang sudah tersaring dengan memilih sebuah angka di Home atau Operations overview. |
+| **timeline audit** | Tab Timeline pada detail rekaman yang menampilkan riwayat rekaman dari yang terbaru. |
+| **acknowledgement** | Konfirmasi baca atas satu versi dokumen yang disetujui, dicatat di list Document Acknowledgements. |
 | **Operations overview** | Layar yang menampilkan angka operasional bagi EELP HR, EELP Finance, dan EELP Administrators. |
 | **EELP Records Manager** | Permission level yang memungkinkan Human Resources atau Finance membaca semua item pada list yang berisi data karyawan, sesuai `docs/security-model.md`. |
 | **environment variable** | Nilai konfigurasi per environment Power Platform, misalnya mailbox Human Resources atau ambang batas klaim. |

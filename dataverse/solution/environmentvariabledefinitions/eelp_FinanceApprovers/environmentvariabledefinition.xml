@@ -3,7 +3,7 @@
   <defaultvalue>finance.approver@example.com</defaultvalue>
   <description default="Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides)."><label description="Semicolon-separated user accounts that receive the Finance approval stage (first to respond decides)." languagecode="1033" /></description>
   <displayname default="EELP Finance Approvers"><label description="EELP Finance Approvers" languagecode="1033" /></displayname>
-  <introducedversion>1.2.0.0</introducedversion>
+  <introducedversion>1.3.0.0</introducedversion>
   <iscustomizable>1</iscustomizable>
   <isrequired>0</isrequired>
   <secretstore>0</secretstore>

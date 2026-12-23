@@ -8,8 +8,8 @@
       <LocalizedCollectionNames><LocalizedCollectionName description="EELP Expense Claims" languagecode="1033" /></LocalizedCollectionNames>
       <Descriptions><Description description="EELP Expense Claim (Expense Claim module). Generated from tools/schema.py." languagecode="1033" /></Descriptions>
       <attributes>
-        <attribute PhysicalName="eelp_expenseclaimId"><Type>primarykey</Type><Name>eelp_expenseclaimid</Name><LogicalName>eelp_expenseclaimid</LogicalName><RequiredLevel>systemrequired</RequiredLevel><IsCustomField>0</IsCustomField><IntroducedVersion>1.2.0.0</IntroducedVersion><displaynames><displayname description="EELP Expense Claim" languagecode="1033" /></displaynames></attribute>
-        <attribute PhysicalName="eelp_Name"><Type>nvarchar</Type><Name>eelp_name</Name><LogicalName>eelp_name</LogicalName><RequiredLevel>required</RequiredLevel><DisplayMask>PrimaryName|ValidForAdvancedFind|ValidForForm|ValidForGrid|RequiredForForm</DisplayMask><IsCustomField>1</IsCustomField><IsAuditEnabled>1</IsAuditEnabled><IntroducedVersion>1.2.0.0</IntroducedVersion><Format>text</Format><MaxLength>200</MaxLength><displaynames><displayname description="Claim Reference" languagecode="1033" /></displaynames></attribute>
+        <attribute PhysicalName="eelp_expenseclaimId"><Type>primarykey</Type><Name>eelp_expenseclaimid</Name><LogicalName>eelp_expenseclaimid</LogicalName><RequiredLevel>systemrequired</RequiredLevel><IsCustomField>0</IsCustomField><IntroducedVersion>1.3.0.0</IntroducedVersion><displaynames><displayname description="EELP Expense Claim" languagecode="1033" /></displaynames></attribute>
+        <attribute PhysicalName="eelp_Name"><Type>nvarchar</Type><Name>eelp_name</Name><LogicalName>eelp_name</LogicalName><RequiredLevel>required</RequiredLevel><DisplayMask>PrimaryName|ValidForAdvancedFind|ValidForForm|ValidForGrid|RequiredForForm</DisplayMask><IsCustomField>1</IsCustomField><IsAuditEnabled>1</IsAuditEnabled><IntroducedVersion>1.3.0.0</IntroducedVersion><Format>text</Format><MaxLength>200</MaxLength><displaynames><displayname description="Claim Reference" languagecode="1033" /></displaynames></attribute>
         <attribute PhysicalName="eelp_EmployeeEmail">
           <Type>nvarchar</Type>
           <Name>eelp_employeeemail</Name>
@@ -19,7 +19,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -35,12 +35,12 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
           <optionset Name="eelp_expenseclaim_eelp_expensecategory">
-            <OptionSetType>picklist</OptionSetType><IsGlobal>0</IsGlobal><IntroducedVersion>1.2.0.0</IntroducedVersion><IsCustomizable>1</IsCustomizable>
+            <OptionSetType>picklist</OptionSetType><IsGlobal>0</IsGlobal><IntroducedVersion>1.3.0.0</IntroducedVersion><IsCustomizable>1</IsCustomizable>
             <displaynames><displayname description="Expense Category" languagecode="1033" /></displaynames>
             <options>
               <option value="100000000"><labels><label description="Travel" languagecode="1033" /></labels></option>
@@ -62,7 +62,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -78,12 +78,12 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
           <optionset Name="eelp_expenseclaim_eelp_currencycode">
-            <OptionSetType>picklist</OptionSetType><IsGlobal>0</IsGlobal><IntroducedVersion>1.2.0.0</IntroducedVersion><IsCustomizable>1</IsCustomizable>
+            <OptionSetType>picklist</OptionSetType><IsGlobal>0</IsGlobal><IntroducedVersion>1.3.0.0</IntroducedVersion><IsCustomizable>1</IsCustomizable>
             <displaynames><displayname description="Currency Code" languagecode="1033" /></displaynames>
             <options>
               <option value="100000000"><labels><label description="IDR" languagecode="1033" /></labels></option>
@@ -103,7 +103,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -119,7 +119,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -135,12 +135,12 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
           <optionset Name="eelp_expenseclaim_eelp_expensestatus">
-            <OptionSetType>picklist</OptionSetType><IsGlobal>0</IsGlobal><IntroducedVersion>1.2.0.0</IntroducedVersion><IsCustomizable>1</IsCustomizable>
+            <OptionSetType>picklist</OptionSetType><IsGlobal>0</IsGlobal><IntroducedVersion>1.3.0.0</IntroducedVersion><IsCustomizable>1</IsCustomizable>
             <displaynames><displayname description="Expense Status" languagecode="1033" /></displaynames>
             <options>
               <option value="100000000"><labels><label description="Draft" languagecode="1033" /></labels></option>
@@ -164,7 +164,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -180,7 +180,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -196,12 +196,12 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
           <optionset Name="eelp_expenseclaim_eelp_flowstage">
-            <OptionSetType>picklist</OptionSetType><IsGlobal>0</IsGlobal><IntroducedVersion>1.2.0.0</IntroducedVersion><IsCustomizable>1</IsCustomizable>
+            <OptionSetType>picklist</OptionSetType><IsGlobal>0</IsGlobal><IntroducedVersion>1.3.0.0</IntroducedVersion><IsCustomizable>1</IsCustomizable>
             <displaynames><displayname description="Processing Stage" languagecode="1033" /></displaynames>
             <options>
               <option value="100000000"><labels><label description="Not Started" languagecode="1033" /></labels></option>
@@ -224,7 +224,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -240,7 +240,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -256,7 +256,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -272,7 +272,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -288,7 +288,7 @@
           <IsCustomField>1</IsCustomField>
           <IsAuditEnabled>1</IsAuditEnabled>
           <IsSecured>0</IsSecured>
-          <IntroducedVersion>1.2.0.0</IntroducedVersion>
+          <IntroducedVersion>1.3.0.0</IntroducedVersion>
           <IsCustomizable>1</IsCustomizable>
           <IsRenameable>1</IsRenameable>
           <SourceType>0</SourceType>
@@ -305,7 +305,7 @@
       <IsRenameable>1</IsRenameable>
       <HasNotes>1</HasNotes>
       <OwnershipTypeMask>UserOwned</OwnershipTypeMask>
-      <IntroducedVersion>1.2.0.0</IntroducedVersion>
+      <IntroducedVersion>1.3.0.0</IntroducedVersion>
       <EntityKeys>
         <EntityKey><LogicalName>eelp_claimreference_key</LogicalName><Name>eelp_claimreference_key</Name><EntityKeyAttributes><AttributeName>eelp_name</AttributeName></EntityKeyAttributes><IsCustomizable>1</IsCustomizable><displaynames><displayname description="Claim Reference" languagecode="1033" /></displaynames></EntityKey>
       </EntityKeys>

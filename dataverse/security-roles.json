@@ -42,6 +42,16 @@
         "Share": "Global",
         "Write": "Global"
       },
+      "eelp_documentacknowledgement": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Delete": "Global",
+        "Read": "Global",
+        "Share": "Global",
+        "Write": "Global"
+      },
       "eelp_documentapproval": {
         "Append": "Global",
         "AppendTo": "Global",
@@ -158,6 +168,12 @@
       "eelp_assetassignment": {
         "Read": "Basic"
       },
+      "eelp_documentacknowledgement": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
       "eelp_documentapproval": {
         "Append": "Basic",
         "AppendTo": "Basic",
@@ -199,6 +215,7 @@
         "Read": "Global"
       },
       "eelp_assetassignment": {},
+      "eelp_documentacknowledgement": {},
       "eelp_documentapproval": {},
       "eelp_expenseclaim": {
         "Append": "Global",
@@ -239,6 +256,14 @@
       "eelp_assetassignment": {
         "AppendTo": "Global",
         "Read": "Global"
+      },
+      "eelp_documentacknowledgement": {
+        "Append": "Global",
+        "AppendTo": "Global",
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
       },
       "eelp_documentapproval": {
         "Append": "Global",
@@ -316,6 +341,12 @@
       },
       "eelp_asset": {},
       "eelp_assetassignment": {},
+      "eelp_documentacknowledgement": {
+        "Append": "Basic",
+        "AppendTo": "Basic",
+        "Create": "Basic",
+        "Read": "Basic"
+      },
       "eelp_documentapproval": {
         "Append": "Basic",
         "AppendTo": "Basic",

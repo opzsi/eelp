@@ -12,8 +12,8 @@ import build_template, build_dataverse, build_flows, build_app_spec, build_media
 GENERATED = [  # paths (files or directories) owned by the generator; compared by tests/validate.py
     "template/eelp.pnp.xml", "template/eelp-plan.json",
     "dataverse/tables.json", "dataverse/mapping.csv", "dataverse/security-roles.json", "dataverse/solution",
-    "flow", "app/app-spec.md", "app/app-spec-sharepoint.md", "app/app-spec-dataverse.md", "app/media",
-    "docs/security-model.md", "docs/naming-conventions.md", "docs/app-flow-wiring.md",
+    "flow", "app/app-spec.md", "app/app-spec-sharepoint.md", "app/app-spec-dataverse.md", "app/media", "app/theme",
+    "docs/security-model.md", "docs/naming-conventions.md", "docs/app-flow-wiring.md", "docs/studio-build-checklist.md",
 ]
 
 
@@ -28,7 +28,7 @@ def main(argv=None):
     build_app_spec.build_all(out)
     build_media.build_media(out)
     build_docs.build_docs(out)
-    print("generated into %s: template, plan, dataverse model and solution, %d flows per data source, three app specifications, icons, security model, app flow wiring" % (out, len(build_flows.FLOWS)))
+    print("generated into %s: template, plan, dataverse model and solution, %d flows per data source, three app specifications, design tokens, icons, security model, app flow wiring, Studio build checklist" % (out, len(build_flows.FLOWS)))
 
 
 if __name__ == "__main__":

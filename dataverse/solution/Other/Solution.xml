@@ -5,7 +5,7 @@
     <UniqueName>EELPCore</UniqueName>
     <LocalizedNames><LocalizedName description="EELP Core" languagecode="1033" /></LocalizedNames>
     <Descriptions><Description description="EELP Dataverse data model, security roles, environment variables and cloud flows." languagecode="1033" /></Descriptions>
-    <Version>1.2.0.0</Version>
+    <Version>1.3.0.0</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>eelp</UniqueName>
@@ -31,6 +31,7 @@
       <RootComponent type="1" schemaName="eelp_approvalrule" behavior="0" />
       <RootComponent type="1" schemaName="eelp_approvaltask" behavior="0" />
       <RootComponent type="1" schemaName="eelp_operationscounter" behavior="0" />
+      <RootComponent type="1" schemaName="eelp_documentacknowledgement" behavior="0" />
       <RootComponent type="1" schemaName="eelp_onboardingdocument" behavior="0" />
       <RootComponent type="20" id="{606bdc17-6f6f-554b-8cf3-ec0ec058a82c}" behavior="0" />
       <RootComponent type="20" id="{30aac09d-d98c-5a3d-a38c-e9722d0b8bb9}" behavior="0" />

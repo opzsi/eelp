@@ -19,7 +19,7 @@ Solution source layout:
 | `solution/Other/Solution.xml` | Unique name `EELPCore`, version, publisher `eelp` (prefix `eelp`, option value prefix 10000), root components |
 | `solution/Other/Customizations.xml` | Entities, roles, workflows, relationships and connection references |
 | `solution/Other/Relationships.xml`, `solution/Other/Relationships/*.xml` | Three one-to-many relationships |
-| `solution/Entities/<table>/Entity.xml` | Fourteen tables with columns, choices, file columns and alternate keys |
+| `solution/Entities/<table>/Entity.xml` | Fifteen tables (release 1.3 adds EELP Document Acknowledgements) with columns, choices, file columns and alternate keys |
 | `solution/Roles/*.xml` | EELP Employee, EELP Manager, EELP HR, EELP Finance, EELP Administrator |
 | `solution/environmentvariabledefinitions/*` | Environment variables used by both variants |
 | `solution/Workflows/*.json`, `*.json.data.xml` | The thirteen Dataverse flow variants and their metadata |
@@ -91,7 +91,7 @@ Use a dataflow or a Power Automate bulk copy, parents before children:
 | 6 | Leave Requests | `eelp_leaverequest` | Set Processing Stage to Finalized or Closed for decided rows |
 | 7 | Leave Balance Transactions | `eelp_leavebalancetransaction` | Copy only Posted entries; the alternate key rejects duplicates |
 | 8 | Expense Claims | `eelp_expenseclaim` | Copy the first attachment into the Receipt file column |
-| 9 | Visitors, Document Approvals, Approval Matrix, Operations Counters | matching tables | Do not copy closed Approval Queue items |
+| 9 | Visitors, Document Approvals, Document Acknowledgements, Approval Matrix, Operations Counters | matching tables | Do not copy closed Approval Queue items |
 
 Type conversions: date-only columns to Date Only; Number to Decimal (2 places); Balance Year and counters to Whole Number; Choice by label to the option values in `tables.json`; hyperlink to URL text; Yes/No to Yes/No.
 

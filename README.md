@@ -4,7 +4,19 @@ EELP is a Microsoft 365 reference solution for the employee lifecycle, built on 
 
 SharePoint is the default data source and the only one covered by release claims. Dataverse has its own app build, flow variants and solution source. **Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes.** No Dataverse artefact has run in a tenant; the smoke test is in `docs/flow-deployment-guide.md` section 11. All data in this repository is synthetic; no secret or credential is stored.
 
-Reference site (example value): `https://2s57pg.sharepoint.com/sites/EELP`. Release 1.2 was applied there on 2026-12-22 with `scripts/Update-EELPRelease.ps1`, `scripts/Deploy-EELP.ps1` and `scripts/Set-EELPSecurity.ps1`, and sample data was imported. Four defects found during that deployment are fixed in this repository (`docs/qa-report.md`, section Live deployment of release 1.2); flows and the app are not yet in the tenant.
+Reference site (example value): `https://2s57pg.sharepoint.com/sites/EELP`. Release 1.2 was applied there on 2026-12-22 with `scripts/Update-EELPRelease.ps1`, `scripts/Deploy-EELP.ps1` and `scripts/Set-EELPSecurity.ps1`, and sample data was imported. Four defects found during that deployment are fixed in this repository (`docs/qa-report.md`, section Live deployment of release 1.2).
+
+## Release 1.3 status: specification ready, live app not yet updated
+
+Release 1.3 turns the app specification into an enterprise workspace. It is a **specification in this repository**; the live app has not changed.
+
+| Item | State |
+|---|---|
+| Live canvas app | EELP, app ID `bfcd97d9-68e8-4eea-a0e3-43d2a4d5515e`, environment `Default-f036fafc-8f94-4bf2-be83-7358053ccf04`. It runs the release 1.2 build with six screens (Home, Operations overview, New leave request, My requests, Expense claim, Approvals). Onboarding, Assets, Visitors and Documents screens are missing there, although their SharePoint data and flows exist. |
+| Release 1.3 specification | 19 screens in `app/app-spec-sharepoint.md` (and the Dataverse and combined builds): application shell, role-based home, My work, approvals inbox, operable grids, KPI drill-down, record detail with audit timeline, onboarding pipeline and journey, asset register, visitor console, document register with acknowledgement, administration. |
+| Next step | Somebody builds the specification into the live app in Power Apps Studio, in the order of `docs/studio-build-checklist.md`. Nothing is published automatically. |
+| Flows | Unchanged: the 13 flow definitions are identical to release 1.2. |
+| Data | One new list, Document Acknowledgements (one column added, `Acknowledged On`). `scripts/Deploy-EELP.ps1` (template) creates it and `scripts/Set-EELPSecurity.ps1` secures it. |
 
 ## Architecture
 
@@ -12,39 +24,61 @@ Reference site (example value): `https://2s57pg.sharepoint.com/sites/EELP`. Rele
   Employees, managers, HR, Finance, administrators (phone, tablet, desktop)
                                   |
           +-----------------------v------------------------+
-          |  EELP (Power Apps canvas app)        |
-          |  Home (My workload) | Leave | Expense | Approvals (read-only list)
-          |  Onboarding | Assets | Visitors | Documents    |
-          |  Operations overview (HR, Finance, admins)     |
-          |  Administration diagnostics (admins)           |
+          |  EELP (Power Apps canvas app, 19 screens)      |
+          |  Shell: header, breadcrumb, command bar, left  |
+          |  navigation, right detail panel, day and night |
+          |  Home (role-based) | My work | Approvals inbox |
+          |  Leave | Expenses | Onboarding (pipeline,      |
+          |  journey) | Assets | Visitors | Documents      |
+          |  Record detail with audit timeline             |
+          |  Operations overview (drill-down) | Admin      |
           |  Screens bind collections only                 |
           +-----+---------------------------+--------------+
                 | loader and creates        | EELPGetUserContext, EELPAttachFile, EELPRequestAction, EELPSubmitDocument
    +------------v-----------+   +-----------v--------------------------------------+
    | SharePoint (default)   |   | Power Automate (13 flows per data source)        |
-   | 13 lists, 1 library    |<--| Approvals: StartAndWaitForAnApproval, 7 day       |
+   | 14 lists, 1 library    |<--| Approvals: StartAndWaitForAnApproval, 7 day       |
    | groups, own-item rules |   |   timeout, escalation, Finance stage              |
    | unique item grants     |   | Ledger posting: exactly-once balance changes      |
    +------------------------+   | Server-side manager, matrix, receipt checks       |
    | Dataverse (alternative)|<--| Maintenance: reminders, integrity, counters       |
-   | 14 tables, 5 roles     |   +---------------------------------------------------+
+   | 15 tables, 5 roles     |   +---------------------------------------------------+
    +------------------------+         Office 365 Users (Get manager V2), Outlook, Approvals
 ```
 
-One source, `tools/schema.py`, generates the PnP template, the deployment and security plan, the Dataverse model and solution source, both flow variants, three app specifications, the icon files, the security model, the naming and lifecycle document and the flow test scenarios (`python3 tools/build.py`). Generated files are never edited by hand.
+One source, `tools/schema.py` with the app model in `tools/app_*.py`, generates the PnP template, the deployment and security plan, the Dataverse model and solution source, both flow variants, three app specifications, the Fluent design tokens (`app/theme/fluent-tokens.json`), the icon files, the security model, the naming and lifecycle document, the app flow wiring, the Studio build checklist and the flow test scenarios (`python3 tools/build.py`). Generated files are never edited by hand.
+
+## App structure (release 1.3)
+
+| Capability | How the specification implements it |
+|---|---|
+| Application shell | Every screen: header (screen icon, app name, title, day and night switch, user and home role), command bar with breadcrumb `Home / section / page`, screen commands and Refresh, left navigation with sections for every permitted module, right detail panel on list screens, phone bottom navigation. Fluent tokens for day and night in `app/theme/fluent-tokens.json`; 36 icons, each with a day and a night drawing. |
+| Role-based home | EELP Get User Context sets the roles; Home shows Employee, Manager or Human Resources tiles (chips switch when a user holds several roles). Every tile opens a filtered list. |
+| KPI drill-down | Every Operations overview figure (12 counters) opens its list with a saved view and a filter chip preselected (specification section 8.3). |
+| Approvals inbox | Approval Queue for the approver, and every open or expired task for EELP HR and EELP Administrators; service-level pills (overdue, due today, due soon, on track), KPI tiles, chips by service level and module, bulk email to submitters, detail panel, record with approval timeline. Decisions stay in Microsoft Approvals (see Limits). |
+| Operable grids | Every list screen: saved views by role, search, filter chips with counts, sort, record count, status pills, row selection with bulk actions, column header, empty, loading and error states. |
+| Record detail | One screen for every module with tabs Overview (next step, key facts), Details (every field), Timeline (creation, approval tasks, decisions, reception and assignment events, flow processing notes) and Related (approval tasks, tasks, versions, assignments, balance transactions). |
+| Onboarding | Pipeline by journey phase (preboarding, day 1, week 1, first 30 days, days 31 to 90); journey detail with milestones to day 90 and the checklist by owner team (IT, HR, Facilities, Manager); task status updates and bulk completion. |
+| Assets | My assets, asset register, assignment history; assign, return with condition, report lost; record with assignment timeline. |
+| Visitors | Today console (expected, on site, departed, awaiting host), pre-registration, check in with badge, check out, bulk check out, cancellation. |
+| Documents | Register with version, expiry status (valid, expiring within 30 days, expired), read-and-acknowledge per version, bulk acknowledgement, new version from an approved or rejected document, versions in the record detail. |
+| My work | One list of the user's requests, tasks, approvals, hosted visitors, assets and documents to acknowledge; Open goes to the module list filtered to the reference. |
+| Administration | Data source, release, last load and its duration, theme and breakpoint, roles, home role, and the row count of every collection against the 2000 row limit. |
+
+Every module has a list, a record detail and a form (specification section 8.1); the validator fails when one is missing.
 
 ## Modules
 
 | Module | Data | App | Flows |
 |---|---|---|---|
-| Employee Onboarding | New Hire Requests, Onboarding Tasks, Onboarding Documents (department folders) | Onboarding: new hire request, task status | EELP Onboarding Approval, EELP Operations Maintenance (completion) |
-| Leave Management | Leave Requests (attachments), Leave Balances, Leave Balance Transactions (ledger) | New leave request, My requests (cancel) | EELP Leave Approval, EELP Leave Balance Posting |
-| Expense Claim | Expense Claims (attachments) | Expense claim (receipt), My requests | EELP Expense Approval, EELP Attach File |
-| Asset Management | Assets, Asset Assignments | Assets: my assets; assignment, return, loss (administrators) | EELP Asset Status Sync |
-| Visitor Management | Visitors (privacy, badge, arrival, departure, retention) | Visitors: registration, reception | EELP Visitor Host Approval, maintenance (redaction) |
-| Document Approval | Document Approvals, Approval Matrix, Onboarding Documents | Documents: submission with file | EELP Submit Document, EELP Document Approval |
-| Approvals | Approval Queue | Approvals: tasks awaiting the user | All approval flows |
-| Operations | Operations Counters | Operations overview | EELP Operations Maintenance |
+| Employee Onboarding | New Hire Requests, Onboarding Tasks, Onboarding Documents (department folders) | Onboarding (pipeline), New hire request, Onboarding journey | EELP Onboarding Approval, EELP Operations Maintenance (completion) |
+| Leave Management | Leave Requests (attachments), Leave Balances, Leave Balance Transactions (ledger) | Leave register, New leave request | EELP Leave Approval, EELP Leave Balance Posting |
+| Expense Claim | Expense Claims (attachments) | Expense register, Expense claim | EELP Expense Approval, EELP Attach File |
+| Asset Management | Assets, Asset Assignments | Assets (my assets, register, assignments), Asset assignment | EELP Asset Status Sync |
+| Visitor Management | Visitors (privacy, badge, arrival, departure, retention) | Visitors console, Visitor registration | EELP Visitor Host Approval, maintenance (redaction) |
+| Document Approval | Document Approvals, Approval Matrix, Onboarding Documents, Document Acknowledgements | Documents register, Document submission | EELP Submit Document, EELP Document Approval |
+| Approvals | Approval Queue | Approvals inbox | All approval flows |
+| Operations | Operations Counters | Operations overview (drill-down) | EELP Operations Maintenance |
 
 ## Repository layout
 
@@ -54,10 +88,10 @@ One source, `tools/schema.py`, generates the PnP template, the deployment and se
 | `template/` | `eelp.pnp.xml` (PnP template, SITEPAGEPUBLISHING#0), `eelp-plan.json` (plan read by the scripts) |
 | `scripts/` | `Update-EELPRelease.ps1`, `Deploy-EELP.ps1`, `Set-EELPSecurity.ps1`, `Import-SampleData.ps1` (all `-SiteUrl -ClientId -DryRun`) |
 | `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (105 scenarios) |
-| `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `media/` (18 icons, `NOTICE.md`) |
+| `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `theme/fluent-tokens.json` (day and night tokens), `media/` (36 icons in 72 day and night files, `NOTICE.md`) |
 | `dataverse/` | `tables.json`, `mapping.csv`, `security-roles.json`, `solution/` (pack-ready source), `migration-guide.md` |
-| `docs/` | `security-model.md`, `naming-conventions.md`, `app-flow-wiring.md` (generated), `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
-| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `ps_syntax.mjs` (PowerShell syntax check) |
+| `docs/` | `security-model.md`, `naming-conventions.md`, `app-flow-wiring.md`, `studio-build-checklist.md` (generated), `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
+| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `app_scenarios.py` and `app_scenarios.json` (app persona simulator), `ps_syntax.mjs` (PowerShell syntax check) |
 | `MANUAL.md` | User and administrator manual in Bahasa Indonesia |
 
 ## Data source and licensing
@@ -68,7 +102,7 @@ One source, `tools/schema.py`, generates the PnP template, the deployment and se
 | Dataverse | `app/app-spec-dataverse.md` | Premium: every app user needs Power Apps Premium or a per-app licence |
 | Switchable | `app/app-spec.md`, `varDataSource` in `App.OnStart` | Premium as soon as Dataverse tables are in the app, even while SharePoint is selected |
 
-Screens, controls, collections and validation are identical in all three builds; only the loader and the write formulas differ. Flow display names are identical on both data sources, so the app's flow calls do not change. Migration: `dataverse/migration-guide.md`.
+Screens, controls, collections and validation are identical in all three builds; only the loaders and the write formulas differ. Flow display names are identical on both data sources, so the app's flow calls do not change. Migration: `dataverse/migration-guide.md`.
 
 ## Security
 
@@ -80,10 +114,10 @@ The canvas app calls four Power Automate flows with the Power Apps trigger. `doc
 
 | Flow | Called from | What the app does with the result |
 |---|---|---|
-| EELP Get User Context | `App.OnStart`; Refresh (`btnReload_Hm`) while the roles are unconfirmed | Sets the role variables that show or hide Onboarding, Operations overview, Administration and the reception actions, and the configuration (HR mailbox, approvals link, expense thresholds, attachment size). On an error or status Error no role is granted and Home shows the reason. |
-| EELP Request Action | Submit on New leave request, Expense claim and Onboarding; Submit draft and Cancel on My requests and Onboarding; Cancel visit on Visitors; Cancel of the new draft when its file is refused | Changes Draft to Submitted or a request to Cancelled after the server checks ownership and the transition. On a refusal or error the draft is kept, listed with Submit draft, and the form keeps its entries. Submit draft repeats the form checks that still apply (start date, overlap, 90 day limit). |
+| EELP Get User Context | `App.OnStart`; Refresh (`btnRefresh_<suffix>` on every screen) while the roles are unconfirmed | Sets the role variables that choose the home role, the navigation, the saved views, the organisation collections and the reception actions, and the configuration (HR mailbox, approvals link, expense thresholds, attachment size). On an error or status Error no role is granted and Home shows the reason. |
+| EELP Request Action | Submit on New leave request, Expense claim and New hire request; Submit draft and Cancel on the Leave, Expense and Onboarding registers; Cancel visit on Visitors; Cancel of the new draft when its file is refused | Changes Draft to Submitted or a request to Cancelled after the server checks ownership and the transition. On a refusal or error the draft is kept, listed with Submit draft, and the form keeps its entries. Submit draft repeats the form checks that still apply (start date, overlap, 90 day limit). |
 | EELP Attach File | Submit on New leave request and Expense claim, when a file is attached | Stores the file on the caller's draft and returns the stored file name. When the file is refused, the new draft is cancelled through Request Action, nothing is submitted, and the form keeps its entries. |
-| EELP Submit Document | Submit for approval on Documents | Stores the document in the department folder, links it, and changes Draft to Submitted. On a refusal or error the item stays Draft and the form keeps its entries. |
+| EELP Submit Document | Submit for approval on Document submission (new documents and new versions) | Stores the document in the department folder, links it, and changes Draft to Submitted. On a refusal or error the item stays Draft and the form keeps its entries. |
 
 Every call is wrapped in `IfError` and its `status` is tested. The validator (section 5b of `tests/validate.py`) parses the three app specifications and fails on a missing, unwrapped, unreachable or wrongly parameterised call, on a Submit or Cancel button or an attachments control without its flow, on a request created in a status other than Draft where a flow submits it, and on any difference between the specifications and `docs/app-flow-wiring.md`. Mutation self-tests in the same section break the wiring on purpose (call removed, `IfError` removed, unknown list, list that does not match the gallery, wrong action, missing parameter, fallback record without a response key, status changed, request created as Submitted, failure branch that clears the form, error label hidden, matrix row changed, scenario parameter changed) and fail the run unless the expected error appears.
 
@@ -93,7 +127,8 @@ Run the checks locally (Python 3.11, no tenant access needed):
 
 ```
 python3 tools/build.py                   # regenerate every generated file after a change in tools/
-python3 tests/run_flow_scenarios.py      # simulator: every scenario in flow/test-cases.json
+python3 tests/run_flow_scenarios.py      # flow simulator: every scenario in flow/test-cases.json
+python3 tests/app_scenarios.py           # app persona simulator: every persona in tests/app_scenarios.json
 python3 tests/validate.py                # full validation, ends with PASSED
 ```
 
@@ -118,7 +153,7 @@ Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app r
 4. `./scripts/Set-EELPSecurity.ps1 -SiteUrl <url> -ClientId <id> -DryRun`, then without `-DryRun` (idempotent, ends with a verification).
 5. Optional: `./scripts/Import-SampleData.ps1 ... -DemoUserEmail <you> -DemoManagerEmail <your manager> -DemoDirectorEmail <their manager>`.
 6. Import the flows following `docs/flow-deployment-guide.md`.
-7. Build EELP from `app/app-spec-sharepoint.md`, import `app/media/`, run `docs/visual-qa-checklist.md`, publish.
+7. Build or update EELP from `app/app-spec-sharepoint.md` in the order of `docs/studio-build-checklist.md` (live app `bfcd97d9-68e8-4eea-a0e3-43d2a4d5515e`), import `app/media/`, run `docs/visual-qa-checklist.md`, publish.
 
 ## Evidence
 
@@ -127,13 +162,15 @@ Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app r
 | Area | What is checked | Where |
 |---|---|---|
 | Template | PnP element names (no `SiteSecurityPermissions`; `pnp:Security` holds one `pnp:Permissions`), content type ID structure (`0x01`+`00`+32 hex, `0x0101`+`00`+32 hex, parents resolve, no duplicates, self-test with a reverted ID), FieldRef rules, attachments on exactly Leave Requests and Expense Claims, no literal year and no technical names in views, groups and list security, folder security, unchanged list URLs | `template/eelp.pnp.xml` |
-| Security | Matrix in `docs/security-model.md` equals the template for all 13 lists and the library; no own-item list declares a unique column | `docs/security-model.md` |
+| Security | Matrix in `docs/security-model.md` equals the template for all 14 lists and the library; no own-item list declares a unique column | `docs/security-model.md` |
 | Dataverse | Parity with the lists, option values, alternate keys including the ledger key, file columns, well-formed solution XML, root components, role XML against the privilege matrix | `dataverse/` |
 | Flows | Approval action with P7D timeout, no retry and no reassignment, 3 day reminder, escalation, queue and approver grant, audit fields, server-side manager and matrix checks, receipt checks, ledger guards, concurrency 1, retry policy, environment variables, SharePoint and Dataverse parity; unique action names; Title and every required column on each SharePoint Create item and Update item, never copied blindly from another list's trigger item; approval actions of type `OpenApiConnectionWebhook` with the `WebhookApprovalCreationInput/` prefix; no `createArray()`; no mailbox literal outside `example.com`; operations counters generated from one table | `flow/` |
 | Flow behaviour | 105 scenarios executed by `tests/flowsim.py` against the generated definitions, including the end-to-end scenarios E2E-OB-01, E2E-OPS-01 and E2E-LV-01 with an assert after every step and a failure path per Power Apps flow, plus four mutation self-tests | `flow/test-cases.json` |
 | App flow wiring | Get User Context on start with every response key read and every derived variable used; parameters, `IfError` and result check of every call against the flow definitions; no dead calls; Submit and Cancel buttons and attachments controls wired to their flows; requests created as Draft where a flow submits them; wiring matrix and coverage table equal to the specifications; end-to-end scenarios call the flows with the app's parameters; mutation self-tests for each rule | `app/`, `docs/app-flow-wiring.md` |
-| App | Zero Dataverse references in the SharePoint build and zero SharePoint references in the Dataverse build, screens bind collections, no editable manager or approver input, no-manager block with the HR mailbox, attachment rules, create and decision path per module, Operations overview gate, labels, currency rule, contrast ratios, accessibility tables | `app/` |
-| Icons | 18 valid 24 x 24 SVG files matching the registry, not-official statement, MIT notice | `app/media/` |
+| App | Zero Dataverse references in the SharePoint build and zero SharePoint references in the Dataverse build, screens bind collections, no editable manager or approver input, no-manager block with the HR mailbox, attachment rules, create and decision path per module, Operations overview gate, labels, currency rule, contrast ratios for day and night, accessibility tables | `app/` |
+| App structure | Shell on every screen (header, breadcrumb, command bar, day and night switch, refresh, navigation); every image with a night drawing and every button with an icon; every module with list, detail and form; every list screen with saved views and an operable grid (search, chips, sort, pill, count, empty, loading and error states) and a detail panel; record detail tabs and timeline; approvals inbox on the Approval Queue with service-level pills and row selection; every operations figure and home tile drilled down to an existing screen, view and chip that its audience can use; tokens equal to `app/theme/fluent-tokens.json`; four mutation self-tests | `app/` |
+| App personas | 6 personas (employee, manager, EELP HR, EELP Finance, EELP Administrators, user context failure) evaluated against the role gates of the three specifications: navigation, home roles, saved views, default views, visible figures, drill-down reachability and screen guards | `tests/app_scenarios.json` |
+| Icons | 36 icons, each a valid 24 x 24 SVG day and night file matching the registry, not-official statement, MIT notice | `app/media/` |
 | Wording | No retired status values, retired display names, technical view names or retired labels in any deliverable (list in `docs/naming-conventions.md` section 1); no banned literal terms in the manual; glossary use; manual UI labels exist in the app | `MANUAL.md`, `docs/` |
 | Scripts | Parameters, DryRun exit before connecting, no secrets, known columns, choice values and every required column in sample data, PowerShell syntax (tree-sitter grammar), no unconverted `FieldValues` in CSV exports, `Read-PnPSiteTemplate` before `Invoke-PnPSiteTemplate`, unique enforcement turned off on own-item lists before own-item settings, folder principals removed by type inside try/catch | `scripts/` |
 
@@ -145,8 +182,11 @@ Scores and the evidence per category: `docs/qa-report.md`.
 - **Dataverse variant: experimental, excluded from release claims until a runtime smoke test passes.** It passes the static checks only (app build, flows, solution source); nothing in it has run in a tenant. Smoke test: `docs/flow-deployment-guide.md` section 11.
 - Personal lists (Leave Requests, Expense Claims, New Hire Requests) cannot enforce unique references in SharePoint, because SharePoint forbids unique columns on lists with own-item settings. The app check and the duplicate reference check in the approval flows enforce it instead: a second item with an existing reference stops with Error before approval. If both items are processed at the same moment, both stop with Error; neither is approved.
 - The flow simulator executes the generated definitions against mocks. It does not prove connector operation identifiers or parameter names, OData beyond the forms used, polling latency (`docs/flow-deployment-guide.md` section 8) or platform retry behaviour.
-- The canvas app is delivered as a build specification, not as an `.msapp` file. Formulas are checked for names, structure and brackets, not executed in Power Apps Studio.
-- The 18 icons are EELP equivalents drawn in the Fluent style, not official Microsoft Fluent UI System Icons (`app/media/NOTICE.md` explains the replacement). Creator Kit components are optional and listed without property mappings, because their property names could not be confirmed against Microsoft documentation.
+- The canvas app is delivered as a build specification, not as an `.msapp` file. Formulas are checked for names, structure and brackets and the role gates by the persona simulator; they are not executed in Power Apps Studio. The live app still runs the release 1.2 build until it is rebuilt in Studio (`docs/studio-build-checklist.md`).
+- The approvals inbox has no approve, reject or delegate button. The approval flows wait on Microsoft Approvals (StartAndWaitForAnApproval), and no supported connector action lets an app answer an approval, so decisions are recorded in Outlook, Teams or the approvals center; rejection reasons are the approval comment, which the flows store as the decision comment. In-app decisions need a different wait mechanism in the five approval flows (Approval Queue polling instead of Microsoft Approvals), which is not part of this release.
+- Acknowledgement covers documents the user can read: own submissions, and every document for EELP HR and EELP Administrators. Employees see approved policies of other submitters only after read access to approved policy files is widened, which is a security decision outside this release.
+- The record timeline is assembled from dates, decision fields, the Approval Queue tasks the user may read and the flow processing notes; the full history is the item version history.
+- The 36 icons are EELP equivalents drawn in the Fluent style, not official Microsoft Fluent UI System Icons (`app/media/NOTICE.md` explains the replacement). Creator Kit components are optional and listed without property mappings, because their property names could not be confirmed against Microsoft documentation.
 - Approvals are assigned to user accounts; a decision made in Outlook or Teams appears in the app after the flow updates the request. After a 7 day timeout the original approval stays visible in the approver's Approvals list; the approver is told that a response to it is no longer applied.
 - Requesters can create list items with any field values (SharePoint has no field-level create permission). They cannot edit them afterwards; status changes go through flows, and the maintenance flow flags any Approved item without a recorded decision as Error.
 - The app recognises operations roles only for direct members of the EELP groups (no nested Microsoft Entra ID groups). Permission level names are English; deploy to an English-language site. Operations counters count up to 5,000 items per status.

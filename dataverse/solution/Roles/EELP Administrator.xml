@@ -34,6 +34,14 @@
     <RolePrivilege name="prvAppendToeelp_assetassignment" level="Global" />
     <RolePrivilege name="prvAssigneelp_assetassignment" level="Global" />
     <RolePrivilege name="prvShareeelp_assetassignment" level="Global" />
+    <RolePrivilege name="prvCreateeelp_documentacknowledgement" level="Global" />
+    <RolePrivilege name="prvReadeelp_documentacknowledgement" level="Global" />
+    <RolePrivilege name="prvWriteeelp_documentacknowledgement" level="Global" />
+    <RolePrivilege name="prvDeleteeelp_documentacknowledgement" level="Global" />
+    <RolePrivilege name="prvAppendeelp_documentacknowledgement" level="Global" />
+    <RolePrivilege name="prvAppendToeelp_documentacknowledgement" level="Global" />
+    <RolePrivilege name="prvAssigneelp_documentacknowledgement" level="Global" />
+    <RolePrivilege name="prvShareeelp_documentacknowledgement" level="Global" />
     <RolePrivilege name="prvCreateeelp_documentapproval" level="Global" />
     <RolePrivilege name="prvReadeelp_documentapproval" level="Global" />
     <RolePrivilege name="prvWriteeelp_documentapproval" level="Global" />

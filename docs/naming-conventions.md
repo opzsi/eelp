@@ -75,7 +75,7 @@ Provisioning rules (V): list `pnp:FieldRef` elements carry `DisplayName`; conten
 
 | Rule | Convention |
 |---|---|
-| Request reference | Module prefix, timestamp and a four-digit random number: `LV-20300304-081500-4821`. Prefixes: `NH` New Hire Requests, `LV` Leave Requests, `AS` Asset Assignments, `EX` Expense Claims, `DA` Document Approvals. |
+| Request reference | Module prefix, timestamp and a four-digit random number: `LV-20300304-081500-4821`. Prefixes: `NH` New Hire Requests, `LV` Leave Requests, `AS` Asset Assignments, `EX` Expense Claims, `DA` Document Approvals, `AK` Document Acknowledgements. |
 | Reference collision | The app checks the reference before saving and appends two more digits if it exists. On lists without own-item security (Leave Balances, Assets, Asset Assignments, Approval Matrix, Operations Counters) the Title column is also unique (indexed, enforced), so a second collision fails the save. |
 | References on own-item lists | New Hire Requests, Leave Requests, Expense Claims use own-item security, which SharePoint does not allow together with unique columns, so Title is indexed but not unique. The app check only sees the requester's own items. The approval flows read the whole list as the service account: the duplicate reference check (`Get_Items_With_Same_Reference`) stops a second item with the same reference with status Error before any approval, ledger entry or payment request, and informs the requester and EELP Administrators (scenarios LV-21, EX-14, OB-08). On Dataverse the alternate key also enforces it. |
 | Ledger key | `<Request Reference>|<Transaction Type>`, unique column `Idempotency Key` and Dataverse alternate key |
@@ -103,7 +103,7 @@ Internal names never change after deployment, so where the business term moved o
 | Personal Data Retention Date | `EelpRetentionDate` | `eelp_retentiondate` | Visitors | The display name states which data the retention date applies to. |
 | Privacy Notice Acknowledged | `EelpPrivacyConsent` | `eelp_privacyconsent` | Visitors | The visitor acknowledges the privacy notice; the display name avoids implying consent as the legal basis. |
 | Processing Stage | `EelpFlowStage` | `eelp_flowstage` | New Hire Requests, Leave Requests, Visitors, Expense Claims, Document Approvals | Flow is a builder term; users see the processing stage of their request. |
-| Request Reference | `EelpRequestRef` | `eelp_requestref` | Onboarding Tasks, Visitors, Document Approvals, Leave Balance Transactions, Approval Queue | Ref is the abbreviation used in internal names; the display name spells out Reference. |
+| Request Reference | `EelpRequestRef` | `eelp_requestref` | Onboarding Tasks, Visitors, Document Approvals, Leave Balance Transactions, Approval Queue, Document Acknowledgements | Ref is the abbreviation used in internal names; the display name spells out Reference. |
 | Request Summary | `EelpQueueSummary` | `eelp_queuesummary` | Approval Queue | Queue is the list's role; the text summarises the request under decision. |
 | Rule Active | `EelpMatrixActive` | `eelp_matrixactive` | Approval Matrix | The column belongs to an Approval Matrix rule; users see whether the rule is active. |
 | Task Status | `EelpTaskState` | `eelp_taskstate` | Onboarding Tasks | Deployed internal name, kept because internal names never change. TaskStatus is the built-in SharePoint task column, so the internal name uses State while users see the lifecycle word Status. |
@@ -132,5 +132,6 @@ Title column display name per list (internal name `Title`, Dataverse primary col
 | Approval Matrix | Rule Name |
 | Approval Queue | Queue Reference |
 | Operations Counters | Counter Name |
+| Document Acknowledgements | Acknowledgement Reference |
 
 Decision comments: `EelpManagerComment` is shown as Decision Comment on Leave Requests and Expense Claims; `EelpApprovalComment` is shown as Approval Comment on New Hire Requests and Document Approvals. Release 1.2.0 displayed both columns as Decision Comment; the display names now differ so that a column picker, a view and a Dataverse form never offer two columns with one name.
