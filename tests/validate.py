@@ -1620,6 +1620,64 @@ if "SP" in specs:
                     err("Paste-ready YAML parse error: %s" % l[4:])
             stats["paste-ready files parsed as YAML (js-yaml)"] = len([l for l in res_ if l.startswith("OK ")])
 
+# ================================================================== 5e. downloadable packages (dist/)
+import zipfile as _zip  # noqa: E402
+if exists("dist", "README.md"):
+    for f_ in os.listdir(os.path.join(ROOT, "dist")):
+        if f_.lower().endswith(".msapp"):
+            err("dist/%s: no .msapp is shipped (no supported builder; see dist/README.md)." % f_)
+    zips_ = [f_ for f_ in os.listdir(os.path.join(ROOT, "dist")) if f_.endswith(".zip")]
+    if len(zips_) != 1:
+        err("dist must hold exactly one solution zip, found %s." % zips_)
+    else:
+        try:
+            z_ = _zip.ZipFile(os.path.join(ROOT, "dist", zips_[0]))
+            names_ = z_.namelist()
+            for need_ in ("[Content_Types].xml", "solution.xml", "customizations.xml"):
+                if need_ not in names_:
+                    err("dist/%s lacks %s." % (zips_[0], need_))
+            sol_ = ET.fromstring(z_.read("solution.xml"))
+            cus_ = ET.fromstring(z_.read("customizations.xml"))
+            roots_ = [(r.get("type"), r.get("id") or r.get("schemaName")) for r in sol_.iter("RootComponent")]
+            wfs_ = {w.get("WorkflowId"): w.findtext("JsonFileName") for w in cus_.iter("Workflow")}
+            refs_ = {c.get("connectionreferencelogicalname") for c in cus_.iter("connectionreference")}
+            envs_ = {n.split("/")[1] for n in names_ if n.startswith("environmentvariabledefinitions/")}
+            if len(wfs_) != len(FLOW_FILES) or {i for t_, i in roots_ if t_ == "29"} != set(wfs_):
+                err("dist/%s: %d workflows in customizations.xml, %d flow files, root components differ." % (zips_[0], len(wfs_), len(FLOW_FILES)))
+            want_env = {e[0] for e in S.ENV_VARS if e[5] in ("both", "sharepoint")}
+            if envs_ != want_env or {i for t_, i in roots_ if t_ == "380"} != want_env:
+                err("dist/%s: environment variables differ from the SharePoint scope of ENV_VARS: %s" % (zips_[0], sorted(envs_ ^ want_env)[:5]))
+            by_name_ = {}
+            for fn_ in FLOW_FILES:
+                d_ = json.loads(read("flow", fn_))
+                by_name_[d_["properties"]["displayName"]] = d_["properties"]["definition"]
+            for w in cus_.iter("Workflow"):
+                jf_ = w.findtext("JsonFileName").lstrip("/")
+                if jf_ not in names_:
+                    err("dist/%s: workflow %s points to missing %s." % (zips_[0], w.get("Name"), jf_))
+                    continue
+                j_ = json.loads(z_.read(jf_))
+                if w.findtext("StateCode") != "0":
+                    err("dist/%s: flow %s must import turned off (StateCode 0)." % (zips_[0], w.get("Name")))
+                if j_["properties"]["definition"] != by_name_.get(w.get("Name")):
+                    err("dist/%s: flow %s differs from flow/." % (zips_[0], w.get("Name")))
+                used_ = {v["connection"]["connectionReferenceLogicalName"] for v in j_["properties"]["connectionReferences"].values()}
+                if used_ - refs_:
+                    err("dist/%s: flow %s uses undeclared connection references %s." % (zips_[0], w.get("Name"), sorted(used_ - refs_)))
+                for m_ in re.finditer(r"parameters\('[^']+ \((eelp_\w+)\)'\)", json.dumps(j_)):
+                    if m_.group(1) not in envs_:
+                        err("dist/%s: flow %s uses environment variable %s, which the solution does not contain." % (zips_[0], w.get("Name"), m_.group(1)))
+                        break
+            stats["solution package (dist)"] = "%s, %d bytes, %d flows, %d connection references, %d environment variables" % (zips_[0], os.path.getsize(os.path.join(ROOT, "dist", zips_[0])), len(wfs_), len(refs_), len(envs_))
+        except Exception as e_:  # noqa
+            err("dist/%s cannot be read: %s" % (zips_[0], e_))
+    rd_ = read("dist", "README.md")
+    for need_ in ("No .msapp in this repository", "Never imported into a tenant", "What can break", "Nothing in this repository updates the live app"):
+        if need_ not in rd_:
+            err("dist/README.md must state: %s" % need_)
+else:
+    err("dist/README.md is missing.")
+
 # ================================================================== 5b. child flow wiring (app <-> Power Apps flows <-> docs/app-flow-wiring.md)
 # Independent of the generator: the specifications are parsed as text and compared with the flow definitions.
 APP_FLOW_FILES = {"EELPGetUserContext": "get-user-context.json", "EELPRequestAction": "request-action.json",
