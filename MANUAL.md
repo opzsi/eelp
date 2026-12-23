@@ -10,12 +10,12 @@ Dokumen ini memakai satu aturan pelokalan:
 
 - **Label antarmuka dan nilai status ditulis dalam bahasa Inggris, persis seperti yang tampil di layar atau tersimpan di sistem**, dan dicetak tebal. Contoh: pilih **Submit request**; permohonan berstatus **Approved**. Dengan demikian, pengguna dapat mencocokkan petunjuk dengan layar tanpa menebak terjemahan.
 - **Penjelasan ditulis dalam bahasa Indonesia baku** dengan sapaan "Anda".
-- Nama produk dan objek platform tidak diterjemahkan: Power Apps, Power Automate, SharePoint, Dataverse, Microsoft Approvals, flow, run, list, library, view, environment, environment variable, mailbox, permission level, ledger, recycle bin, rollback, dan offboarding. Nama list dan kolom ditulis biasa, tanpa cetak tebal.
+- Nama produk dan objek platform tidak diterjemahkan: Power Apps, Power Automate, SharePoint, Dataverse, Microsoft Approvals, flow, run, list, library, view, environment, environment variable, mailbox, permission level, Requested Decision, ledger, recycle bin, rollback, dan offboarding. Nama list dan kolom ditulis biasa, tanpa cetak tebal.
 - Istilah yang khusus untuk EELP dijelaskan dalam glosarium (bagian 12).
 
 ## 2. Ringkasan solusi
 
-EELP adalah aplikasi kanvas Power Apps yang dapat dibuka di ponsel, tablet, dan desktop. Data disimpan di SharePoint Online secara bawaan; Dataverse tersedia sebagai alternatif. Proses persetujuan dijalankan oleh flow Power Automate melalui Microsoft Approvals, sehingga setiap keputusan tercatat di satu tempat.
+EELP adalah aplikasi kanvas Power Apps yang dapat dibuka di ponsel, tablet, dan desktop. Data disimpan di SharePoint Online secara bawaan; Dataverse tersedia sebagai alternatif. Keputusan persetujuan dicatat di aplikasi pada list Approval Queue, lalu diterapkan oleh flow Power Automate, sehingga setiap keputusan tercatat di satu tempat beserta jejak auditnya.
 
 | Modul | Fungsi | Layar |
 |---|---|---|
@@ -103,7 +103,7 @@ Layar **Leave** menampilkan permohonan cuti Anda (view **My leave**) beserta sal
 
 Aplikasi menolak permohonan dengan tanggal di masa lalu, tanggal selesai sebelum tanggal mulai, periode yang bertumpang tindih, atau saldo yang tidak mencukupi. Jika lampiran ditolak, permohonan tidak dikirim dan draf yang baru tersimpan dibatalkan otomatis; isian formulir tidak hilang. Jika pengiriman gagal setelah permohonan tersimpan, permohonan tetap berstatus **Draft** dan tampil di layar **Leave** dengan tombol **Submit draft**. Gunakan **Cancel request** untuk membatalkan cuti berstatus **Draft** atau **Submitted**, atau cuti berstatus **Approved** yang belum dimulai; saldo dikembalikan otomatis dalam beberapa menit.
 
-Atasan Anda menerima permintaan persetujuan di Outlook dan di aplikasi Approvals pada Microsoft Teams. Jika belum ada keputusan dalam tiga hari, atasan menerima pengingat. Jika tujuh hari berlalu tanpa keputusan, permohonan dialihkan kepada atasan dari atasan Anda. Setelah disetujui, saldo dipotong satu kali melalui ledger Leave Balance Transactions.
+Atasan Anda menerima email permintaan keputusan dengan tautan ke layar **Approvals** di EELP, lalu memutuskan di sana. Jika belum ada keputusan dalam tiga hari, atasan menerima pengingat. Jika tujuh hari berlalu tanpa keputusan, permohonan dialihkan kepada atasan dari atasan Anda. Setelah disetujui, saldo dipotong satu kali melalui ledger Leave Balance Transactions.
 
 ### 5.5 Expenses dan Expense claim
 
@@ -120,7 +120,14 @@ Jumlah ditampilkan dengan kode mata uang ISO, misalnya `245.50 USD` atau `1,250,
 
 Layar **Approvals** adalah kotak masuk persetujuan dari Approval Queue. Angka di bagian atas menghitung tugas yang menunggu Anda, yang terlambat, yang jatuh tempo hari ini, dan yang jatuh tempo dalam dua hari. Setiap baris menampilkan penanda SLA: **Overdue**, **Due today**, **Due soon**, atau **On track**. Saring dengan chip SLA atau chip modul, lalu buka rekaman untuk melihat timeline persetujuannya. EELP HR dan EELP Administrators juga melihat semua tugas yang masih terbuka dan yang kedaluwarsa.
 
-Keputusan tidak dicatat di aplikasi, tetapi di Microsoft Approvals: melalui pesan Outlook, aplikasi Approvals di Microsoft Teams, atau tombol **Decide in Approvals**. Untuk menolak, tulis alasannya di kolom komentar persetujuan; EELP menyimpannya sebagai komentar keputusan dan mengirimkannya kepada pemohon. Centang beberapa baris untuk memakai **Email selected submitters** bila Anda memerlukan informasi tambahan. Aplikasi belum memiliki tombol setuju, tolak, atau delegasi (lihat bagian 10).
+Keputusan dicatat langsung di layar ini. Pilih sebuah tugas; kartu keputusan menampilkan ringkasan, penanda SLA, kolom komentar keputusan, dan kolom delegasi.
+
+- **Approve**: menyetujui tugas. Komentar bersifat opsional. Tombol **Approve** juga tersedia di setiap baris.
+- **Reject**: menolak tugas. Alasan wajib diisi (minimal lima karakter) dan dikirim kepada pemohon.
+- **Delegate**: menyerahkan keputusan kepada rekan kerja yang dipilih dari direktori. Anda tidak dapat mendelegasikan kepada diri sendiri atau kepada pemohon. Rekan tersebut menerima email dan tugasnya muncul di layar **Approvals** miliknya.
+- Centang beberapa tugas untuk memakai **Approve selected** atau **Reject selected**; penolakan massal memakai satu alasan untuk semua pemohon. Tugas yang sudah diputuskan, sedang diproses, atau bukan milik Anda dilewati, dan notifikasi menyebutkan jumlah yang tercatat, dilewati, dan gagal.
+
+Sebelum mencatat keputusan, aplikasi membaca ulang tugas tersebut. Keputusan hanya dapat dicatat oleh pemberi persetujuan yang ditugaskan, delegasinya, EELP HR, atau EELP Administrators, dan hanya selama tugas masih terbuka dan belum ada keputusan lain yang sedang diproses. Setelah dicatat di kolom Requested Decision, baris menampilkan **Decision pending**. Flow memeriksa kembali siapa yang mencatat keputusan (berdasarkan kolom Editor yang diisi SharePoint) dan menerapkannya paling lambat 15 menit kemudian; pemohon lalu menerima email. Keputusan yang tidak memenuhi aturan ditolak oleh flow, dicatat di Audit Note, dan diberitahukan kepada Anda dan EELP Administrators; tugas tetap terbuka. Jika tujuh hari berlalu tanpa keputusan, tugas berstatus **Expired** dan permohonan dialihkan kepada atasan dari pemberi persetujuan.
 
 ### 5.7 Onboarding
 
@@ -258,7 +265,8 @@ Kolom yang ditambahkan rilis 1.2 tidak perlu dihapus saat rollback dilakukan; ri
 
 - Solusi telah divalidasi secara otomatis, termasuk simulasi seluruh skenario flow dan simulasi peran pengguna aplikasi. Aplikasi live masih memakai versi rilis 1.2 dengan enam layar; spesifikasi rilis 1.3 baru berlaku setelah dibangun di Power Apps Studio. Hasil yang masih memerlukan bukti langsung tercantum di `docs/qa-report.md`.
 - Aplikasi disediakan sebagai spesifikasi untuk dibangun di Power Apps Studio, bukan sebagai berkas `.msapp`.
-- Kotak masuk persetujuan belum memiliki tombol setuju, tolak, atau delegasi. Flow persetujuan menunggu jawaban di Microsoft Approvals, dan tidak ada aksi konektor resmi yang memungkinkan aplikasi menjawab persetujuan. Keputusan diambil di Outlook, Teams, atau pusat persetujuan.
+- Keputusan di aplikasi diterapkan flow paling lambat 15 menit setelah dicatat. Persetujuan melalui pesan Outlook atau Teams tidak lagi tersedia; pemberi persetujuan menerima email dengan tautan ke aplikasi. Setiap keputusan yang menunggu memakai sekitar 96 aksi flow per hari, sehingga kapasitas akun layanan membatasi jumlah keputusan yang dapat menunggu bersamaan (lihat `docs/flow-deployment-guide.md`).
+- Flow persetujuan versi rilis 1.3 baru diuji dengan simulator dan belum diimpor ke tenant.
 - Konfirmasi baca dokumen hanya mencakup dokumen yang dapat Anda baca: dokumen Anda sendiri, dan semua dokumen bagi EELP HR dan EELP Administrators. Kebijakan dari pengaju lain baru terlihat oleh semua karyawan setelah hak baca berkas kebijakan diperluas oleh pemilik situs.
 - Hari kerja tidak memperhitungkan hari libur nasional, dan mata uang tidak dikonversi.
 - Ikon di `app/media/` adalah padanan buatan EELP dengan gaya Fluent, bukan aset resmi Microsoft. Cara menggantinya dijelaskan di `app/media/NOTICE.md`.
@@ -277,7 +285,7 @@ Pertanyaan penggunaan diajukan kepada Human Resources melalui mailbox yang ditet
 | **list** | Tabel data di SharePoint, misalnya Leave Requests. |
 | **library** | Tempat penyimpanan berkas di SharePoint, misalnya Onboarding Documents. |
 | **view** | Tampilan tersimpan sebuah list dengan filter dan urutan tertentu, misalnya Awaiting Decision. |
-| **Microsoft Approvals** | Layanan persetujuan Microsoft 365 yang dipakai di Outlook, Teams, dan Power Automate. |
+| **Requested Decision** | Kolom di Approval Queue tempat aplikasi mencatat keputusan Anda (Approve, Reject, atau Delegate); flow mengubahnya menjadi Processed setelah diterapkan atau Refused bila ditolak. |
 | **Approval Queue** | List berisi tugas persetujuan; setiap tugas hanya dapat dibaca oleh pemberi persetujuannya. |
 | **Approval Matrix** | List yang menentukan pemberi persetujuan dokumen per jenis dokumen dan departemen. |
 | **ledger** | Buku besar transaksi saldo cuti, yaitu list Leave Balance Transactions. Setiap pemotongan, pengembalian, dan koreksi dicatat di sini sebelum saldo diubah. |

@@ -7,8 +7,12 @@
     <RolePrivilege name="prvWriteeelp_approvalrule" level="Global" />
     <RolePrivilege name="prvAppendeelp_approvalrule" level="Global" />
     <RolePrivilege name="prvAppendToeelp_approvalrule" level="Global" />
+    <RolePrivilege name="prvCreateeelp_approvaltask" level="Global" />
     <RolePrivilege name="prvReadeelp_approvaltask" level="Global" />
+    <RolePrivilege name="prvWriteeelp_approvaltask" level="Global" />
+    <RolePrivilege name="prvAppendeelp_approvaltask" level="Global" />
     <RolePrivilege name="prvAppendToeelp_approvaltask" level="Global" />
+    <RolePrivilege name="prvAssigneelp_approvaltask" level="Global" />
     <RolePrivilege name="prvReadeelp_asset" level="Global" />
     <RolePrivilege name="prvAppendToeelp_asset" level="Global" />
     <RolePrivilege name="prvReadeelp_assetassignment" level="Global" />

@@ -128,7 +128,7 @@ def empty_label(name, parent, text, cond):
 # ------------------------------------------------------------------ status pills (colour plus text, never colour alone)
 PILL_SUCCESS = ["Approved", "Completed", "Paid", "Expected", "Available", "Returned", "Checked Out", "Posted", "Valid", "On track", "Acknowledged", "Active"]
 PILL_DANGER = ["Rejected", "Error", "Lost", "Expired", "Overdue", "Blocked", "Retired"]
-PILL_WARNING = ["Submitted", "In Review", "In Progress", "Checked In", "Due today", "Due soon", "Expiring", "Maintenance", "Escalated", "Finance Review", "To acknowledge"]
+PILL_WARNING = ["Submitted", "In Review", "In Progress", "Checked In", "Due today", "Due soon", "Expiring", "Maintenance", "Escalated", "Finance Review", "To acknowledge", "Decision pending"]
 
 
 def _sw(expr, groups, default):
@@ -199,7 +199,7 @@ GRIDS = {}  # (suffix, key) -> dict(chips=[...], sorts=[...], columns=[...], sou
 
 
 def grid(s, key, parent, title, source, columns, chips, sorts, search, status_expr, row_actions=None, bulk=None, empty=("No records match.", "Clear the search or choose another filter chip."),
-         vis=None, open_formula=None, row_height="If(App.Width < varBreakpointPhone, 112, 64)", panel=True, select=("ThisItem.Ref", '""'), search_words=("reference", "name", "status")):
+         vis=None, open_formula=None, row_height="If(App.Width < varBreakpointPhone, 112, 64)", panel=True, select=("ThisItem.Ref", '""'), search_words=("reference", "name", "status"), bulk_extra=None, select_only=False):
     """Dense operable grid: search, filter chips with counts, sort, column header, status pill, row selection for bulk
     actions, row actions, open record, and empty, loading and error states.
     columns: [(header, expr, width)] ; chips: [(label, condition)] ; sorts: [(label, column, ascending)]"""
@@ -235,6 +235,7 @@ def grid(s, key, parent, title, source, columns, chips, sorts, search, status_ex
     if bulk:
         c += [Ctl("conBulk%s_%s" % (k, s), "Horizontal container", box, "Toolbar", "Visible while rows are selected", "", [("Visible", 'CountRows(Filter(colSelected, Screen = "%s%s")) > 0' % (s, k))]),
               Ctl("lblSelected%s_%s" % (k, s), "Label", "conBulk%s_%s" % (k, s), "Label.Strong", "", "", [("Text", 'CountRows(Filter(colSelected, Screen = "%s%s")) & " selected"' % (s, k))])]
+        c += bulk_extra or []
         for bk, bicon, btext, bformula, bvis in bulk:
             c += action(bk, s, bicon, btext, bformula, "conBulk%s_%s" % (k, s), "Button.Secondary", vis=bvis)
         c += action("ClearSelection%s" % k, s, "DismissCircle", "Clear selection", 'RemoveIf(colSelected, Screen = "%s%s")' % (s, k), "conBulk%s_%s" % (k, s), "Button.Subtle")
@@ -242,7 +243,9 @@ def grid(s, key, parent, title, source, columns, chips, sorts, search, status_ex
     for i, (h, _, w) in enumerate(columns):
         c.append(Ctl("lblHead%s%d_%s" % (k, i + 1, s), "Label", "conHead%s_%s" % (k, s), "Label.GridHeader", "Width %s" % w, "", [("Text", '"%s"' % h), ("Width", w)]))
     gal_props = [("Items", items), ("TemplateSize", row_height), ("Visible", "!varLoading")]
-    if open_formula and panel:
+    if select_only:
+        gal_props.append(("OnSelect", "Set(varPanelOpen, true)"))
+    elif open_formula and panel:
         gal_props.append(("OnSelect", "If(App.Width < varBreakpointTablet, %s, Set(varPanelOpen, true))" % indent(open_formula, 2)))
     elif open_formula:
         gal_props.append(("OnSelect", open_formula))

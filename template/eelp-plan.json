@@ -292,13 +292,14 @@
       "itemSecurity": "grant",
       "uniqueColumns": [],
       "permissions": {
-        "EELP HR": "Read",
+        "EELP HR": "EELP Records Manager",
         "EELP Administrators": "Full Control"
       },
       "views": [
         "All Approval Tasks",
         "Awaiting Decision",
-        "Expired Approvals"
+        "Expired Approvals",
+        "Decisions Refused"
       ],
       "originalRelease": false
     },
@@ -395,9 +396,9 @@
   "itemGrants": [
     {
       "list": "Approval Queue",
-      "principal": "Approver of the task",
-      "role": "Read",
-      "appliedBy": "Every approval flow, action Grant_Approver_Access"
+      "principal": "Approver of the task, and the delegate after a delegation (records the decision in the app)",
+      "role": "Contribute",
+      "appliedBy": "Every approval flow, actions Grant_<stage>_Approver_Access and Grant_<stage>_Delegate_Access"
     },
     {
       "list": "Onboarding Tasks",

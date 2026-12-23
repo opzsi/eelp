@@ -32,15 +32,6 @@
         "api": {
           "name": "shared_office365users"
         }
-      },
-      "shared_approvals": {
-        "runtimeSource": "embedded",
-        "connection": {
-          "connectionReferenceLogicalName": "eelp_Approvals"
-        },
-        "api": {
-          "name": "shared_approvals"
-        }
       }
     },
     "definition": {
@@ -115,7 +106,7 @@
           "type": "String",
           "defaultValue": "https://make.powerautomate.com/approvals/received",
           "metadata": {
-            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "description": "Microsoft Approvals center link shown on Administration. Since release 1.3 decisions are recorded in EELP on the Approval Queue, not in Microsoft Approvals.",
             "schemaName": "eelp_ApprovalsCenterUrl"
           }
         },
@@ -309,6 +300,40 @@
           },
           "runAfter": {
             "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Deadline": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDeadline",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_QueueItems": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_RequestedBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varRequestedBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Deadline": [
               "Succeeded"
             ]
           }
@@ -680,7 +705,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueItems": [
+            "Initialize_RequestedBy": [
               "Succeeded"
             ]
           }

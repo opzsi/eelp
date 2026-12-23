@@ -1,5 +1,5 @@
 # Runs the EELP validator, the flow simulator and the app persona simulator on every push and pull request.
-# No secrets and no tenant access: both run offline against the repository.
+# No secrets and no tenant access: the checks run against the repository; npm fetches only the js-yaml parser.
 name: validate
 
 on:
@@ -19,9 +19,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: YAML parser for the canvas source check (js-yaml, not committed)
+        run: npm install --no-save --no-package-lock --prefix "$RUNNER_TEMP/jsyaml" js-yaml@4.1.0
       - name: Flow simulator (every scenario in flow/test-cases.json)
         run: python tests/run_flow_scenarios.py
       - name: App persona simulator (every persona in tests/app_scenarios.json)
         run: python tests/app_scenarios.py
       - name: Validator (regenerates into a temporary folder and compares, then runs every check)
+        env:
+          EELP_JS_YAML: ${{ runner.temp }}/jsyaml/node_modules/js-yaml/dist/js-yaml.mjs
         run: python tests/validate.py

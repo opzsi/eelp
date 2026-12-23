@@ -4,7 +4,7 @@ from schema import *
 
 
 RETRY = {"type": "exponential", "count": 4, "interval": "PT10S", "minimumInterval": "PT5S", "maximumInterval": "PT1H"}
-APPROVAL_RUNS = 25  # approval flows wait up to 21 days per run; serialising them would queue every other request behind one decision
+APPROVAL_RUNS = 25  # approval flows poll the Approval Queue for up to 21 days per run; serialising them would queue every other request behind one decision
 NO_RETRY = {"type": "none"}
 APPROVAL_TIMEOUT, REMINDER_DAYS = "P7D", 3
 
@@ -30,14 +30,6 @@ def conn(c, op, params, retry=RETRY, kind="OpenApiConnection"):
             "apiId": "/providers/Microsoft.PowerApps/apis/" + c}, "parameters": params, "authentication": "@parameters('$authentication')"}}
 
 
-APPROVAL_PREFIX = "WebhookApprovalCreationInput/"  # parameter prefix of StartAndWaitForAnApproval as exported by Power Automate
-
-
-def start_approval(fields):
-    """Start and wait for an approval: a webhook action (the run waits for the callback), never retried."""
-    params = {"approvalType": "Basic"}
-    params.update({APPROVAL_PREFIX + k: v for k, v in fields.items()})
-    return conn("shared_approvals", "StartAndWaitForAnApproval", params, retry=NO_RETRY, kind="OpenApiConnectionWebhook")
 
 
 EMPTY_ARRAY = "json('[]')"  # empty array literal; createArray() with no argument is not used

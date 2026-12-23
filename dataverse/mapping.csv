@@ -143,6 +143,12 @@ Approvals,Approval Queue,EelpQueueSummary,eelp_approvaltask,eelp_queuesummary,Re
 Approvals,Approval Queue,EelpDueDate,eelp_approvaltask,eelp_duedate,Due Date,DateOnly
 Approvals,Approval Queue,EelpCorrelationId,eelp_approvaltask,eelp_correlationid,Correlation ID,SingleLineText
 Approvals,Approval Queue,EelpReminderSentOn,eelp_approvaltask,eelp_remindersenton,Reminder Sent On,DateAndTime
+Approvals,Approval Queue,EelpRequestedDecision,eelp_approvaltask,eelp_requesteddecision,Requested Decision,Choice
+Approvals,Approval Queue,EelpManagerComment,eelp_approvaltask,eelp_managercomment,Decision Comment,MultilineText
+Approvals,Approval Queue,EelpDelegateEmail,eelp_approvaltask,eelp_delegateemail,Delegate Email,SingleLineText
+Approvals,Approval Queue,EelpDecisionBy,eelp_approvaltask,eelp_decisionby,Decision By,SingleLineText
+Approvals,Approval Queue,EelpDecisionOn,eelp_approvaltask,eelp_decisionon,Decision On,DateAndTime
+Approvals,Approval Queue,EelpAuditNote,eelp_approvaltask,eelp_auditnote,Audit Note,MultilineText
 Operations Overview,Operations Counters,Title,eelp_operationscounter,eelp_name,Counter Name,SingleLineText
 Operations Overview,Operations Counters,EelpSourceModule,eelp_operationscounter,eelp_sourcemodule,Source Module,Choice
 Operations Overview,Operations Counters,EelpCounterValue,eelp_operationscounter,eelp_countervalue,Count,WholeNumber

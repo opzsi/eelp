@@ -136,6 +136,8 @@
         <Field Type="Boolean" ID="{5bc4aa04-a858-58bf-be69-f769a5b4b3f1}" Name="EelpPrivacyConsent" StaticName="EelpPrivacyConsent" DisplayName="Privacy Notice Acknowledged" Group="EELP Columns"><Default>0</Default></Field>
         <Field Type="DateTime" ID="{f845f7d2-c161-5cce-9de9-fc891da28884}" Name="EelpRetentionDate" StaticName="EelpRetentionDate" DisplayName="Personal Data Retention Date" Group="EELP Columns" Format="DateOnly" />
         <Field Type="DateTime" ID="{18208458-060b-5642-a82e-61c0bc8711ef}" Name="EelpAcknowledgedOn" StaticName="EelpAcknowledgedOn" DisplayName="Acknowledged On" Group="EELP Columns" Format="DateTime" />
+        <Field Type="Choice" ID="{35296ac2-522d-56e4-bf32-fc418d05b448}" Name="EelpRequestedDecision" StaticName="EelpRequestedDecision" DisplayName="Requested Decision" Group="EELP Columns" Format="Dropdown" FillInChoice="FALSE"><CHOICES><CHOICE>Approve</CHOICE><CHOICE>Reject</CHOICE><CHOICE>Delegate</CHOICE><CHOICE>Processed</CHOICE><CHOICE>Refused</CHOICE></CHOICES></Field>
+        <Field Type="Text" ID="{9b3a517a-54b0-5ba3-9853-5cd1f9580bf2}" Name="EelpDelegateEmail" StaticName="EelpDelegateEmail" DisplayName="Delegate Email" Group="EELP Columns" MaxLength="255" />
       </pnp:SiteFields>
       <pnp:ContentTypes>
         <pnp:ContentType ID="0x01000CC618679DA5508AA98EA95013FC81BC" Name="EELP New Hire Request" Description="EELP New Hire Requests item" Group="EELP Content Types">
@@ -310,6 +312,12 @@
             <pnp:FieldRef ID="437cadd5-926f-5c16-810c-43d27acc0cdc" Name="EelpDueDate" />
             <pnp:FieldRef ID="38a6aaaa-960b-517a-8f8e-f6e2556ffaa1" Name="EelpCorrelationId" />
             <pnp:FieldRef ID="fff1858a-9f0c-5237-bd56-79d411d489d4" Name="EelpReminderSentOn" />
+            <pnp:FieldRef ID="35296ac2-522d-56e4-bf32-fc418d05b448" Name="EelpRequestedDecision" />
+            <pnp:FieldRef ID="c441f83b-bfd8-580d-83be-ccf93560b613" Name="EelpManagerComment" />
+            <pnp:FieldRef ID="9b3a517a-54b0-5ba3-9853-5cd1f9580bf2" Name="EelpDelegateEmail" />
+            <pnp:FieldRef ID="fe5753b6-085a-5385-b569-ccb9a7923d91" Name="EelpDecisionBy" />
+            <pnp:FieldRef ID="40931182-8cba-5ca8-9f95-9f2a4fade719" Name="EelpDecisionOn" />
+            <pnp:FieldRef ID="3365d027-6185-548b-b637-ab4ccfa64c67" Name="EelpAuditNote" />
           </pnp:FieldRefs>
         </pnp:ContentType>
         <pnp:ContentType ID="0x0100F8541555F8085BED9B3A5B34C4B4CC11" Name="EELP Operations Counter" Description="EELP Operations Counters item" Group="EELP Content Types">
@@ -694,6 +702,7 @@
             <View Name="{491eecdf-e057-509e-b26c-690fb09ec0a8}" DefaultView="TRUE" MobileView="TRUE" Type="HTML" DisplayName="All Approval Tasks" Url="AllItems.aspx" Level="1" BaseViewID="1" ContentTypeID="0x"><Query><OrderBy><FieldRef Name="Modified" Ascending="FALSE" /></OrderBy></Query><ViewFields><FieldRef Name="LinkTitle" /><FieldRef Name="EelpSourceModule" /><FieldRef Name="EelpRequestRef" /><FieldRef Name="EelpApproverEmail" /><FieldRef Name="EelpApprovalStage" /><FieldRef Name="EelpQueueStatus" /></ViewFields><RowLimit Paged="TRUE">50</RowLimit><JSLink>clienttemplates.js</JSLink></View>
             <View Name="{4413884d-5317-5334-ba5c-44d53104f3de}" DefaultView="FALSE" MobileView="TRUE" Type="HTML" DisplayName="Awaiting Decision" Url="AwaitingDecision.aspx" Level="1" BaseViewID="1" ContentTypeID="0x"><Query><Where><Eq><FieldRef Name="EelpQueueStatus" /><Value Type="Choice">Submitted</Value></Eq></Where><OrderBy><FieldRef Name="EelpDueDate" Ascending="TRUE" /></OrderBy></Query><ViewFields><FieldRef Name="LinkTitle" /><FieldRef Name="EelpSourceModule" /><FieldRef Name="EelpApproverEmail" /><FieldRef Name="EelpApprovalStage" /><FieldRef Name="EelpDueDate" /></ViewFields><RowLimit Paged="TRUE">50</RowLimit><JSLink>clienttemplates.js</JSLink></View>
             <View Name="{d0ef6265-528e-5c2d-a59a-53665da6ef50}" DefaultView="FALSE" MobileView="TRUE" Type="HTML" DisplayName="Expired Approvals" Url="ExpiredApprovals.aspx" Level="1" BaseViewID="1" ContentTypeID="0x"><Query><Where><Eq><FieldRef Name="EelpQueueStatus" /><Value Type="Choice">Expired</Value></Eq></Where><OrderBy><FieldRef Name="Modified" Ascending="FALSE" /></OrderBy></Query><ViewFields><FieldRef Name="LinkTitle" /><FieldRef Name="EelpSourceModule" /><FieldRef Name="EelpRequestRef" /><FieldRef Name="EelpApproverEmail" /></ViewFields><RowLimit Paged="TRUE">50</RowLimit><JSLink>clienttemplates.js</JSLink></View>
+            <View Name="{0dd4b65b-2bd0-5671-a9d7-22a68a06d9f7}" DefaultView="FALSE" MobileView="TRUE" Type="HTML" DisplayName="Decisions Refused" Url="DecisionsRefused.aspx" Level="1" BaseViewID="1" ContentTypeID="0x"><Query><Where><Eq><FieldRef Name="EelpRequestedDecision" /><Value Type="Choice">Refused</Value></Eq></Where><OrderBy><FieldRef Name="Modified" Ascending="FALSE" /></OrderBy></Query><ViewFields><FieldRef Name="LinkTitle" /><FieldRef Name="EelpSourceModule" /><FieldRef Name="EelpRequestRef" /><FieldRef Name="EelpApproverEmail" /><FieldRef Name="EelpAuditNote" /></ViewFields><RowLimit Paged="TRUE">50</RowLimit><JSLink>clienttemplates.js</JSLink></View>
           </pnp:Views>
           <pnp:FieldRefs>
             <pnp:FieldRef ID="fa564e0f-0c70-4ab9-b863-0177e6ddd247" Name="Title" DisplayName="Queue Reference" Required="true" />
@@ -707,11 +716,17 @@
             <pnp:FieldRef ID="437cadd5-926f-5c16-810c-43d27acc0cdc" Name="EelpDueDate" DisplayName="Due Date" />
             <pnp:FieldRef ID="38a6aaaa-960b-517a-8f8e-f6e2556ffaa1" Name="EelpCorrelationId" DisplayName="Correlation ID" />
             <pnp:FieldRef ID="fff1858a-9f0c-5237-bd56-79d411d489d4" Name="EelpReminderSentOn" DisplayName="Reminder Sent On" />
+            <pnp:FieldRef ID="35296ac2-522d-56e4-bf32-fc418d05b448" Name="EelpRequestedDecision" DisplayName="Requested Decision" />
+            <pnp:FieldRef ID="c441f83b-bfd8-580d-83be-ccf93560b613" Name="EelpManagerComment" DisplayName="Decision Comment" />
+            <pnp:FieldRef ID="9b3a517a-54b0-5ba3-9853-5cd1f9580bf2" Name="EelpDelegateEmail" DisplayName="Delegate Email" />
+            <pnp:FieldRef ID="fe5753b6-085a-5385-b569-ccb9a7923d91" Name="EelpDecisionBy" DisplayName="Decision By" />
+            <pnp:FieldRef ID="40931182-8cba-5ca8-9f95-9f2a4fade719" Name="EelpDecisionOn" DisplayName="Decision On" />
+            <pnp:FieldRef ID="3365d027-6185-548b-b637-ab4ccfa64c67" Name="EelpAuditNote" DisplayName="Audit Note" />
           </pnp:FieldRefs>
           <pnp:Security>
             <pnp:BreakRoleInheritance CopyRoleAssignments="false" ClearSubscopes="false">
               <pnp:RoleAssignment Principal="{associatedownergroup}" RoleDefinition="Full Control" />
-              <pnp:RoleAssignment Principal="EELP HR" RoleDefinition="Read" />
+              <pnp:RoleAssignment Principal="EELP HR" RoleDefinition="EELP Records Manager" />
               <pnp:RoleAssignment Principal="EELP Administrators" RoleDefinition="Full Control" />
             </pnp:BreakRoleInheritance>
           </pnp:Security>

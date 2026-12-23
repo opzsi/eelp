@@ -92,9 +92,12 @@ def security_model():
     for a, b, c, d in ITEM_GRANTS:
         w("| %s | %s | %s | %s |" % (a, b, c, d))
     w()
-    w("Each approval stage creates one Approval Queue item per approver account, breaks its inheritance (copying the list permissions of EELP HR and EELP Administrators) and adds the approver with Read. "
-      "The approver sees the task in EELP and decides in Microsoft Approvals, whose request text carries the business details. On Dataverse the flow assigns the row to the approver instead, "
-      "and the EELP Employee and EELP Manager roles read Approval Queue rows at Basic (owner) level.")
+    w("Each approval stage creates one Approval Queue item per approver account, breaks its inheritance (copying the list permissions of EELP HR and EELP Administrators) and adds the approver with Contribute. "
+      "The approver records the decision in EELP: the app writes Requested Decision, Decision Comment and Delegate Email on the item. The approval flow trusts only the Editor of the item (set by SharePoint, "
+      "not by the user): a request is applied when the Editor is the approver or delegate of the item, or a direct member of EELP HR or EELP Administrators, and refused otherwise. "
+      "A delegation moves the item to the delegate and adds the delegate with Contribute. Contribute lets the approver change other columns of the own task item; the flows ignore every column but the three decision columns, "
+      "and status changes on the request itself still happen only in the approval flows. On Dataverse the flow assigns the row to the approver instead, "
+      "and the EELP Employee and EELP Manager roles read and write Approval Queue rows at Basic (owner) level.")
     w()
     w("### 5.3 Department folder permissions")
     w()
@@ -310,7 +313,7 @@ NOT_NEEDED_SCREEN = {  # screen -> reason per flow that the screen does not call
     "scrHome": {"EELPRequestAction": "Tiles and common tasks only navigate; no request is submitted or cancelled on Home.", "EELPSubmitDocument": "Send a document for approval navigates to the document form."},
     "scrMyWork": {"EELPRequestAction": "My work lists items and opens the module list, where submission and cancellation happen."},
     "scrDashboard": {"EELPRequestAction": "Read-only figures with drill-down navigation."},
-    "scrManagerApprovals": {"EELPRequestAction": "The app never records a decision; approvers decide in Microsoft Approvals and the approval flows apply it."},
+    "scrManagerApprovals": {"EELPRequestAction": "Decisions are not requester transitions: Approve, Reject, Delegate and the bulk actions write Requested Decision on the Approval Queue item (Patch, approver holds Contribute), and the approval flows validate and apply it."},
     "scrLeave": {"EELPAttachFile": "No attachment control. A draft is listed here only when its submission failed after the file was stored, or when the cancellation of a draft with a refused file failed.",
                  "EELPSubmitDocument": "Leave has no document for approval."},
     "scrExpenses": {"EELPAttachFile": "No attachment control; receipts are attached on the expense claim form.", "EELPSubmitDocument": "Receipts are item attachments, not documents for approval."},
@@ -344,6 +347,7 @@ SCREEN_NOTES = {  # writes on a screen that look like a submission but deliberat
     "scrOnboarding": "`btnSaveTask_Ob` and `btnCompleteTasks_Ob` write Task Status on Onboarding Tasks, which the assignee and Human Resources may edit; they are not requests.",
     "scrJourney": "`btnSaveJourneyTask_Jn` writes Task Status on Onboarding Tasks, which the assignee and Human Resources may edit.",
     "scrDocuments": "`btnAcknowledge_Dc` and `btnAckSelected_Dc` create Document Acknowledgements items owned by the user; no flow is involved.",
+    "scrManagerApprovals": "`btnApprove_Ap`, `btnApproveRow_Ap`, `btnReject_Ap`, `btnDelegate_Ap`, `btnBulkApprove_Ap` and `btnBulkReject_Ap` write Requested Decision, Decision Comment and Delegate Email on the Approval Queue item after a fresh read (task open, no decision pending, user is the approver, the delegate, EELP HR or EELP Administrators). The approval flow reads the item every 15 minutes, checks the editor of the item against the same rule, requires a reason for a rejection, applies the first valid decision and sets the request to Processed or Refused (scenarios QD-01 to QD-10).",
 }
 WIRING_SCENARIOS = [("E2E-OB-01", "Onboarding full approval"), ("E2E-OPS-01", "Operations maintenance success"), ("E2E-LV-01", "Leave submitted, approved and cancelled through Request Action")]
 

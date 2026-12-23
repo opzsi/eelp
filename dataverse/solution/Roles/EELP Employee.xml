@@ -5,6 +5,7 @@
     <RolePrivilege name="prvReadeelp_approvalrule" level="Global" />
     <RolePrivilege name="prvAppendToeelp_approvalrule" level="Global" />
     <RolePrivilege name="prvReadeelp_approvaltask" level="Basic" />
+    <RolePrivilege name="prvWriteeelp_approvaltask" level="Basic" />
     <RolePrivilege name="prvReadeelp_asset" level="Global" />
     <RolePrivilege name="prvAppendToeelp_asset" level="Global" />
     <RolePrivilege name="prvReadeelp_assetassignment" level="Basic" />

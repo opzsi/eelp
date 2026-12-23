@@ -16,7 +16,6 @@
     <connectionreference connectionreferencelogicalname="eelp_Dataverse"><connectionreferencedisplayname>EELP Dataverse</connectionreferencedisplayname><connectorid>/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps</connectorid><iscustomizable>1</iscustomizable><statecode>0</statecode><statuscode>1</statuscode></connectionreference>
     <connectionreference connectionreferencelogicalname="eelp_Office365Outlook"><connectionreferencedisplayname>EELP Office 365 Outlook</connectionreferencedisplayname><connectorid>/providers/Microsoft.PowerApps/apis/shared_office365</connectorid><iscustomizable>1</iscustomizable><statecode>0</statecode><statuscode>1</statuscode></connectionreference>
     <connectionreference connectionreferencelogicalname="eelp_Office365Users"><connectionreferencedisplayname>EELP Office 365 Users</connectionreferencedisplayname><connectorid>/providers/Microsoft.PowerApps/apis/shared_office365users</connectorid><iscustomizable>1</iscustomizable><statecode>0</statecode><statuscode>1</statuscode></connectionreference>
-    <connectionreference connectionreferencelogicalname="eelp_Approvals"><connectionreferencedisplayname>EELP Approvals</connectionreferencedisplayname><connectorid>/providers/Microsoft.PowerApps/apis/shared_approvals</connectorid><iscustomizable>1</iscustomizable><statecode>0</statecode><statuscode>1</statuscode></connectionreference>
   </connectionreferences>
   <Languages><Language>1033</Language></Languages>
 </ImportExportXml>

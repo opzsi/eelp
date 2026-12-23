@@ -4,7 +4,10 @@ from flow_adapters import *
 
 
 VARS = [("varOutcome", "string", ""), ("varDecisionBy", "string", ""), ("varDecisionComment", "string", ""), ("varDecisionOn", "string", ""),
-        ("varApprover", "string", ""), ("varApproverLogin", "string", ""), ("varAuditNote", "string", ""), ("varQueueItems", "array", [])]
+        ("varApprover", "string", ""), ("varApproverLogin", "string", ""), ("varAuditNote", "string", ""), ("varQueueItems", "array", []),
+        ("varDeadline", "string", ""), ("varRequestedBy", "string", "")]
+DECISION_POLL_MINUTES = 15  # the approval run reads its Approval Queue items every 15 minutes until a decision is applied or the deadline passes
+DECISION_LOOP_LIMIT = 1000  # iterations; 7 days at 15 minutes are 672
 
 
 def init_vars():
@@ -29,63 +32,136 @@ def queue_fields(key, module, stage, ref_raw, submitter_raw, approver_raw):
             ("EelpApprovalStage", "c", stage), ("EelpQueueStatus", "c", "Submitted")]
 
 
-def remembered_queue_fields(item, module, stage, status_kind, status):
-    """Required Approval Queue fields when a queue item is closed: the values stored in varQueueItems from the created
-    item (Title, reference, submitter, approver), the module and stage of this action, and the new status."""
-    admin = P("eelp_AdministratorEmail")
-    return [("Title", "v", at("%s?['title']" % item)), ("EelpSourceModule", "c", module), ("EelpRequestRef", "v", at("%s?['requestRef']" % item)),
-            ("EelpSubmitterEmail", "v", at("toLower(coalesce(%s?['submitter'], %s))" % (item, admin))),
-            ("EelpApproverEmail", "v", at("toLower(coalesce(%s?['approver'], variables('varApprover'), %s))" % (item, admin))),
-            ("EelpApprovalStage", "c", stage), ("EelpQueueStatus", status_kind, status)]
+def member_check(A, name, group, email_raw):
+    """One action that reads whether email_raw is a direct member of an EELP group (SharePoint group or Dataverse role)."""
+    if A.kind == "sharepoint":
+        return (name, A.http("GET", "_api/web/sitegroups/getbyname('%s')/users?$filter=Email eq '%s'&$select=Email" % (group, i(email_raw))))
+    role = {G_HR: "EELP HR", G_ADM: "EELP Administrator"}[group]
+    return (name, A.op("ListRecords", entityName="systemusers", **{"$filter": "internalemailaddress eq '%s'" % i(email_raw),
+                                                                   "$expand": "systemuserroles_association($select=name;$filter=name eq '%s')" % role, "$top": 1}))
+
+
+def member_true(A, name):
+    if A.kind == "sharepoint":
+        return "greater(length(body('%s')?['value']), 0)" % name
+    return "greater(length(coalesce(first(body('%s')?['value'])?['systemuserroles_association'], %s)), 0)" % (name, EMPTY_ARRAY)
 
 
 def approval_stage(A, key, module, stage, title, details, ref_raw, submitter_raw, summary, link_raw):
-    """One Approval Queue item and one Read grant per approver account, then StartAndWaitForAnApproval (7 day timeout).
-    varApprover holds the approver addresses for the approval (semicolon-separated for Finance), varApproverLogin the
-    sign-in names for the queue and the grant. varQueueItems remembers each queue item ID with its approver, so closing
-    the items rewrites the same approver. The 3 day reminder is sent by EELP Operations Maintenance from the queue
-    item, so a decision is applied as soon as it is made. Leaves varOutcome = Approve | Reject | TimedOut."""
+    """Decision stage recorded in the Approval Queue (no Microsoft Approvals wait).
+    1. One Approval Queue item per approver account, a Contribute grant on it (the approver records the decision in EELP) and a
+       Decision requested email with the details and the app link. varQueueItems remembers each item.
+    2. Wait_For_<key>_Decision (Until) reads the items every DECISION_POLL_MINUTES until a decision is applied or 7 days pass.
+       A request on an item (Requested Decision Approve, Reject or Delegate, written by the app) is applied only when the person
+       who last changed the item (Editor; Dataverse: modified by) is its approver or delegate, or a direct member of EELP HR or
+       EELP Administrators. Reject needs a reason (Decision Comment). Delegate moves the item to the delegate (not the submitter,
+       not the requester), grants Contribute and notifies the delegate. Every other request is set to Refused with an audit note,
+       and the EELP Administrators mailbox is told. The first valid decision wins (varOutcome guard); later requests are ignored.
+    3. All items of the stage are closed with the outcome (Approved or Rejected) or Expired after the deadline; the approver and the
+       other required fields are read from the current item, so a delegation is kept.
+    The 3 day reminder is sent by EELP Operations Maintenance from the queue item. Leaves varOutcome = Approve | Reject | TimedOut."""
     loop = "For_each_%s_Approver" % key
     who = "toLower(trim(items('%s')))" % loop
     created = "Create_%s_Queue_Item" % key
     qid = A.oid(created, "Approval Queue")
     remembered = {"id": at(qid), "title": at(A.o(created, "Title")), "requestRef": at(A.o(created, "EelpRequestRef")),
                   "submitter": at(A.o(created, "EelpSubmitterEmail")), "approver": at(A.o(created, "EelpApproverEmail"))}
+    link = i(link_raw)
     per = chain([
         (created, A.create("Approval Queue", queue_fields(key, module, stage, ref_raw, submitter_raw, who) + [
             ("EelpQueueSummary", "v", summary), ("EelpDueDate", "v", i("addDays(utcNow(), 7, 'yyyy-MM-dd')")), ("EelpCorrelationId", "v", i(RUN))])),
         ("Remember_%s_Queue_Item" % key, {"type": "AppendToArrayVariable", "inputs": {"name": "varQueueItems", "value": remembered}}),
-    ] + A.grant(key + "_Approver", "Approval Queue", qid, who, "Read"))
+    ] + A.grant(key + "_Approver", "Approval Queue", qid, who, "Contribute") + [
+        ("Notify_%s_Approver_Request" % key, mail(i(who), "EELP decision requested: %s" % title,
+            "<p>%s</p><p>Record your decision in EELP, screen Approvals: approve, reject with a reason, or delegate to a colleague: %s</p>"
+            "<p>Without a decision within 7 days the request is escalated.</p>" % (details, link))),
+    ])
     pre = chain([
         ("Reset_%s_Outcome" % key, setvar("varOutcome", "")),
         ("Reset_%s_Queue_Items" % key, setvar("varQueueItems", at(EMPTY_ARRAY))),
         (loop, {"type": "Foreach", "foreach": "@split(variables('varApproverLogin'), ';')", "runtimeConfiguration": {"concurrency": {"repetitions": 1}}, "actions": per}),
+        ("Set_%s_Deadline" % key, setvar("varDeadline", at("addDays(utcNow(), 7)"))),
     ])
-    approval = start_approval({"title": title, "assignedTo": i("variables('varApprover')"), "details": details, "itemLink": i(link_raw),
-                               "itemLinkDescription": "Open the request", "enableNotifications": True, "enableReassignment": False})
-    approval["limit"] = {"timeout": APPROVAL_TIMEOUT}
+    # ---- one poll: read every queue item of the stage and apply the first valid request
+    q = "items('Check_%s_Queue_Items')" % key
+    got = "Get_%s_Queue_Item" % key
+    src = src_action(got)
+    req_raw = ("coalesce(%s, '')" if A.kind == "sharepoint" else "coalesce(%s, 0)") % A.oc(got, "EelpRequestedDecision")
+    if A.kind == "sharepoint":
+        editor_acts = [("Get_%s_Decision_Editor" % key, compose(at("body('%s')?['Editor']?['Email']" % got)))]
+        editor = "toLower(coalesce(outputs('Get_%s_Decision_Editor'), ''))" % key
+    else:
+        editor_acts = [("Get_%s_Decision_Editor" % key, A.op("GetItem", entityName="systemusers", recordId=at("body('%s')?['_modifiedby_value']" % got)))]
+        editor = "toLower(coalesce(body('Get_%s_Decision_Editor')?['internalemailaddress'], ''))" % key
+    approver_now = "toLower(coalesce(%s, ''))" % A.o(got, "EelpApproverEmail")
+    comment = "coalesce(%s, '')" % A.o(got, "EelpManagerComment")
+    delegate = "toLower(trim(coalesce(%s, '')))" % A.o(got, "EelpDelegateEmail")
+    submitter = "toLower(coalesce(%s, ''))" % A.o(got, "EelpSubmitterEmail")
+    qitem = "%s?['id']" % q
+    pending = "or(%s, %s, %s)" % (A.is_(req_raw, "EelpRequestedDecision", "Approve"), A.is_(req_raw, "EelpRequestedDecision", "Reject"), A.is_(req_raw, "EelpRequestedDecision", "Delegate"))
+    note = lambda txt: ("EelpAuditNote", "v", "%s%s " % (i("coalesce(%s, '')" % A.o(got, "EelpAuditNote")), txt))
+    refuse = lambda k, why: chain([
+        ("Refuse_%s_%s" % (key, k), A.update("Approval Queue", qitem, [("EelpRequestedDecision", "c", "Refused"),
+                                                                     note("Refused on %s: %s request by %s. %s" % (i("utcNow()"), i(req_raw if A.kind == "sharepoint" else "string(%s)" % req_raw), i("variables('varRequestedBy')"), why))], src)),
+        ("Notify_%s_%s_Refused" % (key, k), mail("%s;%s" % (i("variables('varRequestedBy')"), i(P("eelp_AdministratorEmail"))), "EELP: decision request refused on %s" % i(ref_raw),
+            "<p>The decision request on %s by %s was not applied. %s</p><p>The approval task stays open in EELP, screen Approvals.</p>" % (i(ref_raw), i("variables('varRequestedBy')"), why))),
+        ("Log_%s_%s_Refused" % (key, k), appendvar("varAuditNote", "%s stage: request by %s refused (%s). " % (stage, i("variables('varRequestedBy')"), why))),
+    ])
+    decide = lambda outcome: chain([
+        ("Record_%s_%s" % (key, outcome), A.update("Approval Queue", qitem, [("EelpRequestedDecision", "c", "Processed"), ("EelpDecisionBy", "v", i("variables('varRequestedBy')")),
+                                                                           ("EelpDecisionOn", "v", i("utcNow()")), note("%s by %s on %s." % (outcome, i("variables('varRequestedBy')"), i("utcNow()")))], src)),
+        ("Set_%s_%s_Decision_By" % (key, outcome), setvar("varDecisionBy", at("variables('varRequestedBy')"))),
+        ("Set_%s_%s_Decision_Comment" % (key, outcome), setvar("varDecisionComment", at(comment))),
+        ("Set_%s_%s_Decision_On" % (key, outcome), setvar("varDecisionOn", at("utcNow()"))),
+        ("Set_%s_%s_Outcome" % (key, outcome), setvar("varOutcome", outcome)),
+    ])
+    delegation = chain([
+        ("Apply_%s_Delegation" % key, A.update("Approval Queue", qitem, [("EelpApproverEmail", "v", i(delegate)), ("EelpRequestedDecision", "c", "Processed"),
+                                                                        note("Delegated by %s to %s on %s." % (i("variables('varRequestedBy')"), i(delegate), i("utcNow()")))], src)),
+    ] + A.grant(key + "_Delegate", "Approval Queue", qitem, delegate, "Contribute") + [
+        ("Notify_%s_Delegate" % key, mail(i(delegate), "EELP decision delegated to you: %s" % title,
+            "<p>%s delegated this decision to you.</p><p>%s</p><p>Record your decision in EELP, screen Approvals: %s</p>" % (i("variables('varRequestedBy')"), details, link))),
+        ("Log_%s_Delegation" % key, appendvar("varAuditNote", "%s stage delegated by %s to %s. " % (stage, i("variables('varRequestedBy')"), i(delegate)))),
+    ])
+    authorized = "or(equals(variables('varRequestedBy'), %s), %s, %s)" % (approver_now, member_true(A, "Check_%s_Requester_HR" % key), member_true(A, "Check_%s_Requester_Admin" % key))
+    process = chain([
+        ("Set_%s_Requested_By" % key, setvar("varRequestedBy", at(editor))),
+        member_check(A, "Check_%s_Requester_HR" % key, G_HR, "variables('varRequestedBy')"),
+        member_check(A, "Check_%s_Requester_Admin" % key, G_ADM, "variables('varRequestedBy')"),
+        ("Condition_%s_Authorized" % key, cond("@" + authorized, {
+            "Condition_%s_Approve" % key: cond("@" + A.is_(req_raw, "EelpRequestedDecision", "Approve"), decide("Approve"), {
+                "Condition_%s_Reject" % key: cond("@" + A.is_(req_raw, "EelpRequestedDecision", "Reject"), {
+                    "Condition_%s_Reason_Given" % key: cond("@greater(length(trim(%s)), 0)" % comment, decide("Reject"),
+                                                            refuse("Reason", "A rejection needs a reason in Decision Comment."))}, {
+                    "Condition_%s_Delegate_Valid" % key: cond("@and(greater(length(%s), 0), not(equals(%s, %s)), not(equals(%s, variables('varRequestedBy'))))" % (delegate, delegate, submitter, delegate),
+                                                              delegation, refuse("Delegate", "The delegate must be named and must be neither the submitter nor the person delegating."))})}),
+        }, refuse("Unauthorized", "Only the assigned approver or delegate, EELP HR or EELP Administrators may decide."))),
+    ])
+    poll = chain([
+        ("Delay_%s_Poll" % key, {"type": "Wait", "inputs": {"interval": {"count": DECISION_POLL_MINUTES, "unit": "Minute"}}}),
+        ("Check_%s_Queue_Items" % key, {"type": "Foreach", "foreach": "@variables('varQueueItems')", "runtimeConfiguration": {"concurrency": {"repetitions": 1}},
+                                        "actions": chain([(got, A.get_item("Approval Queue", qitem))] + editor_acts + [
+                                            ("Condition_%s_Decision_Requested" % key, cond("@and(equals(variables('varOutcome'), ''), %s)" % pending, process))])}),
+    ])
+    wait = {"type": "Until", "expression": "@or(not(equals(variables('varOutcome'), '')), greaterOrEquals(ticks(utcNow()), ticks(variables('varDeadline'))))",
+            "limit": {"count": DECISION_LOOP_LIMIT, "timeout": "P8D"}, "actions": poll}
     acts = dict(pre)
-    acts["Start_%s_Approval" % key] = after(approval, {loop: ["Succeeded"]})
-    resp = "first(body('Start_%s_Approval')?['responses'])" % key
+    acts["Wait_For_%s_Decision" % key] = after(wait, {"Set_%s_Deadline" % key: ["Succeeded"]})
 
     def close(name, status_kind, status):
         it = "items('%s')" % name
-        upd = A.update("Approval Queue", "%s?['id']" % it, remembered_queue_fields(it, module, stage, status_kind, status), EXPLICIT)
+        g = name.replace("_Items", "_Current")
+        upd = A.update("Approval Queue", "%s?['id']" % it, [("EelpSourceModule", "c", module), ("EelpApprovalStage", "c", stage), ("EelpQueueStatus", status_kind, status)], src_action(g))
         return {"type": "Foreach", "foreach": "@variables('varQueueItems')", "runtimeConfiguration": {"concurrency": {"repetitions": 1}},
-                "actions": {name.replace("_Items", "_Item"): dict(upd, runAfter={})}}
-    acts.update(chain([
-        ("Set_%s_Outcome" % key, setvar("varOutcome", at("body('Start_%s_Approval')?['outcome']" % key))),
-        ("Set_%s_Decision_By" % key, setvar("varDecisionBy", at("toLower(coalesce(%s?['responder']?['email'], ''))" % resp))),
-        ("Set_%s_Decision_Comment" % key, setvar("varDecisionComment", at("coalesce(%s?['comments'], '')" % resp))),
-        ("Set_%s_Decision_On" % key, setvar("varDecisionOn", at("coalesce(%s?['responseDate'], utcNow())" % resp))),
+                "actions": chain([(g, A.get_item("Approval Queue", "%s?['id']" % it)), (name.replace("_Items", "_Item"), upd)])}
+    acts["Condition_%s_Decided" % key] = after(cond("@not(equals(variables('varOutcome'), ''))", chain([
         ("Close_%s_Queue_Items" % key, close("Close_%s_Queue_Items" % key, "cx", "if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')")),
         ("Log_%s_Decision" % key, appendvar("varAuditNote", "%s decision: %s by %s on %s. " % (stage, i("variables('varOutcome')"), i("variables('varDecisionBy')"), i("variables('varDecisionOn')")))),
-    ], first_after={"Start_%s_Approval" % key: ["Succeeded"]}))
-    acts["Handle_%s_Timeout" % key] = after(scope(chain([
+    ]), chain([
         ("Expire_%s_Queue_Items" % key, close("Expire_%s_Queue_Items" % key, "c", "Expired")),
         ("Set_%s_Timed_Out" % key, setvar("varOutcome", "TimedOut")),
         ("Log_%s_Timeout" % key, appendvar("varAuditNote", "%s stage: no decision from %s within 7 days. " % (stage, i("variables('varApprover')")))),
-    ])), {"Start_%s_Approval" % key: ["TimedOut"]})
+    ])), {"Wait_For_%s_Decision" % key: ["Succeeded"]})
     return scope(acts)
 
 
@@ -141,7 +217,7 @@ def escalation(A, module, title, details, ref_raw, submitter_raw, summary, link_
         ("Get_Escalation_Manager", manager_v2("variables('varApprover')")),
         ("Notify_Expired_Approver", mail(i("variables('varApprover')"), "Escalated: %s" % i(ref_raw),
             "<p>No decision on %s was recorded within 7 days, so the request has been escalated to your manager.</p>"
-            "<p>The original approval request is closed for EELP: a response to it is no longer applied. No action is needed from you.</p>" % i(ref_raw))),
+            "<p>Your approval task in EELP is closed with status Expired: a decision recorded on it is no longer applied. No action is needed from you.</p>" % i(ref_raw))),
         ("Set_Escalation_Approver", setvar("varApprover", at("toLower(coalesce(body('Get_Escalation_Manager')?['mail'], body('Get_Escalation_Manager')?['userPrincipalName']))"))),
         ("Set_Escalation_Login", setvar("varApproverLogin", at("toLower(coalesce(body('Get_Escalation_Manager')?['userPrincipalName'], body('Get_Escalation_Manager')?['mail']))"))),
         # re-read after the 7 day wait: the required fields (status included) are copied from the current item, so a cancellation is never overwritten

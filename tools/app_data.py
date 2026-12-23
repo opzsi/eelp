@@ -108,7 +108,9 @@ def _expense_cols(s):
 def _queue_cols(s):
     return [("ItemId", s.id()), ("Ref", s.r("EelpRequestRef")), ("QueueRef", s.r("Title")), ("Module", s.ch("EelpSourceModule")), ("SubmitterEmail", s.r("EelpSubmitterEmail")),
             ("ApproverEmail", s.r("EelpApproverEmail")), ("Stage", s.ch("EelpApprovalStage")), ("Summary", s.r("EelpQueueSummary")), ("DueDate", s.r("EelpDueDate")),
-            ("Status", s.ch("EelpQueueStatus")), ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
+            ("Status", s.ch("EelpQueueStatus")), ("RequestedDecision", s.ch("EelpRequestedDecision")), ("DecisionComment", s.r("EelpManagerComment")),
+            ("DelegateEmail", s.r("EelpDelegateEmail")), ("DecisionBy", s.r("EelpDecisionBy")), ("DecisionOn", s.r("EelpDecisionOn")), ("AuditNote", s.r("EelpAuditNote")),
+            ("CreatedOn", s.created()), ("ModifiedOn", s.modified())]
 
 
 def _newhire_cols(s):

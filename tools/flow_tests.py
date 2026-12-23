@@ -531,5 +531,72 @@ sc("E2E-LV-01", "Leave submitted, approved and cancelled through Request Action:
    approvals=[ok()])
 
 
+# ---------------------------------------------------------------- in-app decisions on the Approval Queue (release 1.3)
+# The app writes Requested Decision (Approve, Reject, Delegate), Decision Comment and Delegate Email on the queue item;
+# the approval flow reads the item every 15 minutes, checks who changed it (Editor) and applies or refuses the request.
+DEL, INTRUDER, HRP2 = "delegate.one@example.com", "intruder@example.com", "hr.partner@example.com"
+
+
+def decide(*ds, expect=MGR, **kw):
+    """One decision request with the app writes that follow it: each (outcome, by, hours[, comments][, to][, editor])."""
+    out = []
+    for d in ds:
+        out.append(dict(outcome=d[0], by=d[1], hours=d[2], comments=d[3] if len(d) > 3 else "", to=d[4] if len(d) > 4 else None, editor=d[5] if len(d) > 5 else None))
+    return dict(decisions=out, expectAssignedTo=expect, **kw)
+
+
+sc("QD-01", "Approve in the app: the approver's queue write is applied at the next poll and the leave is approved", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), POLL(LP, LT)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=MGR), item(Q, 1, EelpQueueStatus="Approved", EelpRequestedDecision="Processed", EelpDecisionBy=MGR),
+    note(Q, 1, "Approve by manager.one@example.com"), mails(MGR, "EELP decision requested"), mails(EMP, "approved"), count(LT, {"EelpTransactionType": "Deduction"}, 1),
+    {"runEndsBefore": 2}],
+   approvals=[decide(("Approve", MGR, 1, "Agreed."))])
+sc("QD-02", "Reject in the app without a reason is refused; the rejection with a reason is applied and reaches the employee", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Rejected", EelpManagerComment="The team is at capacity in that week."), item(Q, 1, EelpQueueStatus="Rejected", EelpRequestedDecision="Processed"),
+    note(Q, 1, "A rejection needs a reason"), mails(MGR, "decision request refused"), count(LT, {}, 0)],
+   approvals=[decide(("Reject", MGR, 1, "  "), ("Reject", MGR, 2, "The team is at capacity in that week."))])
+sc("QD-03", "Delegate in the app: the queue item moves to the delegate, who is granted access, notified and approves", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), POLL(LP, LT)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=DEL), item(Q, 1, EelpApproverEmail=DEL, EelpQueueStatus="Approved", EelpDecisionBy=DEL),
+    note(Q, 1, "Delegated by manager.one@example.com to delegate.one@example.com"), mails(DEL, "EELP decision delegated to you"), note(LR, 1, "delegated by"),
+    {"grants": ["Approval Queue", 1, 2]}],
+   approvals=[decide(("Delegate", MGR, 1, "", DEL), ("Approve", DEL, 3, "Covered by the team."))])
+sc("QD-04", "Bulk approve: two queue items approved in the same minute; each request is decided once and posted once", LV,
+   {LR: [leave(), leave(ID=2, Title="LV-T-002", EelpLeaveStart="2030-05-06", EelpLeaveEnd="2030-05-07", EelpDays=2)], LB: [balance()]},
+   [RUN(LV, LR, 1), RUN(LV, LR, 2), POLL(LP, LT)],
+   [item(LR, 1, EelpLeaveStatus="Approved"), item(LR, 2, EelpLeaveStatus="Approved"), count(Q, {"EelpQueueStatus": "Approved"}, 2),
+    count(LT, {"EelpTransactionType": "Deduction"}, 2), item(LB, 1, EelpRemainingDays=9)],
+   approvals=[decide(("Approve", MGR, 1, "Bulk approval.")), decide(("Approve", MGR, 1, "Bulk approval."))])
+sc("QD-05", "Unauthorized decision: a write by someone who is not the approver, the delegate, EELP HR or EELP Administrators is refused", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=MGR), note(Q, 1, "Refused"), note(Q, 1, "Only the assigned approver"),
+    mails(ADMIN, "decision request refused"), note(LR, 1, "refused")],
+   approvals=[decide(("Approve", INTRUDER, 1, "Approved."), ("Approve", MGR, 2, "Approved."))])
+sc("QD-06", "Double decision: a second request after the decision is ignored; the request is decided and posted once", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR), POLL(LP, LT)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=MGR), item(Q, 1, EelpQueueStatus="Approved", EelpDecisionBy=MGR, EelpRequestedDecision="Reject"),
+    count(LT, {"EelpTransactionType": "Deduction"}, 1), mails(EMP, "not approved", 0)],
+   approvals=[decide(("Approve", MGR, 1, "Approved."), ("Reject", MGR, 5, "Changed my mind."))])
+sc("QD-07", "EELP HR decides on behalf of an absent approver: the decision is applied and recorded with the HR decider", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=HRP2), item(Q, 1, EelpQueueStatus="Approved", EelpDecisionBy=HRP2)],
+   approvals=[decide(("Approve", HRP2, 2, "Approved on behalf of the manager, who is on leave."))], groups={"EELP HR": [HRP2]})
+sc("QD-08", "Delegation to the submitter is refused, so nobody approves their own request", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Approved", EelpDecisionBy=MGR), item(Q, 1, EelpApproverEmail=MGR), note(Q, 1, "neither the submitter")],
+   approvals=[decide(("Delegate", MGR, 1, "", EMP), ("Approve", MGR, 2, "Approved."))])
+sc("QD-09", "Forged decider: a queue write whose editor is the flow account (not a person) is refused", LV, {LR: [leave()], LB: [balance()]},
+   [RUN(LV, LR)],
+   [item(LR, 1, EelpLeaveStatus="Rejected", EelpDecisionBy=MGR), note(Q, 1, "Refused")],
+   approvals=[decide(("Approve", MGR, 1, "Approved.", None, "service.account@example.com"), ("Reject", MGR, 2, "Dates conflict with the audit."))])
+sc("QD-10", "Expense in the app: manager approves, Finance rejects with a reason; both decisions are queue writes", EX, {"Expense Claims": [claim(EelpAmount=1500)],
+   "attachments": [["Expense Claims", 1, "receipt.pdf"]]},
+   [RUN(EX, "Expense Claims")],
+   [item("Expense Claims", 1, EelpExpenseStatus="Rejected", EelpDecisionBy=FIN, EelpManagerComment="Exceeds the travel policy rate."), {"approvals": [MGR, FIN]},
+    count(Q, {"EelpQueueStatus": "Approved"}, 1), count(Q, {"EelpQueueStatus": "Rejected"}, 1)],
+   approvals=[decide(("Approve", MGR, 1, "Fine.")), decide(("Reject", FIN, 2, "Exceeds the travel policy rate."), expect=FIN)])
+
+
 def scenarios():
     return copy.deepcopy(S)

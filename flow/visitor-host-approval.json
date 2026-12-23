@@ -32,15 +32,6 @@
         "api": {
           "name": "shared_office365users"
         }
-      },
-      "shared_approvals": {
-        "runtimeSource": "embedded",
-        "connection": {
-          "connectionReferenceLogicalName": "eelp_Approvals"
-        },
-        "api": {
-          "name": "shared_approvals"
-        }
       }
     },
     "definition": {
@@ -123,7 +114,7 @@
           "type": "String",
           "defaultValue": "https://make.powerautomate.com/approvals/received",
           "metadata": {
-            "description": "Where approvers record decisions outside Outlook and Teams.",
+            "description": "Microsoft Approvals center link shown on Administration. Since release 1.3 decisions are recorded in EELP on the Approval Queue, not in Microsoft Approvals.",
             "schemaName": "eelp_ApprovalsCenterUrl"
           }
         },
@@ -432,6 +423,40 @@
           },
           "runAfter": {
             "Initialize_AuditNote": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_Deadline": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varDeadline",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_QueueItems": [
+              "Succeeded"
+            ]
+          }
+        },
+        "Initialize_RequestedBy": {
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varRequestedBy",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "runAfter": {
+            "Initialize_Deadline": [
               "Succeeded"
             ]
           }
@@ -781,7 +806,7 @@
                                   "parameters": {
                                     "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                     "parameters/method": "POST",
-                                    "parameters/uri": "_api/web/lists/getbytitle('@{parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')}')/items(@{body('Create_Host_Queue_Item')?['ID']})/roleassignments/addroleassignment(principalid=@{body('Ensure_Host_Approver_User')?['Id']},roledefid=1073741826)",
+                                    "parameters/uri": "_api/web/lists/getbytitle('@{parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')}')/items(@{body('Create_Host_Queue_Item')?['ID']})/roleassignments/addroleassignment(principalid=@{body('Ensure_Host_Approver_User')?['Id']},roledefid=1073741827)",
                                     "parameters/headers": {
                                       "Accept": "application/json;odata=nometadata",
                                       "Content-Type": "application/json;odata=nometadata"
@@ -794,104 +819,8 @@
                                     "Succeeded"
                                   ]
                                 }
-                              }
-                            },
-                            "runAfter": {
-                              "Reset_Host_Queue_Items": [
-                                "Succeeded"
-                              ]
-                            }
-                          },
-                          "Start_Host_Approval": {
-                            "type": "OpenApiConnectionWebhook",
-                            "inputs": {
-                              "retryPolicy": {
-                                "type": "none"
                               },
-                              "host": {
-                                "connectionName": "shared_approvals",
-                                "operationId": "StartAndWaitForAnApproval",
-                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals"
-                              },
-                              "parameters": {
-                                "approvalType": "Basic",
-                                "WebhookApprovalCreationInput/title": "Visitor registration: @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']}",
-                                "WebhookApprovalCreationInput/assignedTo": "@{variables('varApprover')}",
-                                "WebhookApprovalCreationInput/details": "**Visitor:** @{triggerOutputs()?['body/Title']}  \n**Company:** @{triggerOutputs()?['body/EelpVisitorCompany']}  \n**Visit date:** @{triggerOutputs()?['body/EelpVisitDate']}  \n**Purpose:** @{triggerOutputs()?['body/EelpVisitPurpose']}  \n**Registered by:** @{triggerOutputs()?['body/Author/Email']}",
-                                "WebhookApprovalCreationInput/itemLink": "@{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/ID']))}",
-                                "WebhookApprovalCreationInput/itemLinkDescription": "Open the request",
-                                "WebhookApprovalCreationInput/enableNotifications": true,
-                                "WebhookApprovalCreationInput/enableReassignment": false
-                              },
-                              "authentication": "@parameters('$authentication')"
-                            },
-                            "limit": {
-                              "timeout": "P7D"
-                            },
-                            "runAfter": {
-                              "For_each_Host_Approver": [
-                                "Succeeded"
-                              ]
-                            }
-                          },
-                          "Set_Host_Outcome": {
-                            "type": "SetVariable",
-                            "inputs": {
-                              "name": "varOutcome",
-                              "value": "@body('Start_Host_Approval')?['outcome']"
-                            },
-                            "runAfter": {
-                              "Start_Host_Approval": [
-                                "Succeeded"
-                              ]
-                            }
-                          },
-                          "Set_Host_Decision_By": {
-                            "type": "SetVariable",
-                            "inputs": {
-                              "name": "varDecisionBy",
-                              "value": "@toLower(coalesce(first(body('Start_Host_Approval')?['responses'])?['responder']?['email'], ''))"
-                            },
-                            "runAfter": {
-                              "Set_Host_Outcome": [
-                                "Succeeded"
-                              ]
-                            }
-                          },
-                          "Set_Host_Decision_Comment": {
-                            "type": "SetVariable",
-                            "inputs": {
-                              "name": "varDecisionComment",
-                              "value": "@coalesce(first(body('Start_Host_Approval')?['responses'])?['comments'], '')"
-                            },
-                            "runAfter": {
-                              "Set_Host_Decision_By": [
-                                "Succeeded"
-                              ]
-                            }
-                          },
-                          "Set_Host_Decision_On": {
-                            "type": "SetVariable",
-                            "inputs": {
-                              "name": "varDecisionOn",
-                              "value": "@coalesce(first(body('Start_Host_Approval')?['responses'])?['responseDate'], utcNow())"
-                            },
-                            "runAfter": {
-                              "Set_Host_Decision_Comment": [
-                                "Succeeded"
-                              ]
-                            }
-                          },
-                          "Close_Host_Queue_Items": {
-                            "type": "Foreach",
-                            "foreach": "@variables('varQueueItems')",
-                            "runtimeConfiguration": {
-                              "concurrency": {
-                                "repetitions": 1
-                              }
-                            },
-                            "actions": {
-                              "Close_Host_Queue_Item": {
+                              "Notify_Host_Approver_Request": {
                                 "type": "OpenApiConnection",
                                 "inputs": {
                                   "retryPolicy": {
@@ -902,49 +831,62 @@
                                     "maximumInterval": "PT1H"
                                   },
                                   "host": {
-                                    "connectionName": "shared_sharepointonline",
-                                    "operationId": "PatchItem",
-                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                    "connectionName": "shared_office365",
+                                    "operationId": "SendEmailV2",
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
                                   },
                                   "parameters": {
-                                    "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
-                                    "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                    "id": "@items('Close_Host_Queue_Items')?['id']",
-                                    "item/Title": "@items('Close_Host_Queue_Items')?['title']",
-                                    "item/EelpSourceModule/Value": "Visitor",
-                                    "item/EelpRequestRef": "@items('Close_Host_Queue_Items')?['requestRef']",
-                                    "item/EelpSubmitterEmail": "@toLower(coalesce(items('Close_Host_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
-                                    "item/EelpApproverEmail": "@toLower(coalesce(items('Close_Host_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
-                                    "item/EelpApprovalStage/Value": "Host",
-                                    "item/EelpQueueStatus/Value": "@{if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')}"
+                                    "emailMessage/To": "@{toLower(trim(items('For_each_Host_Approver')))}",
+                                    "emailMessage/Subject": "EELP decision requested: Visitor registration: @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']}",
+                                    "emailMessage/Body": "<p>**Visitor:** @{triggerOutputs()?['body/Title']}  \n**Company:** @{triggerOutputs()?['body/EelpVisitorCompany']}  \n**Visit date:** @{triggerOutputs()?['body/EelpVisitDate']}  \n**Purpose:** @{triggerOutputs()?['body/EelpVisitPurpose']}  \n**Registered by:** @{triggerOutputs()?['body/Author/Email']}</p><p>Record your decision in EELP, screen Approvals: approve, reject with a reason, or delegate to a colleague: @{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/ID']))}</p><p>Without a decision within 7 days the request is escalated.</p>",
+                                    "emailMessage/Importance": "Normal"
                                   },
                                   "authentication": "@parameters('$authentication')"
                                 },
-                                "runAfter": {}
+                                "runAfter": {
+                                  "Grant_Host_Approver_Access": [
+                                    "Succeeded"
+                                  ]
+                                }
                               }
                             },
                             "runAfter": {
-                              "Set_Host_Decision_On": [
+                              "Reset_Host_Queue_Items": [
                                 "Succeeded"
                               ]
                             }
                           },
-                          "Log_Host_Decision": {
-                            "type": "AppendToStringVariable",
+                          "Set_Host_Deadline": {
+                            "type": "SetVariable",
                             "inputs": {
-                              "name": "varAuditNote",
-                              "value": "Host decision: @{variables('varOutcome')} by @{variables('varDecisionBy')} on @{variables('varDecisionOn')}. "
+                              "name": "varDeadline",
+                              "value": "@addDays(utcNow(), 7)"
                             },
                             "runAfter": {
-                              "Close_Host_Queue_Items": [
+                              "For_each_Host_Approver": [
                                 "Succeeded"
                               ]
                             }
                           },
-                          "Handle_Host_Timeout": {
-                            "type": "Scope",
+                          "Wait_For_Host_Decision": {
+                            "type": "Until",
+                            "expression": "@or(not(equals(variables('varOutcome'), '')), greaterOrEquals(ticks(utcNow()), ticks(variables('varDeadline'))))",
+                            "limit": {
+                              "count": 1000,
+                              "timeout": "P8D"
+                            },
                             "actions": {
-                              "Expire_Host_Queue_Items": {
+                              "Delay_Host_Poll": {
+                                "type": "Wait",
+                                "inputs": {
+                                  "interval": {
+                                    "count": 15,
+                                    "unit": "Minute"
+                                  }
+                                },
+                                "runAfter": {}
+                              },
+                              "Check_Host_Queue_Items": {
                                 "type": "Foreach",
                                 "foreach": "@variables('varQueueItems')",
                                 "runtimeConfiguration": {
@@ -953,7 +895,791 @@
                                   }
                                 },
                                 "actions": {
-                                  "Expire_Host_Queue_Item": {
+                                  "Get_Host_Queue_Item": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_sharepointonline",
+                                        "operationId": "GetItem",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                      },
+                                      "parameters": {
+                                        "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                        "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                        "id": "@items('Check_Host_Queue_Items')?['id']"
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Get_Host_Decision_Editor": {
+                                    "type": "Compose",
+                                    "inputs": "@body('Get_Host_Queue_Item')?['Editor']?['Email']",
+                                    "runAfter": {
+                                      "Get_Host_Queue_Item": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  },
+                                  "Condition_Host_Decision_Requested": {
+                                    "type": "If",
+                                    "expression": "@and(equals(variables('varOutcome'), ''), or(equals(coalesce(body('Get_Host_Queue_Item')?['EelpRequestedDecision']?['Value'], ''), 'Approve'), equals(coalesce(body('Get_Host_Queue_Item')?['EelpRequestedDecision']?['Value'], ''), 'Reject'), equals(coalesce(body('Get_Host_Queue_Item')?['EelpRequestedDecision']?['Value'], ''), 'Delegate')))",
+                                    "actions": {
+                                      "Set_Host_Requested_By": {
+                                        "type": "SetVariable",
+                                        "inputs": {
+                                          "name": "varRequestedBy",
+                                          "value": "@toLower(coalesce(outputs('Get_Host_Decision_Editor'), ''))"
+                                        },
+                                        "runAfter": {}
+                                      },
+                                      "Check_Host_Requester_HR": {
+                                        "type": "OpenApiConnection",
+                                        "inputs": {
+                                          "retryPolicy": {
+                                            "type": "exponential",
+                                            "count": 4,
+                                            "interval": "PT10S",
+                                            "minimumInterval": "PT5S",
+                                            "maximumInterval": "PT1H"
+                                          },
+                                          "host": {
+                                            "connectionName": "shared_sharepointonline",
+                                            "operationId": "HttpRequest",
+                                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                          },
+                                          "parameters": {
+                                            "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                            "parameters/method": "GET",
+                                            "parameters/uri": "_api/web/sitegroups/getbyname('EELP HR')/users?$filter=Email eq '@{variables('varRequestedBy')}'&$select=Email",
+                                            "parameters/headers": {
+                                              "Accept": "application/json;odata=nometadata",
+                                              "Content-Type": "application/json;odata=nometadata"
+                                            }
+                                          },
+                                          "authentication": "@parameters('$authentication')"
+                                        },
+                                        "runAfter": {
+                                          "Set_Host_Requested_By": [
+                                            "Succeeded"
+                                          ]
+                                        }
+                                      },
+                                      "Check_Host_Requester_Admin": {
+                                        "type": "OpenApiConnection",
+                                        "inputs": {
+                                          "retryPolicy": {
+                                            "type": "exponential",
+                                            "count": 4,
+                                            "interval": "PT10S",
+                                            "minimumInterval": "PT5S",
+                                            "maximumInterval": "PT1H"
+                                          },
+                                          "host": {
+                                            "connectionName": "shared_sharepointonline",
+                                            "operationId": "HttpRequest",
+                                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                          },
+                                          "parameters": {
+                                            "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                            "parameters/method": "GET",
+                                            "parameters/uri": "_api/web/sitegroups/getbyname('EELP Administrators')/users?$filter=Email eq '@{variables('varRequestedBy')}'&$select=Email",
+                                            "parameters/headers": {
+                                              "Accept": "application/json;odata=nometadata",
+                                              "Content-Type": "application/json;odata=nometadata"
+                                            }
+                                          },
+                                          "authentication": "@parameters('$authentication')"
+                                        },
+                                        "runAfter": {
+                                          "Check_Host_Requester_HR": [
+                                            "Succeeded"
+                                          ]
+                                        }
+                                      },
+                                      "Condition_Host_Authorized": {
+                                        "type": "If",
+                                        "expression": "@or(equals(variables('varRequestedBy'), toLower(coalesce(body('Get_Host_Queue_Item')?['EelpApproverEmail'], ''))), greater(length(body('Check_Host_Requester_HR')?['value']), 0), greater(length(body('Check_Host_Requester_Admin')?['value']), 0))",
+                                        "actions": {
+                                          "Condition_Host_Approve": {
+                                            "type": "If",
+                                            "expression": "@equals(coalesce(body('Get_Host_Queue_Item')?['EelpRequestedDecision']?['Value'], ''), 'Approve')",
+                                            "actions": {
+                                              "Record_Host_Approve": {
+                                                "type": "OpenApiConnection",
+                                                "inputs": {
+                                                  "retryPolicy": {
+                                                    "type": "exponential",
+                                                    "count": 4,
+                                                    "interval": "PT10S",
+                                                    "minimumInterval": "PT5S",
+                                                    "maximumInterval": "PT1H"
+                                                  },
+                                                  "host": {
+                                                    "connectionName": "shared_sharepointonline",
+                                                    "operationId": "PatchItem",
+                                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                  },
+                                                  "parameters": {
+                                                    "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                    "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                                    "id": "@items('Check_Host_Queue_Items')?['id']",
+                                                    "item/EelpRequestedDecision/Value": "Processed",
+                                                    "item/EelpDecisionBy": "@{variables('varRequestedBy')}",
+                                                    "item/EelpDecisionOn": "@{utcNow()}",
+                                                    "item/EelpAuditNote": "@{coalesce(body('Get_Host_Queue_Item')?['EelpAuditNote'], '')}Approve by @{variables('varRequestedBy')} on @{utcNow()}. ",
+                                                    "item/Title": "@body('Get_Host_Queue_Item')?['Title']",
+                                                    "item/EelpSourceModule/Value": "@{body('Get_Host_Queue_Item')?['EelpSourceModule']?['Value']}",
+                                                    "item/EelpRequestRef": "@body('Get_Host_Queue_Item')?['EelpRequestRef']",
+                                                    "item/EelpSubmitterEmail": "@body('Get_Host_Queue_Item')?['EelpSubmitterEmail']",
+                                                    "item/EelpApproverEmail": "@body('Get_Host_Queue_Item')?['EelpApproverEmail']",
+                                                    "item/EelpApprovalStage/Value": "@{body('Get_Host_Queue_Item')?['EelpApprovalStage']?['Value']}",
+                                                    "item/EelpQueueStatus/Value": "@{body('Get_Host_Queue_Item')?['EelpQueueStatus']?['Value']}"
+                                                  },
+                                                  "authentication": "@parameters('$authentication')"
+                                                },
+                                                "runAfter": {}
+                                              },
+                                              "Set_Host_Approve_Decision_By": {
+                                                "type": "SetVariable",
+                                                "inputs": {
+                                                  "name": "varDecisionBy",
+                                                  "value": "@variables('varRequestedBy')"
+                                                },
+                                                "runAfter": {
+                                                  "Record_Host_Approve": [
+                                                    "Succeeded"
+                                                  ]
+                                                }
+                                              },
+                                              "Set_Host_Approve_Decision_Comment": {
+                                                "type": "SetVariable",
+                                                "inputs": {
+                                                  "name": "varDecisionComment",
+                                                  "value": "@coalesce(body('Get_Host_Queue_Item')?['EelpManagerComment'], '')"
+                                                },
+                                                "runAfter": {
+                                                  "Set_Host_Approve_Decision_By": [
+                                                    "Succeeded"
+                                                  ]
+                                                }
+                                              },
+                                              "Set_Host_Approve_Decision_On": {
+                                                "type": "SetVariable",
+                                                "inputs": {
+                                                  "name": "varDecisionOn",
+                                                  "value": "@utcNow()"
+                                                },
+                                                "runAfter": {
+                                                  "Set_Host_Approve_Decision_Comment": [
+                                                    "Succeeded"
+                                                  ]
+                                                }
+                                              },
+                                              "Set_Host_Approve_Outcome": {
+                                                "type": "SetVariable",
+                                                "inputs": {
+                                                  "name": "varOutcome",
+                                                  "value": "Approve"
+                                                },
+                                                "runAfter": {
+                                                  "Set_Host_Approve_Decision_On": [
+                                                    "Succeeded"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "else": {
+                                              "actions": {
+                                                "Condition_Host_Reject": {
+                                                  "type": "If",
+                                                  "expression": "@equals(coalesce(body('Get_Host_Queue_Item')?['EelpRequestedDecision']?['Value'], ''), 'Reject')",
+                                                  "actions": {
+                                                    "Condition_Host_Reason_Given": {
+                                                      "type": "If",
+                                                      "expression": "@greater(length(trim(coalesce(body('Get_Host_Queue_Item')?['EelpManagerComment'], ''))), 0)",
+                                                      "actions": {
+                                                        "Record_Host_Reject": {
+                                                          "type": "OpenApiConnection",
+                                                          "inputs": {
+                                                            "retryPolicy": {
+                                                              "type": "exponential",
+                                                              "count": 4,
+                                                              "interval": "PT10S",
+                                                              "minimumInterval": "PT5S",
+                                                              "maximumInterval": "PT1H"
+                                                            },
+                                                            "host": {
+                                                              "connectionName": "shared_sharepointonline",
+                                                              "operationId": "PatchItem",
+                                                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                            },
+                                                            "parameters": {
+                                                              "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                              "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                                              "id": "@items('Check_Host_Queue_Items')?['id']",
+                                                              "item/EelpRequestedDecision/Value": "Processed",
+                                                              "item/EelpDecisionBy": "@{variables('varRequestedBy')}",
+                                                              "item/EelpDecisionOn": "@{utcNow()}",
+                                                              "item/EelpAuditNote": "@{coalesce(body('Get_Host_Queue_Item')?['EelpAuditNote'], '')}Reject by @{variables('varRequestedBy')} on @{utcNow()}. ",
+                                                              "item/Title": "@body('Get_Host_Queue_Item')?['Title']",
+                                                              "item/EelpSourceModule/Value": "@{body('Get_Host_Queue_Item')?['EelpSourceModule']?['Value']}",
+                                                              "item/EelpRequestRef": "@body('Get_Host_Queue_Item')?['EelpRequestRef']",
+                                                              "item/EelpSubmitterEmail": "@body('Get_Host_Queue_Item')?['EelpSubmitterEmail']",
+                                                              "item/EelpApproverEmail": "@body('Get_Host_Queue_Item')?['EelpApproverEmail']",
+                                                              "item/EelpApprovalStage/Value": "@{body('Get_Host_Queue_Item')?['EelpApprovalStage']?['Value']}",
+                                                              "item/EelpQueueStatus/Value": "@{body('Get_Host_Queue_Item')?['EelpQueueStatus']?['Value']}"
+                                                            },
+                                                            "authentication": "@parameters('$authentication')"
+                                                          },
+                                                          "runAfter": {}
+                                                        },
+                                                        "Set_Host_Reject_Decision_By": {
+                                                          "type": "SetVariable",
+                                                          "inputs": {
+                                                            "name": "varDecisionBy",
+                                                            "value": "@variables('varRequestedBy')"
+                                                          },
+                                                          "runAfter": {
+                                                            "Record_Host_Reject": [
+                                                              "Succeeded"
+                                                            ]
+                                                          }
+                                                        },
+                                                        "Set_Host_Reject_Decision_Comment": {
+                                                          "type": "SetVariable",
+                                                          "inputs": {
+                                                            "name": "varDecisionComment",
+                                                            "value": "@coalesce(body('Get_Host_Queue_Item')?['EelpManagerComment'], '')"
+                                                          },
+                                                          "runAfter": {
+                                                            "Set_Host_Reject_Decision_By": [
+                                                              "Succeeded"
+                                                            ]
+                                                          }
+                                                        },
+                                                        "Set_Host_Reject_Decision_On": {
+                                                          "type": "SetVariable",
+                                                          "inputs": {
+                                                            "name": "varDecisionOn",
+                                                            "value": "@utcNow()"
+                                                          },
+                                                          "runAfter": {
+                                                            "Set_Host_Reject_Decision_Comment": [
+                                                              "Succeeded"
+                                                            ]
+                                                          }
+                                                        },
+                                                        "Set_Host_Reject_Outcome": {
+                                                          "type": "SetVariable",
+                                                          "inputs": {
+                                                            "name": "varOutcome",
+                                                            "value": "Reject"
+                                                          },
+                                                          "runAfter": {
+                                                            "Set_Host_Reject_Decision_On": [
+                                                              "Succeeded"
+                                                            ]
+                                                          }
+                                                        }
+                                                      },
+                                                      "else": {
+                                                        "actions": {
+                                                          "Refuse_Host_Reason": {
+                                                            "type": "OpenApiConnection",
+                                                            "inputs": {
+                                                              "retryPolicy": {
+                                                                "type": "exponential",
+                                                                "count": 4,
+                                                                "interval": "PT10S",
+                                                                "minimumInterval": "PT5S",
+                                                                "maximumInterval": "PT1H"
+                                                              },
+                                                              "host": {
+                                                                "connectionName": "shared_sharepointonline",
+                                                                "operationId": "PatchItem",
+                                                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                              },
+                                                              "parameters": {
+                                                                "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                                "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                                                "id": "@items('Check_Host_Queue_Items')?['id']",
+                                                                "item/EelpRequestedDecision/Value": "Refused",
+                                                                "item/EelpAuditNote": "@{coalesce(body('Get_Host_Queue_Item')?['EelpAuditNote'], '')}Refused on @{utcNow()}: @{coalesce(body('Get_Host_Queue_Item')?['EelpRequestedDecision']?['Value'], '')} request by @{variables('varRequestedBy')}. A rejection needs a reason in Decision Comment. ",
+                                                                "item/Title": "@body('Get_Host_Queue_Item')?['Title']",
+                                                                "item/EelpSourceModule/Value": "@{body('Get_Host_Queue_Item')?['EelpSourceModule']?['Value']}",
+                                                                "item/EelpRequestRef": "@body('Get_Host_Queue_Item')?['EelpRequestRef']",
+                                                                "item/EelpSubmitterEmail": "@body('Get_Host_Queue_Item')?['EelpSubmitterEmail']",
+                                                                "item/EelpApproverEmail": "@body('Get_Host_Queue_Item')?['EelpApproverEmail']",
+                                                                "item/EelpApprovalStage/Value": "@{body('Get_Host_Queue_Item')?['EelpApprovalStage']?['Value']}",
+                                                                "item/EelpQueueStatus/Value": "@{body('Get_Host_Queue_Item')?['EelpQueueStatus']?['Value']}"
+                                                              },
+                                                              "authentication": "@parameters('$authentication')"
+                                                            },
+                                                            "runAfter": {}
+                                                          },
+                                                          "Notify_Host_Reason_Refused": {
+                                                            "type": "OpenApiConnection",
+                                                            "inputs": {
+                                                              "retryPolicy": {
+                                                                "type": "exponential",
+                                                                "count": 4,
+                                                                "interval": "PT10S",
+                                                                "minimumInterval": "PT5S",
+                                                                "maximumInterval": "PT1H"
+                                                              },
+                                                              "host": {
+                                                                "connectionName": "shared_office365",
+                                                                "operationId": "SendEmailV2",
+                                                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                                              },
+                                                              "parameters": {
+                                                                "emailMessage/To": "@{variables('varRequestedBy')};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
+                                                                "emailMessage/Subject": "EELP: decision request refused on @{concat('VS-', triggerOutputs()?['body/ID'])}",
+                                                                "emailMessage/Body": "<p>The decision request on @{concat('VS-', triggerOutputs()?['body/ID'])} by @{variables('varRequestedBy')} was not applied. A rejection needs a reason in Decision Comment.</p><p>The approval task stays open in EELP, screen Approvals.</p>",
+                                                                "emailMessage/Importance": "Normal"
+                                                              },
+                                                              "authentication": "@parameters('$authentication')"
+                                                            },
+                                                            "runAfter": {
+                                                              "Refuse_Host_Reason": [
+                                                                "Succeeded"
+                                                              ]
+                                                            }
+                                                          },
+                                                          "Log_Host_Reason_Refused": {
+                                                            "type": "AppendToStringVariable",
+                                                            "inputs": {
+                                                              "name": "varAuditNote",
+                                                              "value": "Host stage: request by @{variables('varRequestedBy')} refused (A rejection needs a reason in Decision Comment.). "
+                                                            },
+                                                            "runAfter": {
+                                                              "Notify_Host_Reason_Refused": [
+                                                                "Succeeded"
+                                                              ]
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  },
+                                                  "else": {
+                                                    "actions": {
+                                                      "Condition_Host_Delegate_Valid": {
+                                                        "type": "If",
+                                                        "expression": "@and(greater(length(toLower(trim(coalesce(body('Get_Host_Queue_Item')?['EelpDelegateEmail'], '')))), 0), not(equals(toLower(trim(coalesce(body('Get_Host_Queue_Item')?['EelpDelegateEmail'], ''))), toLower(coalesce(body('Get_Host_Queue_Item')?['EelpSubmitterEmail'], '')))), not(equals(toLower(trim(coalesce(body('Get_Host_Queue_Item')?['EelpDelegateEmail'], ''))), variables('varRequestedBy'))))",
+                                                        "actions": {
+                                                          "Apply_Host_Delegation": {
+                                                            "type": "OpenApiConnection",
+                                                            "inputs": {
+                                                              "retryPolicy": {
+                                                                "type": "exponential",
+                                                                "count": 4,
+                                                                "interval": "PT10S",
+                                                                "minimumInterval": "PT5S",
+                                                                "maximumInterval": "PT1H"
+                                                              },
+                                                              "host": {
+                                                                "connectionName": "shared_sharepointonline",
+                                                                "operationId": "PatchItem",
+                                                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                              },
+                                                              "parameters": {
+                                                                "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                                "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                                                "id": "@items('Check_Host_Queue_Items')?['id']",
+                                                                "item/EelpApproverEmail": "@{toLower(trim(coalesce(body('Get_Host_Queue_Item')?['EelpDelegateEmail'], '')))}",
+                                                                "item/EelpRequestedDecision/Value": "Processed",
+                                                                "item/EelpAuditNote": "@{coalesce(body('Get_Host_Queue_Item')?['EelpAuditNote'], '')}Delegated by @{variables('varRequestedBy')} to @{toLower(trim(coalesce(body('Get_Host_Queue_Item')?['EelpDelegateEmail'], '')))} on @{utcNow()}. ",
+                                                                "item/Title": "@body('Get_Host_Queue_Item')?['Title']",
+                                                                "item/EelpSourceModule/Value": "@{body('Get_Host_Queue_Item')?['EelpSourceModule']?['Value']}",
+                                                                "item/EelpRequestRef": "@body('Get_Host_Queue_Item')?['EelpRequestRef']",
+                                                                "item/EelpSubmitterEmail": "@body('Get_Host_Queue_Item')?['EelpSubmitterEmail']",
+                                                                "item/EelpApprovalStage/Value": "@{body('Get_Host_Queue_Item')?['EelpApprovalStage']?['Value']}",
+                                                                "item/EelpQueueStatus/Value": "@{body('Get_Host_Queue_Item')?['EelpQueueStatus']?['Value']}"
+                                                              },
+                                                              "authentication": "@parameters('$authentication')"
+                                                            },
+                                                            "runAfter": {}
+                                                          },
+                                                          "Ensure_Host_Delegate_User": {
+                                                            "type": "OpenApiConnection",
+                                                            "inputs": {
+                                                              "retryPolicy": {
+                                                                "type": "exponential",
+                                                                "count": 4,
+                                                                "interval": "PT10S",
+                                                                "minimumInterval": "PT5S",
+                                                                "maximumInterval": "PT1H"
+                                                              },
+                                                              "host": {
+                                                                "connectionName": "shared_sharepointonline",
+                                                                "operationId": "HttpRequest",
+                                                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                              },
+                                                              "parameters": {
+                                                                "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                                "parameters/method": "POST",
+                                                                "parameters/uri": "_api/web/ensureuser",
+                                                                "parameters/headers": {
+                                                                  "Accept": "application/json;odata=nometadata",
+                                                                  "Content-Type": "application/json;odata=nometadata"
+                                                                },
+                                                                "parameters/body": "{\"logonName\": \"i:0#.f|membership|@{toLower(trim(coalesce(body('Get_Host_Queue_Item')?['EelpDelegateEmail'], '')))}\"}"
+                                                              },
+                                                              "authentication": "@parameters('$authentication')"
+                                                            },
+                                                            "runAfter": {
+                                                              "Apply_Host_Delegation": [
+                                                                "Succeeded"
+                                                              ]
+                                                            }
+                                                          },
+                                                          "Break_Host_Delegate_Inheritance": {
+                                                            "type": "OpenApiConnection",
+                                                            "inputs": {
+                                                              "retryPolicy": {
+                                                                "type": "exponential",
+                                                                "count": 4,
+                                                                "interval": "PT10S",
+                                                                "minimumInterval": "PT5S",
+                                                                "maximumInterval": "PT1H"
+                                                              },
+                                                              "host": {
+                                                                "connectionName": "shared_sharepointonline",
+                                                                "operationId": "HttpRequest",
+                                                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                              },
+                                                              "parameters": {
+                                                                "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                                "parameters/method": "POST",
+                                                                "parameters/uri": "_api/web/lists/getbytitle('@{parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')}')/items(@{items('Check_Host_Queue_Items')?['id']})/breakroleinheritance(copyRoleAssignments=true,clearSubscopes=true)",
+                                                                "parameters/headers": {
+                                                                  "Accept": "application/json;odata=nometadata",
+                                                                  "Content-Type": "application/json;odata=nometadata"
+                                                                }
+                                                              },
+                                                              "authentication": "@parameters('$authentication')"
+                                                            },
+                                                            "runAfter": {
+                                                              "Ensure_Host_Delegate_User": [
+                                                                "Succeeded"
+                                                              ]
+                                                            }
+                                                          },
+                                                          "Grant_Host_Delegate_Access": {
+                                                            "type": "OpenApiConnection",
+                                                            "inputs": {
+                                                              "retryPolicy": {
+                                                                "type": "exponential",
+                                                                "count": 4,
+                                                                "interval": "PT10S",
+                                                                "minimumInterval": "PT5S",
+                                                                "maximumInterval": "PT1H"
+                                                              },
+                                                              "host": {
+                                                                "connectionName": "shared_sharepointonline",
+                                                                "operationId": "HttpRequest",
+                                                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                              },
+                                                              "parameters": {
+                                                                "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                                "parameters/method": "POST",
+                                                                "parameters/uri": "_api/web/lists/getbytitle('@{parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')}')/items(@{items('Check_Host_Queue_Items')?['id']})/roleassignments/addroleassignment(principalid=@{body('Ensure_Host_Delegate_User')?['Id']},roledefid=1073741827)",
+                                                                "parameters/headers": {
+                                                                  "Accept": "application/json;odata=nometadata",
+                                                                  "Content-Type": "application/json;odata=nometadata"
+                                                                }
+                                                              },
+                                                              "authentication": "@parameters('$authentication')"
+                                                            },
+                                                            "runAfter": {
+                                                              "Break_Host_Delegate_Inheritance": [
+                                                                "Succeeded"
+                                                              ]
+                                                            }
+                                                          },
+                                                          "Notify_Host_Delegate": {
+                                                            "type": "OpenApiConnection",
+                                                            "inputs": {
+                                                              "retryPolicy": {
+                                                                "type": "exponential",
+                                                                "count": 4,
+                                                                "interval": "PT10S",
+                                                                "minimumInterval": "PT5S",
+                                                                "maximumInterval": "PT1H"
+                                                              },
+                                                              "host": {
+                                                                "connectionName": "shared_office365",
+                                                                "operationId": "SendEmailV2",
+                                                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                                              },
+                                                              "parameters": {
+                                                                "emailMessage/To": "@{toLower(trim(coalesce(body('Get_Host_Queue_Item')?['EelpDelegateEmail'], '')))}",
+                                                                "emailMessage/Subject": "EELP decision delegated to you: Visitor registration: @{triggerOutputs()?['body/Title']} on @{triggerOutputs()?['body/EelpVisitDate']}",
+                                                                "emailMessage/Body": "<p>@{variables('varRequestedBy')} delegated this decision to you.</p><p>**Visitor:** @{triggerOutputs()?['body/Title']}  \n**Company:** @{triggerOutputs()?['body/EelpVisitorCompany']}  \n**Visit date:** @{triggerOutputs()?['body/EelpVisitDate']}  \n**Purpose:** @{triggerOutputs()?['body/EelpVisitPurpose']}  \n**Registered by:** @{triggerOutputs()?['body/Author/Email']}</p><p>Record your decision in EELP, screen Approvals: @{concat(parameters('EELP App URL (eelp_ApplicationUrl)'), '?ref=', concat('VS-', triggerOutputs()?['body/ID']))}</p>",
+                                                                "emailMessage/Importance": "Normal"
+                                                              },
+                                                              "authentication": "@parameters('$authentication')"
+                                                            },
+                                                            "runAfter": {
+                                                              "Grant_Host_Delegate_Access": [
+                                                                "Succeeded"
+                                                              ]
+                                                            }
+                                                          },
+                                                          "Log_Host_Delegation": {
+                                                            "type": "AppendToStringVariable",
+                                                            "inputs": {
+                                                              "name": "varAuditNote",
+                                                              "value": "Host stage delegated by @{variables('varRequestedBy')} to @{toLower(trim(coalesce(body('Get_Host_Queue_Item')?['EelpDelegateEmail'], '')))}. "
+                                                            },
+                                                            "runAfter": {
+                                                              "Notify_Host_Delegate": [
+                                                                "Succeeded"
+                                                              ]
+                                                            }
+                                                          }
+                                                        },
+                                                        "else": {
+                                                          "actions": {
+                                                            "Refuse_Host_Delegate": {
+                                                              "type": "OpenApiConnection",
+                                                              "inputs": {
+                                                                "retryPolicy": {
+                                                                  "type": "exponential",
+                                                                  "count": 4,
+                                                                  "interval": "PT10S",
+                                                                  "minimumInterval": "PT5S",
+                                                                  "maximumInterval": "PT1H"
+                                                                },
+                                                                "host": {
+                                                                  "connectionName": "shared_sharepointonline",
+                                                                  "operationId": "PatchItem",
+                                                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                                },
+                                                                "parameters": {
+                                                                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                                  "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                                                  "id": "@items('Check_Host_Queue_Items')?['id']",
+                                                                  "item/EelpRequestedDecision/Value": "Refused",
+                                                                  "item/EelpAuditNote": "@{coalesce(body('Get_Host_Queue_Item')?['EelpAuditNote'], '')}Refused on @{utcNow()}: @{coalesce(body('Get_Host_Queue_Item')?['EelpRequestedDecision']?['Value'], '')} request by @{variables('varRequestedBy')}. The delegate must be named and must be neither the submitter nor the person delegating. ",
+                                                                  "item/Title": "@body('Get_Host_Queue_Item')?['Title']",
+                                                                  "item/EelpSourceModule/Value": "@{body('Get_Host_Queue_Item')?['EelpSourceModule']?['Value']}",
+                                                                  "item/EelpRequestRef": "@body('Get_Host_Queue_Item')?['EelpRequestRef']",
+                                                                  "item/EelpSubmitterEmail": "@body('Get_Host_Queue_Item')?['EelpSubmitterEmail']",
+                                                                  "item/EelpApproverEmail": "@body('Get_Host_Queue_Item')?['EelpApproverEmail']",
+                                                                  "item/EelpApprovalStage/Value": "@{body('Get_Host_Queue_Item')?['EelpApprovalStage']?['Value']}",
+                                                                  "item/EelpQueueStatus/Value": "@{body('Get_Host_Queue_Item')?['EelpQueueStatus']?['Value']}"
+                                                                },
+                                                                "authentication": "@parameters('$authentication')"
+                                                              },
+                                                              "runAfter": {}
+                                                            },
+                                                            "Notify_Host_Delegate_Refused": {
+                                                              "type": "OpenApiConnection",
+                                                              "inputs": {
+                                                                "retryPolicy": {
+                                                                  "type": "exponential",
+                                                                  "count": 4,
+                                                                  "interval": "PT10S",
+                                                                  "minimumInterval": "PT5S",
+                                                                  "maximumInterval": "PT1H"
+                                                                },
+                                                                "host": {
+                                                                  "connectionName": "shared_office365",
+                                                                  "operationId": "SendEmailV2",
+                                                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                                                },
+                                                                "parameters": {
+                                                                  "emailMessage/To": "@{variables('varRequestedBy')};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
+                                                                  "emailMessage/Subject": "EELP: decision request refused on @{concat('VS-', triggerOutputs()?['body/ID'])}",
+                                                                  "emailMessage/Body": "<p>The decision request on @{concat('VS-', triggerOutputs()?['body/ID'])} by @{variables('varRequestedBy')} was not applied. The delegate must be named and must be neither the submitter nor the person delegating.</p><p>The approval task stays open in EELP, screen Approvals.</p>",
+                                                                  "emailMessage/Importance": "Normal"
+                                                                },
+                                                                "authentication": "@parameters('$authentication')"
+                                                              },
+                                                              "runAfter": {
+                                                                "Refuse_Host_Delegate": [
+                                                                  "Succeeded"
+                                                                ]
+                                                              }
+                                                            },
+                                                            "Log_Host_Delegate_Refused": {
+                                                              "type": "AppendToStringVariable",
+                                                              "inputs": {
+                                                                "name": "varAuditNote",
+                                                                "value": "Host stage: request by @{variables('varRequestedBy')} refused (The delegate must be named and must be neither the submitter nor the person delegating.). "
+                                                              },
+                                                              "runAfter": {
+                                                                "Notify_Host_Delegate_Refused": [
+                                                                  "Succeeded"
+                                                                ]
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "else": {
+                                          "actions": {
+                                            "Refuse_Host_Unauthorized": {
+                                              "type": "OpenApiConnection",
+                                              "inputs": {
+                                                "retryPolicy": {
+                                                  "type": "exponential",
+                                                  "count": 4,
+                                                  "interval": "PT10S",
+                                                  "minimumInterval": "PT5S",
+                                                  "maximumInterval": "PT1H"
+                                                },
+                                                "host": {
+                                                  "connectionName": "shared_sharepointonline",
+                                                  "operationId": "PatchItem",
+                                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                                },
+                                                "parameters": {
+                                                  "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                                  "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                                  "id": "@items('Check_Host_Queue_Items')?['id']",
+                                                  "item/EelpRequestedDecision/Value": "Refused",
+                                                  "item/EelpAuditNote": "@{coalesce(body('Get_Host_Queue_Item')?['EelpAuditNote'], '')}Refused on @{utcNow()}: @{coalesce(body('Get_Host_Queue_Item')?['EelpRequestedDecision']?['Value'], '')} request by @{variables('varRequestedBy')}. Only the assigned approver or delegate, EELP HR or EELP Administrators may decide. ",
+                                                  "item/Title": "@body('Get_Host_Queue_Item')?['Title']",
+                                                  "item/EelpSourceModule/Value": "@{body('Get_Host_Queue_Item')?['EelpSourceModule']?['Value']}",
+                                                  "item/EelpRequestRef": "@body('Get_Host_Queue_Item')?['EelpRequestRef']",
+                                                  "item/EelpSubmitterEmail": "@body('Get_Host_Queue_Item')?['EelpSubmitterEmail']",
+                                                  "item/EelpApproverEmail": "@body('Get_Host_Queue_Item')?['EelpApproverEmail']",
+                                                  "item/EelpApprovalStage/Value": "@{body('Get_Host_Queue_Item')?['EelpApprovalStage']?['Value']}",
+                                                  "item/EelpQueueStatus/Value": "@{body('Get_Host_Queue_Item')?['EelpQueueStatus']?['Value']}"
+                                                },
+                                                "authentication": "@parameters('$authentication')"
+                                              },
+                                              "runAfter": {}
+                                            },
+                                            "Notify_Host_Unauthorized_Refused": {
+                                              "type": "OpenApiConnection",
+                                              "inputs": {
+                                                "retryPolicy": {
+                                                  "type": "exponential",
+                                                  "count": 4,
+                                                  "interval": "PT10S",
+                                                  "minimumInterval": "PT5S",
+                                                  "maximumInterval": "PT1H"
+                                                },
+                                                "host": {
+                                                  "connectionName": "shared_office365",
+                                                  "operationId": "SendEmailV2",
+                                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                                },
+                                                "parameters": {
+                                                  "emailMessage/To": "@{variables('varRequestedBy')};@{parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')}",
+                                                  "emailMessage/Subject": "EELP: decision request refused on @{concat('VS-', triggerOutputs()?['body/ID'])}",
+                                                  "emailMessage/Body": "<p>The decision request on @{concat('VS-', triggerOutputs()?['body/ID'])} by @{variables('varRequestedBy')} was not applied. Only the assigned approver or delegate, EELP HR or EELP Administrators may decide.</p><p>The approval task stays open in EELP, screen Approvals.</p>",
+                                                  "emailMessage/Importance": "Normal"
+                                                },
+                                                "authentication": "@parameters('$authentication')"
+                                              },
+                                              "runAfter": {
+                                                "Refuse_Host_Unauthorized": [
+                                                  "Succeeded"
+                                                ]
+                                              }
+                                            },
+                                            "Log_Host_Unauthorized_Refused": {
+                                              "type": "AppendToStringVariable",
+                                              "inputs": {
+                                                "name": "varAuditNote",
+                                                "value": "Host stage: request by @{variables('varRequestedBy')} refused (Only the assigned approver or delegate, EELP HR or EELP Administrators may decide.). "
+                                              },
+                                              "runAfter": {
+                                                "Notify_Host_Unauthorized_Refused": [
+                                                  "Succeeded"
+                                                ]
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "runAfter": {
+                                          "Check_Host_Requester_Admin": [
+                                            "Succeeded"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "else": {
+                                      "actions": {}
+                                    },
+                                    "runAfter": {
+                                      "Get_Host_Decision_Editor": [
+                                        "Succeeded"
+                                      ]
+                                    }
+                                  }
+                                },
+                                "runAfter": {
+                                  "Delay_Host_Poll": [
+                                    "Succeeded"
+                                  ]
+                                }
+                              }
+                            },
+                            "runAfter": {
+                              "Set_Host_Deadline": [
+                                "Succeeded"
+                              ]
+                            }
+                          },
+                          "Condition_Host_Decided": {
+                            "type": "If",
+                            "expression": "@not(equals(variables('varOutcome'), ''))",
+                            "actions": {
+                              "Close_Host_Queue_Items": {
+                                "type": "Foreach",
+                                "foreach": "@variables('varQueueItems')",
+                                "runtimeConfiguration": {
+                                  "concurrency": {
+                                    "repetitions": 1
+                                  }
+                                },
+                                "actions": {
+                                  "Close_Host_Queue_Current": {
+                                    "type": "OpenApiConnection",
+                                    "inputs": {
+                                      "retryPolicy": {
+                                        "type": "exponential",
+                                        "count": 4,
+                                        "interval": "PT10S",
+                                        "minimumInterval": "PT5S",
+                                        "maximumInterval": "PT1H"
+                                      },
+                                      "host": {
+                                        "connectionName": "shared_sharepointonline",
+                                        "operationId": "GetItem",
+                                        "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                      },
+                                      "parameters": {
+                                        "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                        "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                        "id": "@items('Close_Host_Queue_Items')?['id']"
+                                      },
+                                      "authentication": "@parameters('$authentication')"
+                                    },
+                                    "runAfter": {}
+                                  },
+                                  "Close_Host_Queue_Item": {
                                     "type": "OpenApiConnection",
                                     "inputs": {
                                       "retryPolicy": {
@@ -971,50 +1697,141 @@
                                       "parameters": {
                                         "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
                                         "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
-                                        "id": "@items('Expire_Host_Queue_Items')?['id']",
-                                        "item/Title": "@items('Expire_Host_Queue_Items')?['title']",
+                                        "id": "@items('Close_Host_Queue_Items')?['id']",
                                         "item/EelpSourceModule/Value": "Visitor",
-                                        "item/EelpRequestRef": "@items('Expire_Host_Queue_Items')?['requestRef']",
-                                        "item/EelpSubmitterEmail": "@toLower(coalesce(items('Expire_Host_Queue_Items')?['submitter'], parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
-                                        "item/EelpApproverEmail": "@toLower(coalesce(items('Expire_Host_Queue_Items')?['approver'], variables('varApprover'), parameters('EELP Administrator Mailbox (eelp_AdministratorEmail)')))",
                                         "item/EelpApprovalStage/Value": "Host",
-                                        "item/EelpQueueStatus/Value": "Expired"
+                                        "item/EelpQueueStatus/Value": "@{if(equals(variables('varOutcome'), 'Approve'), 'Approved', 'Rejected')}",
+                                        "item/Title": "@body('Close_Host_Queue_Current')?['Title']",
+                                        "item/EelpRequestRef": "@body('Close_Host_Queue_Current')?['EelpRequestRef']",
+                                        "item/EelpSubmitterEmail": "@body('Close_Host_Queue_Current')?['EelpSubmitterEmail']",
+                                        "item/EelpApproverEmail": "@body('Close_Host_Queue_Current')?['EelpApproverEmail']"
                                       },
                                       "authentication": "@parameters('$authentication')"
                                     },
-                                    "runAfter": {}
+                                    "runAfter": {
+                                      "Close_Host_Queue_Current": [
+                                        "Succeeded"
+                                      ]
+                                    }
                                   }
                                 },
                                 "runAfter": {}
                               },
-                              "Set_Host_Timed_Out": {
-                                "type": "SetVariable",
-                                "inputs": {
-                                  "name": "varOutcome",
-                                  "value": "TimedOut"
-                                },
-                                "runAfter": {
-                                  "Expire_Host_Queue_Items": [
-                                    "Succeeded"
-                                  ]
-                                }
-                              },
-                              "Log_Host_Timeout": {
+                              "Log_Host_Decision": {
                                 "type": "AppendToStringVariable",
                                 "inputs": {
                                   "name": "varAuditNote",
-                                  "value": "Host stage: no decision from @{variables('varApprover')} within 7 days. "
+                                  "value": "Host decision: @{variables('varOutcome')} by @{variables('varDecisionBy')} on @{variables('varDecisionOn')}. "
                                 },
                                 "runAfter": {
-                                  "Set_Host_Timed_Out": [
+                                  "Close_Host_Queue_Items": [
                                     "Succeeded"
                                   ]
                                 }
                               }
                             },
+                            "else": {
+                              "actions": {
+                                "Expire_Host_Queue_Items": {
+                                  "type": "Foreach",
+                                  "foreach": "@variables('varQueueItems')",
+                                  "runtimeConfiguration": {
+                                    "concurrency": {
+                                      "repetitions": 1
+                                    }
+                                  },
+                                  "actions": {
+                                    "Expire_Host_Queue_Current": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_sharepointonline",
+                                          "operationId": "GetItem",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                        },
+                                        "parameters": {
+                                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                          "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                          "id": "@items('Expire_Host_Queue_Items')?['id']"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      },
+                                      "runAfter": {}
+                                    },
+                                    "Expire_Host_Queue_Item": {
+                                      "type": "OpenApiConnection",
+                                      "inputs": {
+                                        "retryPolicy": {
+                                          "type": "exponential",
+                                          "count": 4,
+                                          "interval": "PT10S",
+                                          "minimumInterval": "PT5S",
+                                          "maximumInterval": "PT1H"
+                                        },
+                                        "host": {
+                                          "connectionName": "shared_sharepointonline",
+                                          "operationId": "PatchItem",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                                        },
+                                        "parameters": {
+                                          "dataset": "@parameters('EELP Site URL (eelp_SiteUrl)')",
+                                          "table": "@parameters('EELP List Approval Queue (eelp_ListApprovalQueue)')",
+                                          "id": "@items('Expire_Host_Queue_Items')?['id']",
+                                          "item/EelpSourceModule/Value": "Visitor",
+                                          "item/EelpApprovalStage/Value": "Host",
+                                          "item/EelpQueueStatus/Value": "Expired",
+                                          "item/Title": "@body('Expire_Host_Queue_Current')?['Title']",
+                                          "item/EelpRequestRef": "@body('Expire_Host_Queue_Current')?['EelpRequestRef']",
+                                          "item/EelpSubmitterEmail": "@body('Expire_Host_Queue_Current')?['EelpSubmitterEmail']",
+                                          "item/EelpApproverEmail": "@body('Expire_Host_Queue_Current')?['EelpApproverEmail']"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      },
+                                      "runAfter": {
+                                        "Expire_Host_Queue_Current": [
+                                          "Succeeded"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "runAfter": {}
+                                },
+                                "Set_Host_Timed_Out": {
+                                  "type": "SetVariable",
+                                  "inputs": {
+                                    "name": "varOutcome",
+                                    "value": "TimedOut"
+                                  },
+                                  "runAfter": {
+                                    "Expire_Host_Queue_Items": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                },
+                                "Log_Host_Timeout": {
+                                  "type": "AppendToStringVariable",
+                                  "inputs": {
+                                    "name": "varAuditNote",
+                                    "value": "Host stage: no decision from @{variables('varApprover')} within 7 days. "
+                                  },
+                                  "runAfter": {
+                                    "Set_Host_Timed_Out": [
+                                      "Succeeded"
+                                    ]
+                                  }
+                                }
+                              }
+                            },
                             "runAfter": {
-                              "Start_Host_Approval": [
-                                "TimedOut"
+                              "Wait_For_Host_Decision": [
+                                "Succeeded"
                               ]
                             }
                           }
@@ -1265,7 +2082,7 @@
             }
           },
           "runAfter": {
-            "Initialize_QueueItems": [
+            "Initialize_RequestedBy": [
               "Succeeded"
             ]
           }

@@ -34,7 +34,9 @@ def resolve(formula):
              "@REGISTER_VISITOR": register_visitor(),
              "@VISITOR_ARRIVE": visitor_move("Checked In", [("EelpArrivalTime", "Now()", "v"), ("EelpBadgeNumber", "Trim(txtBadge_Vs.Text)", "v")], "arrived"),
              "@VISITOR_DEPART": visitor_move("Checked Out", [("EelpDepartureTime", "Now()", "v")], "departed"),
-             "@DOC_SUBMIT": doc_submit(), "@ACKNOWLEDGE": acknowledge()}
+             "@DOC_SUBMIT": doc_submit(), "@ACKNOWLEDGE": acknowledge(),
+             "@QD_APPROVE": queue_decision("Approve"), "@QD_REJECT": queue_decision("Reject"), "@QD_DELEGATE": queue_decision("Delegate"),
+             "@QD_APPROVE_ROW": queue_decision("Approve", "ThisItem"), "@QD_BULK_APPROVE": bulk_decision("Approve"), "@QD_BULK_REJECT": bulk_decision("Reject")}
     return table.get(formula, formula)
 
 
@@ -52,6 +54,7 @@ DERIVED_COLLECTIONS = [  # built in the app, not loaded from a source
     ("colJourneyTasks", "Onboarding Tasks columns", "Onboarding journey OnVisible"),
     ("colDiag", "Name, Rows, Audience", "Administration OnVisible"),
     ("colBulkFailed", "ItemId", "Bulk actions: rows whose write failed"),
+    ("colBulkSkipped", "ItemId", "Bulk decisions: selected tasks skipped because they are decided, have a pending decision or are not assigned to the user"),
     ("colBulkVisitors", "Screen, ItemId, Ref, Email", "Check out selected: snapshot of the selected visitors who are checked in"),
     ("colBulkDocuments", "Document Approvals columns", "Acknowledge selected: snapshot of the selected approved documents not yet acknowledged"),
 ]
@@ -130,7 +133,8 @@ def generate():
     w("| Office 365 Users | `Office365Users` (manager lookup, people search) |")
     w("| Power Automate | `EELPGetUserContext`, `EELPAttachFile`, `EELPRequestAction`, `EELPSubmitDocument` (add from the Power Automate pane after importing the flows) |")
     w()
-    w("Release 1.3 adds the source Document Acknowledgements (read-and-acknowledge per user and document version). The app writes it directly; no flow uses it, so the 13 flow definitions are unchanged.")
+    w("Release 1.3 adds the source Document Acknowledgements (read-and-acknowledge per user and document version), which the app writes directly, and three Approval Queue columns for in-app decisions "
+      "(Requested Decision, Delegate Email, plus Decision Comment, Decision By, Decision On and Audit Note on the queue). The five approval flows no longer wait on Microsoft Approvals: they record decisions on the Approval Queue (section 8.6).")
     w()
     if appctx.MODE == "ALL":
         w("Licensing consequence: the SharePoint build uses only connectors included with Microsoft 365 for the app user. Adding Dataverse tables makes the app a premium app: "
@@ -304,6 +308,21 @@ def generate():
     for (s_, k_), gd in GRIDS.items():
         w("| `%s` | `%s` | %s | %s | %s | %s | %s |" % ({v: k for k, v in SCREEN_SUFFIX.items()}[s_], gd["gallery"], gd["title"], ", ".join(gd["columns"]), ", ".join(gd["chips"]), ", ".join(gd["sorts"]), "yes" if gd["bulk"] else "no"))
     w()
+    w("### 8.6 In-app decisions on the Approval Queue")
+    w()
+    w("| Step | Where | What happens |\n|---|---|---|")
+    for a_, b_, c_ in [
+        ("1. Task created", "Approval flow", "One Approval Queue item per approver, Contribute grant to the approver, Decision requested email with the app link; 7 day deadline."),
+        ("2. Decision recorded", "App (Approvals screen)", "Fresh read of the item; refused when it is closed, a decision is pending, or the user is not the approver or delegate, EELP HR or EELP Administrators. Reject needs a reason; delegate needs a colleague other than the user and the submitter. The app writes Requested Decision (Approve, Reject, Delegate), Decision Comment and Delegate Email. Bulk approve and bulk reject repeat the checks per row and count skipped and failed rows."),
+        ("3. Decision applied", "Approval flow, every 15 minutes", "Reads every item of the stage. A request counts only when the Editor of the item is the approver or delegate, or a direct member of EELP HR or EELP Administrators; otherwise Requested Decision becomes Refused, the audit note says why and the requester and the EELP Administrators mailbox are emailed. The first valid decision wins; later requests are ignored."),
+        ("4. Delegation", "Approval flow", "Approver Email becomes the delegate, Contribute grant, email to the delegate; Requested Decision becomes Processed; the stage keeps its deadline."),
+        ("5. Outcome", "Approval flow", "Requested Decision Processed, Decision By and Decision On on the deciding item; every item of the stage closed Approved or Rejected (Expired at the deadline, then escalation); the request is updated as before (balance, payment, tasks) and the requester is emailed."),
+        ("6. Audit", "Record detail", "Timeline events from the queue: requested, decided (with decider and comment), delegated and refused (audit note)."),
+    ]:
+        w("| %s | %s | %s |" % (a_, b_, c_))
+    w()
+    w("Simulator scenarios QD-01 to QD-10 in `flow/test-cases.json` cover approve, reject with and without a reason, delegate, bulk, unauthorized and forged writers, a double decision, an HR decision and a two-stage expense.")
+    w()
     # ---------------------------------------------------------------- 9. screens
     w("## %d. Screens" % SCREEN_SECTION)
     w()
@@ -388,7 +407,11 @@ def generate():
         ("Attach a file with a .exe extension.", "A warning requires PDF, JPG or PNG; the flow also refuses the file if the app check is bypassed."),
         ("Submit a claim above the Finance threshold and approve it as the manager.", "A second approval goes to the Finance approvers; the claim stays Submitted with chip Finance review."),
         ("Cancel an approved leave request that starts in the future.", "Status Cancelled; a Reversal entry is posted and the balance is restored."),
-        ("Open Approvals as a manager with pending tasks.", "Tiles count waiting, overdue, due today and due soon; each row shows an SLA pill; Decide in Approvals opens the approvals center; selecting rows shows the bulk bar with Email selected submitters."),
+        ("Open Approvals as a manager with pending tasks; select one, enter a comment and select Approve.", "Tiles count waiting, overdue, due today and due soon; the row shows Decision pending at once; within 15 minutes the request is Approved, the requester is emailed, and the record timeline lists the decision."),
+        ("Select Reject without a comment, then with a comment.", "Without a comment a warning asks for the reason and nothing is written; with it the request is Rejected and the requester receives the reason."),
+        ("Select a colleague under Delegate to and select Delegate; sign in as the colleague.", "The task leaves the original approver's list; the colleague is emailed, sees the task and can decide; delegating to yourself or to the submitter is refused."),
+        ("Select three tasks, enter a reason and select Reject selected; select two decided tasks and Approve selected.", "The notification counts recorded, skipped and failed decisions; decided or pending tasks are skipped and never written twice."),
+        ("As EELP HR, decide a task assigned to an absent manager.", "The decision is applied and the timeline names the HR decider. A user who is neither approver, delegate, EELP HR nor EELP Administrators sees no decision buttons, and a write by such a user is refused by the flow (scenario QD-05)."),
         ("Turn off the EELP Get User Context flow and open EELP as a member of EELP HR.", "Home states that the group membership could not be confirmed; Onboarding, Operations overview and Administration are not listed. Turn the flow on and select Refresh: the screens appear."),
         ("Turn off the EELP Request Action flow and submit a valid leave request.", "A warning says the request was saved as a draft but not submitted; the form keeps every entry. The Leave register lists the draft with Submit draft; after the flow is turned on, Submit draft sends it for approval."),
         ("Pre-register a visitor for another host, then select Cancel visit.", "Status Cancelled. A user who did not register the visit sees no Cancel visit button, and EELP Request Action refuses the change."),
@@ -422,7 +445,9 @@ def generate():
     w()
     w("- Delegation: every collection loads at most the data row limit (2000 rows) per source with the filters in section 5; Administration shows when a collection reaches the limit.")
     w("- Working days exclude weekends but not public holidays.")
-    w("- Decisions are recorded in Microsoft Approvals, not in the app. The approvals inbox triages (service level, filters, bulk email) and opens the approvals center; it has no approve, reject or delegate button, because the approval flows wait on Microsoft Approvals and no supported action lets an app answer an approval. Reassignment is turned off in the flows so that the Approval Queue keeps the approver of record.")
+    w("- Decisions are applied by the approval flows at their next poll of the Approval Queue, every 15 minutes, so a decision takes up to 15 minutes to reach the request. Each waiting decision costs about 96 flow actions per day; with the Microsoft 365 per-user limit of 6,000 Power Platform requests per day, plan for at most about 50 decisions waiting at the same time per flow owner account, or give the flow owner a Power Automate Premium licence. Microsoft Approvals (Outlook and Teams actionable messages) is no longer used.")
+    w("- The flows trust the Editor of the queue item. If a flow changes the item between the user's write and the next poll (only the reminder of EELP Operations Maintenance could, and it skips items with a requested decision), the request is refused with a notification and the user decides again.")
+    w("- Contribute on the own task item lets an approver change other columns of that item outside the app; the flows read only the three decision columns and keep the approver of record in the audit note.")
     w("- Acknowledgement covers the documents a user can read: own submissions, and every document for EELP HR and EELP Administrators. Approved policies reach every employee only after the site owner widens read access to approved policy files; that is a security decision outside this release.")
     w("- The audit timeline is assembled from the record's dates, decision fields, the Approval Queue tasks the user may read and the processing notes of the flows. The complete change history is the version history of the item.")
     w("- A hiring manager sees the onboarding tasks assigned to them; tasks of other teams are visible to EELP HR and EELP Administrators.")
@@ -439,16 +464,18 @@ def generate():
 def studio_steps():
     """Studio build order: shared by section 12 of the specification and docs/studio-build-checklist.md."""
     return [
-        "Apply the 1.3 site template with `scripts/Deploy-EELP.ps1` (dry run first; it creates the Document Acknowledgements list and the Acknowledged On column), then run `scripts/Set-EELPSecurity.ps1`, which applies the list permissions and own-item security to Document Acknowledgements. `scripts/Update-EELPRelease.ps1` is needed only on a site that still runs release 1.0.",
+        "Apply the 1.3 site template with `scripts/Deploy-EELP.ps1` (dry run first; it creates the Document Acknowledgements list and the Approval Queue columns Requested Decision and Delegate Email), then run `scripts/Set-EELPSecurity.ps1` (EELP HR becomes EELP Records Manager on Approval Queue; own-item security on Document Acknowledgements). `scripts/Update-EELPRelease.ps1` is needed only on a site that still runs release 1.0.",
+        "Flows: wait until no approval is open (or accept that open runs finish on Microsoft Approvals), turn off and re-import EELP Leave Approval, EELP Expense Approval, EELP Onboarding Approval, EELP Document Approval, EELP Visitor Host Approval and EELP Operations Maintenance from `flow/` (`docs/flow-deployment-guide.md`), then turn them on. The EELP Approvals connection reference is no longer needed.",
         "Open the app in Power Apps Studio, save a copy as a backup version (File, Save as), and confirm the settings in section 2 (modern controls on, data row limit 2000).",
         "Data: add the Document Acknowledgements source (section 3), refresh every existing data source, and confirm that Office 365 Users and the four flows (EELP Get User Context, EELP Request Action, EELP Attach File, EELP Submit Document) are connected.",
         "Media: import all %d SVG files from `app/media/` (day and night drawings)." % (2 * len(ICONS)),
         "App.OnStart: replace the formula with section 6 and run OnStart. Confirm in Variables that `varThemeLight`, `varThemeDark`, `colNavItems`, `colViews` and `colPersonas` are filled.",
         "Remove the release 1.2 screen `scrMyRequests` after the new screens work: its content moves to `scrLeave`, `scrExpenses` and `scrMyWork`. Keep `scrHome`, `scrDashboard`, `scrNewLeave`, `scrExpense` and `scrManagerApprovals` and rebuild their controls from section 9.",
         "Build the shell once on `scrHome` (`conRoot_Hm` with header, command bar, left navigation, content and bottom navigation), test day and night mode, then copy it to every other screen and rename the suffix.",
-        "Create the screens in section 9 order: %s. For each screen create the controls in the table order (parents first), then paste the properties." % ", ".join("`%s`" % sc["name"] for sc in SCREENS),
+        "Create the screens in section 9 order: %s. For each screen paste its control tree from `app/src/<screen>.pa.yaml` (Tree view, Paste code; procedure in `app/src/README.md`), or create the controls in the table order (parents first) and paste the properties." % ", ".join("`%s`" % sc["name"] for sc in SCREENS),
         "Build one grid completely (`scrLeave`, `conGrid_Le`) and test search, chips, sort, bulk bar, detail panel, and the empty, loading and error states; then copy it to the other list screens and adapt the formulas from section 9.",
-        "Paste the OnVisible formula of every screen and the OnSelect formulas of the Home tiles and the Operations overview figures (sections 8.2 and 8.3).",
+        "Paste the OnVisible formula of every screen (included in each `.pa.yaml` file) and check the OnSelect formulas of the Home tiles and the Operations overview figures (sections 8.2 and 8.3).",
+        "Approvals: as an approver, approve, reject with a reason, delegate and bulk-decide test tasks; confirm within 15 minutes that each request changes status and that the timeline shows the decision (section 10).",
         "Set `App.StartScreen` to `scrHome`. Run App checker and resolve every formula error and accessibility warning.",
         "Test with the five personas (Employee, Manager, EELP HR, EELP Finance, EELP Administrators) using section 10 and `docs/visual-qa-checklist.md`, at phone, tablet and desktop width, in day and night mode.",
         "Publish. Sharing does not change: the new list inherits the site groups.",

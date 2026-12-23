@@ -159,7 +159,8 @@
         "Read": "Global"
       },
       "eelp_approvaltask": {
-        "Read": "Basic"
+        "Read": "Basic",
+        "Write": "Basic"
       },
       "eelp_asset": {
         "AppendTo": "Global",
@@ -246,8 +247,12 @@
         "Write": "Global"
       },
       "eelp_approvaltask": {
+        "Append": "Global",
         "AppendTo": "Global",
-        "Read": "Global"
+        "Assign": "Global",
+        "Create": "Global",
+        "Read": "Global",
+        "Write": "Global"
       },
       "eelp_asset": {
         "AppendTo": "Global",
@@ -337,7 +342,8 @@
     "EELP Manager": {
       "eelp_approvalrule": {},
       "eelp_approvaltask": {
-        "Read": "Basic"
+        "Read": "Basic",
+        "Write": "Basic"
       },
       "eelp_asset": {},
       "eelp_assetassignment": {},

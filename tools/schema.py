@@ -127,6 +127,9 @@ FIELDS = {
     "EelpRetentionDate": F(t="Date", d="Personal Data Retention Date"),
     # ---- release 1.3 additions
     "EelpAcknowledgedOn": F(t="DateTime", d="Acknowledged On"),
+    # in-app decisions: the app records the requested decision on the Approval Queue item; the approval flow validates and applies it
+    "EelpRequestedDecision": F(t="Choice", d="Requested Decision", c=["Approve", "Reject", "Delegate", "Processed", "Refused"]),
+    "EelpDelegateEmail": F(t="Text", d="Delegate Email"),
 }
 # Columns whose display name is not the internal name in words. Internal names never change after deployment
 # (see the rules at the top), so the display name carries the business term; docs/naming-conventions.md section 7
@@ -135,7 +138,7 @@ NAME_EXCEPTIONS = {
     "EelpRequestRef": "Ref is the abbreviation used in internal names; the display name spells out Reference.",
     "EelpTaskState": "Deployed internal name, kept because internal names never change. TaskStatus is the built-in SharePoint task column, so the internal name uses State while users see the lifecycle word Status.",
     "EelpDays": "Deployed internal name; the display name states the unit (working days, weekends excluded).",
-    "EelpManagerComment": "Internal name kept from deployment, when the column held the manager's comment. It holds the decision comment of the manager, the escalation manager or Finance on leave requests and expense claims.",
+    "EelpManagerComment": "Internal name kept from deployment, when the column held the manager's comment. It holds the decision comment of the manager, the escalation manager or Finance on leave requests and expense claims, and the decision comment written in the app on Approval Queue items.",
     "EelpFlowStage": "Flow is a builder term; users see the processing stage of their request.",
     "EelpExpenseNotes": "Deployed internal name; the display name states what the text must contain.",
     "EelpDaysDelta": "Delta is a technical term; the display name says it is the signed change in working days (negative for a deduction).",
@@ -303,11 +306,13 @@ LISTS = [
          title_display="Queue Reference", status="EelpQueueStatus", prefix=None, attachments=False, unique_title=False,
          fields=[("EelpSourceModule", True), ("EelpRequestRef", True), ("EelpSubmitterEmail", True), ("EelpApproverEmail", True),
                  ("EelpApprovalStage", True), ("EelpQueueStatus", True), ("EelpQueueSummary", False), ("EelpDueDate", False), ("EelpCorrelationId", False),
-                 ("EelpReminderSentOn", False)],
+                 ("EelpReminderSentOn", False), ("EelpRequestedDecision", False), ("EelpManagerComment", False), ("EelpDelegateEmail", False),
+                 ("EelpDecisionBy", False), ("EelpDecisionOn", False), ("EelpAuditNote", False)],
          views=[V("All Approval Tasks", ["LinkTitle", "EelpSourceModule", "EelpRequestRef", "EelpApproverEmail", "EelpApprovalStage", "EelpQueueStatus"], default=True),
                 V("Awaiting Decision", ["LinkTitle", "EelpSourceModule", "EelpApproverEmail", "EelpApprovalStage", "EelpDueDate"], where=eqc("EelpQueueStatus", "Submitted"), order=(("EelpDueDate", True),)),
-                V("Expired Approvals", ["LinkTitle", "EelpSourceModule", "EelpRequestRef", "EelpApproverEmail"], where=eqc("EelpQueueStatus", "Expired"))],
-         security={G_HR: "Read", G_ADM: "Full Control"}, item="grant"),
+                V("Expired Approvals", ["LinkTitle", "EelpSourceModule", "EelpRequestRef", "EelpApproverEmail"], where=eqc("EelpQueueStatus", "Expired")),
+                V("Decisions Refused", ["LinkTitle", "EelpSourceModule", "EelpRequestRef", "EelpApproverEmail", "EelpAuditNote"], where=eqc("EelpRequestedDecision", "Refused"))],
+         security={G_HR: P_RECORDS, G_ADM: "Full Control"}, item="grant"),
     dict(title="Operations Counters", url="Lists/OperationsCounters", module="Operations Overview", singular="EELP Operations Counter",
          title_display="Counter Name", status=None, prefix=None, attachments=False, unique_title=True,
          fields=[("EelpSourceModule", True), ("EelpCounterValue", True), ("EelpCounterAudience", True), ("EelpRefreshedOn", True)],
@@ -338,7 +343,7 @@ BUILTIN_CLASH = {"JobTitle", "Department", "StartDate", "TaskStatus", "Status", 
 
 # Item-level grants performed by flows (documented in docs/security-model.md, enforced by the validator).
 ITEM_GRANTS = [
-    ("Approval Queue", "Approver of the task", "Read", "Every approval flow, action Grant_Approver_Access"),
+    ("Approval Queue", "Approver of the task, and the delegate after a delegation (records the decision in the app)", "Contribute", "Every approval flow, actions Grant_<stage>_Approver_Access and Grant_<stage>_Delegate_Access"),
     ("Onboarding Tasks", "Hiring manager (Manager category tasks)", "Contribute", "EELP Onboarding Approval, action Grant_Manager_Task_Access"),
     ("Leave Balances", "Employee who owns the balance", "Read", "EELP Leave Balance Access, action Grant_Employee_Access (backfill for existing rows: Set-EELPSecurity.ps1 -GrantBalanceReaders)"),
     ("Asset Assignments", "Assignee of the asset", "Read", "EELP Asset Status Sync, action Grant_Assignee_Access"),
@@ -356,7 +361,7 @@ ENV_VARS = [  # schema name, display, type, default, description, scope (both | 
     ("eelp_ItServiceMailbox", "EELP IT Service Mailbox", "String", "it-service@example.com", "Assignee of IT onboarding tasks.", "both"),
     ("eelp_FacilitiesMailbox", "EELP Facilities Mailbox", "String", "facilities@example.com", "Assignee of Facilities onboarding tasks.", "both"),
     ("eelp_ApplicationUrl", "EELP App URL", "String", "https://apps.powerapps.com/", "Deep link to the published EELP app.", "both"),
-    ("eelp_ApprovalsCenterUrl", "EELP Approvals Center URL", "String", "https://make.powerautomate.com/approvals/received", "Where approvers record decisions outside Outlook and Teams.", "both"),
+    ("eelp_ApprovalsCenterUrl", "EELP Approvals Center URL", "String", "https://make.powerautomate.com/approvals/received", "Microsoft Approvals center link shown on Administration. Since release 1.3 decisions are recorded in EELP on the Approval Queue, not in Microsoft Approvals.", "both"),
     ("eelp_ExpenseThresholds", "EELP Expense Thresholds", "String", "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300",
      "Per currency: code, receipt threshold, Finance approval threshold (code:receipt:finance; separated by semicolons). Every currency of the Currency Code column must be present.", "both"),
 
@@ -375,7 +380,6 @@ CONNECTION_REFERENCES = [  # logical name, connector, display, variants
     ("eelp_Dataverse", "shared_commondataserviceforapps", "EELP Dataverse", "dataverse"),
     ("eelp_Office365Outlook", "shared_office365", "EELP Office 365 Outlook", "both"),
     ("eelp_Office365Users", "shared_office365users", "EELP Office 365 Users", "both"),
-    ("eelp_Approvals", "shared_approvals", "EELP Approvals", "both"),
 ]
 
 # ------------------------------------------------------------------ Dataverse extras

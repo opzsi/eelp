@@ -98,7 +98,7 @@ Internal names never change after deployment, so where the business term moved o
 | Business Justification | `EelpExpenseNotes` | `eelp_expensenotes` | Expense Claims | Deployed internal name; the display name states what the text must contain. |
 | Count | `EelpCounterValue` | `eelp_countervalue` | Operations Counters | Shown on Operations Counters, where the value is a count. |
 | Days Change | `EelpDaysDelta` | `eelp_daysdelta` | Leave Balance Transactions | Delta is a technical term; the display name says it is the signed change in working days (negative for a deduction). |
-| Decision Comment | `EelpManagerComment` | `eelp_managercomment` | Leave Requests, Expense Claims | Internal name kept from deployment, when the column held the manager's comment. It holds the decision comment of the manager, the escalation manager or Finance on leave requests and expense claims. |
+| Decision Comment | `EelpManagerComment` | `eelp_managercomment` | Leave Requests, Expense Claims, Approval Queue | Internal name kept from deployment, when the column held the manager's comment. It holds the decision comment of the manager, the escalation manager or Finance on leave requests and expense claims, and the decision comment written in the app on Approval Queue items. |
 | Decision Status | `EelpQueueStatus` | `eelp_queuestatus` | Approval Queue | Queue is the list's role; users see the status of the decision. |
 | Personal Data Retention Date | `EelpRetentionDate` | `eelp_retentiondate` | Visitors | The display name states which data the retention date applies to. |
 | Privacy Notice Acknowledged | `EelpPrivacyConsent` | `eelp_privacyconsent` | Visitors | The visitor acknowledges the privacy notice; the display name avoids implying consent as the legal basis. |

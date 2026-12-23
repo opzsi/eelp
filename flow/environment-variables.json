@@ -70,7 +70,7 @@
       "displayName": "EELP Approvals Center URL",
       "type": "String",
       "defaultValue": "https://make.powerautomate.com/approvals/received",
-      "description": "Where approvers record decisions outside Outlook and Teams.",
+      "description": "Microsoft Approvals center link shown on Administration. Since release 1.3 decisions are recorded in EELP on the Approval Queue, not in Microsoft Approvals.",
       "scope": "both"
     },
     {
@@ -233,12 +233,6 @@
       "logicalName": "eelp_Office365Users",
       "connector": "shared_office365users",
       "displayName": "EELP Office 365 Users",
-      "scope": "both"
-    },
-    {
-      "logicalName": "eelp_Approvals",
-      "connector": "shared_approvals",
-      "displayName": "EELP Approvals",
       "scope": "both"
     }
   ]

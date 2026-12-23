@@ -6,11 +6,11 @@ Applies to the thirteen cloud flows in `flow/` (SharePoint variant, default) and
 
 | Item | Requirement |
 |---|---|
-| Environment | A Power Platform environment with Dataverse. Microsoft Approvals stores approvals in Dataverse even when the business data is in SharePoint. |
+| Environment | A Power Platform environment. Since release 1.3 the flows do not use Microsoft Approvals; decisions are recorded on the Approval Queue list (or table). |
 | Solution | Unmanaged solution `EELPCore`, publisher prefix `eelp`. For the Dataverse variant import `dataverse/solution/` (see `dataverse/migration-guide.md`). |
 | Site | EELP site provisioned with `scripts/Deploy-EELP.ps1` and secured with `scripts/Set-EELPSecurity.ps1` |
 | Service account | A dedicated, licensed account that owns every flow and connection, is a member of EELP Administrators, and has a mailbox for the notification sender |
-| Licences | Power Automate use rights for the service account. All connectors are standard: SharePoint, Office 365 Outlook, Office 365 Users, Approvals; Dataverse for the Dataverse variant. |
+| Licences | Power Automate use rights for the service account. All connectors are standard: SharePoint, Office 365 Outlook, Office 365 Users; Dataverse for the Dataverse variant. Capacity: each decision waiting in an approval flow costs about 96 actions per day (one poll every 15 minutes); the service account's daily Power Platform request limit therefore caps how many decisions can wait at the same time (about 50 with the Microsoft 365 limit of 6,000 requests per day; more with a Power Automate Premium licence). |
 
 ## 2. Flows
 
@@ -40,7 +40,6 @@ Create one connection per reference, signed in as the service account.
 | `eelp_Dataverse` | Microsoft Dataverse (`shared_commondataserviceforapps`) | Dataverse |
 | `eelp_Office365Outlook` | Office 365 Outlook (`shared_office365`) | Both |
 | `eelp_Office365Users` | Office 365 Users (`shared_office365users`) | Both |
-| `eelp_Approvals` | Approvals (`shared_approvals`) | Both |
 
 ## 4. Environment variables
 
@@ -54,7 +53,8 @@ Create one connection per reference, signed in as the service account.
 | `eelp_FinanceApprovers` | Semicolon-separated user principal names that receive the Finance approval stage; each gets an Approval Queue item and the first to respond decides |
 | `eelp_ItServiceMailbox`, `eelp_FacilitiesMailbox` | Assignees of IT and Facilities onboarding tasks |
 | `eelp_ExpenseThresholds` | Per currency: `code:receipt:finance`, separated by semicolons. Default `IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300`. Every value of the Currency Code column must have an entry. |
-| `eelp_ApprovalsCenterUrl`, `eelp_ApplicationUrl` | Links in approval requests and reminders |
+| `eelp_ApplicationUrl` | App link in decision requests, delegations and reminders |
+| `eelp_ApprovalsCenterUrl` | Shown on Administration only; no flow uses Microsoft Approvals since release 1.3 |
 | `eelp_VisitorRetentionDays`, `eelp_MaxAttachmentMegabytes` | Privacy retention and attachment size |
 | `eelp_List...`, `eelp_LibraryOnboardingDocuments` | List and library titles (SharePoint variant) |
 
@@ -65,27 +65,30 @@ Thresholds apply in the currency of the claim; amounts are never converted.
 1. On a site that ran release 1.0, turn off the three release 1.0 flows. Release 1.2 replaces them under the same display names.
 2. Import each definition into the solution (Power Automate management API or solution editor). For the Dataverse variant the flows are inside the solution source in `dataverse/solution/Workflows/`.
 3. Bind each connector to the connection references in section 3.
-4. Confirm the connector operation identifiers in your environment: `GetOnChangedItems`, `GetOnNewItems`, `GetItems`, `GetItem`, `PostItem`, `PatchItem`, `DeleteItem`, `GetItemAttachments`, `CreateAttachment`, `HttpRequest`, `GetFileItems`, `PatchFileItem`, `CreateFile`, `SendEmailV2`, `Manager_V2`, `StartAndWaitForAnApproval` (action type `OpenApiConnectionWebhook`, parameters prefixed `WebhookApprovalCreationInput/`, as Power Automate exports it); for Dataverse `SubscribeWebhookTrigger`, `ListRecords`, `GetItem`, `CreateRecord`, `UpdateRecord`, `DeleteRecord`, `UpdateEntityFileImageFieldContent`, `PerformUnboundAction` (GrantAccess on the document row; confirm the parameter shape).
+4. Confirm the connector operation identifiers in your environment: `GetOnChangedItems`, `GetOnNewItems`, `GetItems`, `GetItem`, `PostItem`, `PatchItem`, `DeleteItem`, `GetItemAttachments`, `CreateAttachment`, `HttpRequest`, `GetFileItems`, `PatchFileItem`, `CreateFile`, `SendEmailV2`, `Manager_V2`; for Dataverse `SubscribeWebhookTrigger`, `ListRecords`, `GetItem`, `CreateRecord`, `UpdateRecord`, `DeleteRecord`, `UpdateEntityFileImageFieldContent`, `PerformUnboundAction` (GrantAccess on the document row; confirm the parameter shape).
 5. Confirm the trigger conditions under Settings, Trigger conditions.
 6. Turn the flows on in this order: Leave Balance Posting, Leave Balance Access, Asset Status Sync, Get User Context, Attach File, Request Action, Submit Document, the five approval flows, Operations Maintenance.
-7. Add the four Power Apps flows (`EELPGetUserContext`, `EELPRequestAction`, `EELPAttachFile`, `EELPSubmitDocument`) to EELP and run the acceptance tests in the app specification. Release 1.3 changes the app only; the flow definitions are identical to release 1.2, so flows already imported stay as they are (`docs/studio-build-checklist.md`). Every call site and its success and failure path is listed in `docs/app-flow-wiring.md`. If these flows were added to an earlier version of the app, remove each of the four from the app and add it again (or refresh it in the Power Automate pane): the app keeps the response schema of the flow version it was added with, and release 1.2 adds the response fields `status` and `message` (Get User Context) and `filename` (Attach File, Submit Document).
+7. Add the four Power Apps flows (`EELPGetUserContext`, `EELPRequestAction`, `EELPAttachFile`, `EELPSubmitDocument`) to EELP and run the acceptance tests in the app specification. Release 1.3 changes the five approval flows and EELP Operations Maintenance (decisions on the Approval Queue, section 6): re-import them, remove the EELP Approvals connection reference, and let runs that were started under release 1.2 finish or cancel them (they still wait on Microsoft Approvals). The four Power Apps flows are unchanged (`docs/studio-build-checklist.md`). Every call site and its success and failure path is listed in `docs/app-flow-wiring.md`. If these flows were added to an earlier version of the app, remove each of the four from the app and add it again (or refresh it in the Power Automate pane): the app keeps the response schema of the flow version it was added with, and release 1.2 adds the response fields `status` and `message` (Get User Context) and `filename` (Attach File, Submit Document).
 
-## 6. Approvals
+## 6. Approvals (decisions recorded on the Approval Queue)
 
 | Setting | Value |
 |---|---|
-| Action | Start and wait for an approval (`StartAndWaitForAnApproval`), approval type Basic. The action is a webhook (`OpenApiConnectionWebhook`): the run waits for the Approvals callback. Every parameter except `approvalType` carries the `WebhookApprovalCreationInput/` prefix (validator rule). |
-| Approver | Leave, expense, onboarding: the requester's manager from Get manager (V2), re-derived in the flow. Document: the Approval Matrix rule. Visitor: the host. |
-| Reassignment | Disabled, so the decision cannot move away from the resolved approver |
-| Timeout | `P7D` on the approval action |
-| Reminder | EELP Operations Maintenance emails the approver once when a queue item has been open for 3 days (`EelpReminderSentOn` records it). The approval run itself never waits, so a decision is applied as soon as it is made. |
-| Escalation | After the 7 day timeout the original approver is told that their request is closed for EELP, and the request goes to the approver's own manager for a further 7 days. If that also times out, the request gets status Error and Human Resources is notified. Visitor confirmations are not escalated; an unconfirmed visit is Cancelled. A response to the timed-out approval in Outlook or Teams is not applied. |
-| Finance stage | Claims above the Finance threshold of their currency receive a second approval assigned to `eelp_FinanceApprovers`, after a fresh check that the receipt is still attached |
-| Document approver | Receives Read on the file under review; the approval links to the file |
-| Audit | Decision By, Decision On, the decision comment (Decision Comment on leave and expense, Approval Comment on onboarding and documents), Correlation ID and Audit Note are written on the request; the Approval Queue task is closed as Approved, Rejected or Expired |
-| Retry | None on approval actions; a retry would create a second approval |
+| Decision record | The Approval Queue item. The app writes Requested Decision (Approve, Reject, Delegate), Decision Comment and Delegate Email; the approval flow applies the request and sets Requested Decision to Processed or Refused, Decision By, Decision On and Audit Note. Microsoft Approvals (`StartAndWaitForAnApproval`) is not used; the validator fails if it returns. |
+| Wait | `Wait_For_<stage>_Decision`: an Until loop that waits 15 minutes (`Delay_<stage>_Poll`), reads every queue item of the stage and stops on the first applied decision or at the 7 day deadline (`varDeadline`); count limit 1000, timeout P8D as a backstop. Polling is the supported pattern here: the run must resume inside its own stage logic (escalation, Finance stage), which a separate trigger flow cannot do. |
+| Authorisation | The flow trusts the Editor of the item (Dataverse: modified by), which the user cannot set. A request counts only when the Editor is the approver of the item (after a delegation: the delegate) or a direct member of EELP HR or EELP Administrators (`Check_<stage>_Requester_HR`, `Check_<stage>_Requester_Admin`). Anything else is refused: Requested Decision Refused, audit note with the reason, email to the requester and the EELP Administrators mailbox. |
+| Reject | Needs a reason in Decision Comment; without one the request is refused and the task stays open. The reason becomes the decision comment of the request and is emailed to the requester. |
+| Delegate | The delegate must be named and be neither the submitter nor the person delegating. The flow moves Approver Email to the delegate, grants Contribute on the item, emails the delegate and keeps the stage deadline. |
+| Already decided | The first valid decision wins (`Condition_<stage>_Decision_Requested` requires `varOutcome` to be empty); the items of the stage are then closed, and later requests on them are ignored. The app also re-reads the item and refuses closed or pending tasks. |
+| Approver | Leave, expense, onboarding: the requester's manager from Get manager (V2), re-derived in the flow. Document: the Approval Matrix rule. Visitor: the host. Each approver receives a Decision requested email with the app link and Contribute on the own queue item. |
+| Reminder | EELP Operations Maintenance emails the approver once when a queue item without a requested decision has been open for 3 days (`EelpReminderSentOn`). |
+| Escalation | After 7 days without a decision the items are Expired, the original approver is told, and the request goes to the approver's own manager for a further 7 days. If that also expires, the request gets status Error and Human Resources is notified. Visitor confirmations are not escalated; an unconfirmed visit is Cancelled. |
+| Finance stage | Claims above the Finance threshold of their currency receive a second stage with one queue item per account in `eelp_FinanceApprovers`, after a fresh check that the receipt is still attached; the first valid decision decides. |
+| Document approver | Receives Read on the file under review; the decision request links to the app |
+| Audit | Decision By, Decision On, the decision comment (Decision Comment on leave and expense, Approval Comment on onboarding and documents), Correlation ID and Audit Note are written on the request; the queue items are closed Approved, Rejected or Expired with the decider and the audit note |
+| Tests | Scenarios QD-01 to QD-10 (approve, reject with and without a reason, delegate, bulk, unauthorized writer, forged writer, double decision, EELP HR decision, two-stage expense) and the self-tests in `tests/validate.py` that remove the authorisation, reason and delegate checks |
 
-Approvers find every open task on the Approvals screen of EELP; they decide in Outlook, in the Approvals app in Microsoft Teams or in the approvals center.
+Approvers find every open task on the Approvals screen of EELP and decide there.
 
 ## 7. Server-side rules
 
@@ -104,8 +107,8 @@ Approvers find every open task on the Approvals screen of EELP; they decide in O
 
 | Topic | Design |
 |---|---|
-| Retry | SharePoint, Dataverse, Outlook and Office 365 Users actions: exponential, 4 attempts, interval PT10S, maximum PT1H. Approval actions: none. |
-| Concurrency | Approval flows allow 25 parallel runs, because each run waits for days on a decision. The single writers (Leave Balance Posting, Leave Balance Access, Asset Status Sync) and Operations Maintenance run one instance at a time (`runs = 1`). Every loop runs one repetition at a time. |
+| Retry | SharePoint, Dataverse, Outlook and Office 365 Users actions: exponential, 4 attempts, interval PT10S, maximum PT1H. The decision poll (Wait) and the Until loop have no retry; a failed read inside a poll fails the stage and the catch scope reports it. |
+| Concurrency | Approval flows allow 25 parallel runs, because each run polls for days for a decision. The single writers (Leave Balance Posting, Leave Balance Access, Asset Status Sync) and Operations Maintenance run one instance at a time (`runs = 1`). Every loop runs one repetition at a time. |
 | Loop guard | Each approval flow sets Processing Stage to In Review as its first action. The trigger condition requires stage Not Started, so the flow's own updates never start another run. |
 | Duplicate request references | Leave Requests, Expense Claims and New Hire Requests use own-item security, so SharePoint cannot enforce a unique reference there. The approval flows read the list for the same Title (`Get_Items_With_Same_Reference`, top 2) directly after `Mark_In_Review`; a second item stops with Error before the manager check, the approval and the ledger key derived from the reference. |
 | Idempotency of deductions | The leave flow reads Leave Balance Transactions for `<reference>|Deduction` before writing; the Idempotency Key column is unique (SharePoint) and an alternate key (Dataverse), so a second write fails instead of duplicating. |
@@ -123,7 +126,7 @@ Recovery: fix the cause, then set the item status back to Submitted and Processi
 
 ## 10. Test cases
 
-`flow/test-cases.json` holds 105 synthetic scenarios (generated from `tools/flow_tests.py`). `tests/validate.py` executes every scenario against the generated SharePoint definitions with `tests/flowsim.py`, which interprets the workflow definition (runAfter, scopes, conditions, loops, variables, expressions, timeouts) against in-memory SharePoint, directory, Approvals and Outlook mocks with simulated time. The simulator rejects a SharePoint write without Title or a required column, an update in a list-triggered flow that changes the Title of an item in another list, and an approval action that is not a webhook with the `WebhookApprovalCreationInput/` prefix. The validator also mutates four guards (applied-key check, approval timeout, receipt rule, asset Title source) and confirms that the scenarios then fail. A scenario step can call a Power Apps flow (`inputs`, `caller`), create an item as the app does (`create`, checked for required columns), or assert expectations at that point (`assert`; a failure names the step).
+`flow/test-cases.json` holds 115 synthetic scenarios (generated from `tools/flow_tests.py`). `tests/validate.py` executes every scenario against the generated SharePoint definitions with `tests/flowsim.py`, which interprets the workflow definition (runAfter, scopes, conditions, loops, variables, expressions, timeouts) against in-memory SharePoint, directory, Approvals and Outlook mocks with simulated time. The simulator rejects a SharePoint write without Title or a required column, an update in a list-triggered flow that changes the Title of an item in another list, and an approval action that is not a webhook with the `WebhookApprovalCreationInput/` prefix. The validator also mutates four guards (applied-key check, approval timeout, receipt rule, asset Title source) and confirms that the scenarios then fail. A scenario step can call a Power Apps flow (`inputs`, `caller`), create an item as the app does (`create`, checked for required columns), or assert expectations at that point (`assert`; a failure names the step).
 
 | Area | Scenarios |
 |---|---|

@@ -19,7 +19,7 @@ MODULES = [  # module, list screen, detail screen, form screen, open control on 
     ("Document", "scrDocuments", "scrRecord", "scrDocumentForm", "btnOpen_Dc", "btnSubmitDocument_Dc"),
     ("Approvals", "scrManagerApprovals", "scrRecord", None, "btnOpen_Ap", None),
 ]
-FORM_NOTE = {"Approvals": "No form: decisions are recorded in Microsoft Approvals (Outlook, Teams, approvals center); the approval flows apply them."}
+FORM_NOTE = {"Approvals": "No separate form: the decision card on the Approvals screen (approve, reject with reason, delegate) writes the Approval Queue item; the approval flows apply it."}
 
 # ------------------------------------------------------------------ KPI drill-down: Operations Counters (tools/flows_maintenance.py COUNTERS) to filtered lists
 DRILL = {  # counter name -> (target screen suffix, view, chip)
@@ -160,25 +160,52 @@ def build_screens():
                                   ("Today", "Clock", "Due today", "CountRows(Filter(colApprovals, DueDate = varToday))", "Due today"),
                                   ("Soon", "Clock", "Due within 2 days", "CountRows(Filter(colApprovals, DueDate > varToday && DueDate <= DateAdd(varToday, 2, TimeUnit.Days)))", "Due soon")]:
         ap += tile(s, k, "conKpi_Ap", ic, cap, val, 'Set(varView_Ap, "Awaiting my decision"); Reset(ddView_Ap); Set(varChip_Ap, "%s")' % chip)
+    SEL = "galGrid_Ap.Selected"
     ap += [Ctl("lblIntro_Ap", "Label", "conContent_Ap", "Label.Caption", "Full width", "",
-               [("Text", '"Decisions are recorded in Microsoft Approvals: in Outlook, in the Approvals app in Microsoft Teams, or through Decide in Approvals. To reject, enter the reason in the comment; EELP stores it as the decision comment and sends it to the requester."')])]
+               [("Text", '"Decide here: select a task, then approve, reject with a reason, or delegate to a colleague; select several tasks to approve or reject them together. EELP records the decision on the Approval Queue and the approval flow applies it within 15 minutes."')])]
     ap += grid(s, "", "conContent_Ap", "Approval tasks", src,
                [("Module", "ThisItem.Module", "120"), ("Reference", "ThisItem.Ref", "200"), ("Submitted by", "ThisItem.SubmitterEmail", "220"), ("Stage", "ThisItem.Stage", "140"),
                 ("Escalates on", "Text(ThisItem.DueDate, %s)" % DATE, "120")],
                [("All", "true"), ("Overdue", 'row.Status = "Submitted" && row.DueDate < varToday'), ("Due today", 'row.Status = "Submitted" && row.DueDate = varToday'),
                 ("Due soon", 'row.Status = "Submitted" && row.DueDate > varToday && row.DueDate <= DateAdd(varToday, 2, TimeUnit.Days)'),
-                ("On track", 'row.Status = "Submitted" && row.DueDate > DateAdd(varToday, 2, TimeUnit.Days)')] + [(m, 'row.Module = "%s"' % m) for m in ["Leave", "Expense", "Onboarding", "Document", "Visitor"]],
+                ("On track", 'row.Status = "Submitted" && row.DueDate > DateAdd(varToday, 2, TimeUnit.Days)'),
+                ("Decision pending", 'row.Status = "Submitted" && row.RequestedDecision in %s' % PENDING)] + [(m, 'row.Module = "%s"' % m) for m in ["Leave", "Expense", "Onboarding", "Document", "Visitor"]],
                [("Escalation date", "DueDate", True), ("Newest first", "CreatedOn", False), ("Module", "Module", True), ("Submitter", "SubmitterEmail", True)], ["Ref", "Module", "SubmitterEmail", "Summary", "Stage"], sla("ThisItem"),
-               row_actions=action("Decide", s, "CheckmarkCircle", "Decide in Approvals", "Launch(varApprovalsUrl)", "galGrid_Ap", "Button.Secondary", vis='ThisItem.Status = "Submitted"'),
-               bulk=[("EmailRequesters", "Mail", "Email selected submitters", mail_selected("Ap", "EELP approval"), "true"),
-                     ("OpenApprovals", "Open", "Open Microsoft Approvals", "Launch(varApprovalsUrl)", "true")],
-               select=("ThisItem.Ref", "ThisItem.SubmitterEmail"), open_formula=open_record("Approval"),
+               row_actions=action("ApproveRow", s, "Checkmark", "Approve", "@QD_APPROVE_ROW", "galGrid_Ap", "Button.Secondary",
+                                  extra=[("DisplayMode", "If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)")], vis=CAN_DECIDE % (("ThisItem",) * 4)),
+               bulk=[("BulkApprove", "Checkmark", "Approve selected", "@QD_BULK_APPROVE", "true"),
+                     ("BulkReject", "DismissCircle", "Reject selected", "@QD_BULK_REJECT", "true"),
+                     ("EmailRequesters", "Mail", "Email selected submitters", mail_selected("Ap", "EELP approval"), "true")],
+               bulk_extra=[Ctl("txtBulkReason_Ap", "Text input", "conBulk_Ap", "Input.Compact", "Width 280; reason for Reject selected", "",
+                               [("HintText", '"Reason for rejection (sent to every requester)"'), ("MaxLength", "1000"), ("Width", "280")], aria="Reason for rejecting the selected tasks")],
+               select=("ThisItem.Ref", "ThisItem.SubmitterEmail"), open_formula=open_record("Approval"), select_only=True,
                empty=("Nothing is waiting for your decision.", "Approval tasks assigned to you appear here with their escalation date."), search_words=("reference", "module", "submitter", "summary"))
+    can_sel = CAN_DECIDE % ((SEL,) * 4)
+    ap += [card("conDecision_Ap", "conContent_Ap", None, "Full width; shown when a task is selected", "!IsBlank(%s)" % SEL),
+           heading("lblDecisionTitle_Ap", "conDecision_Ap", '"Decision on " & %s.Module & " " & %s.Ref' % (SEL, SEL), "CheckmarkCircle"),
+           Ctl("lblDecisionSummary_Ap", "Label", "conDecision_Ap", "Label.Body", "Full width", "", [("Text", '%s.Summary & " | Submitted by " & %s.SubmitterEmail & " | Escalates on " & Text(%s.DueDate, %s)' % (SEL, SEL, SEL, DATE))]),
+           pill("lblDecisionSla_Ap", "conDecision_Ap", sla(SEL)),
+           Ctl("lblDecisionState_Ap", "Label", "conDecision_Ap", "Label.Caption", "Full width; explains why no decision is possible", "",
+               [("Text", 'If(%s.Status <> "Submitted", "This task is closed: " & %s.Status & ".", %s.RequestedDecision in %s, "A " & Lower(%s.RequestedDecision) & " decision is recorded and is being applied.", "Only the assigned approver or delegate, EELP HR or EELP Administrators can decide on this task.")' % (SEL, SEL, SEL, PENDING, SEL)),
+                ("Visible", "!" + can_sel)]),
+           Ctl("conDecisionFields_Ap", "Horizontal container", "conDecision_Ap", "Wrap", "LayoutWrap true, gap 16", "", [("Visible", can_sel)])]
+    ap += field("Reason", s, "Decision comment (required to reject; sent to the requester)", Ctl("txtReason_Ap", "Text input (multiline)", "conFldReason_Ap", "Input", "Height 96, Mode Multiline", "",
+                [("HintText", '"Reason or remark for the requester"'), ("MaxLength", "1000"), ("Mode", "TextMode.MultiLine")]), "conDecisionFields_Ap")
+    ap += field("Delegate", s, "Delegate to (search the company directory)", Ctl("cmbDelegate_Ap", "Combo box", "conFldDelegate_Ap", "Input", "Search the company directory", "",
+                [("Items", "Office365Users.SearchUserV2({searchTerm: Self.SearchText, top: 10, isSearchTermRequired: true}).value"), ("SearchFields", '["DisplayName", "Mail"]'),
+                 ("DisplayFields", '["DisplayName", "Mail"]'), ("SelectMultiple", "false"), ("IsSearchable", "true")]), "conDecisionFields_Ap")
+    ap += [Ctl("conDecisionButtons_Ap", "Horizontal container", "conDecision_Ap", "Row", "LayoutWrap true, gap 8", "", [("Visible", can_sel)])]
+    dm = [("DisplayMode", "If(varSubmitting, DisplayMode.Disabled, DisplayMode.Edit)")]
+    ap += action("Approve", s, "Checkmark", "Approve", "@QD_APPROVE", "conDecisionButtons_Ap", "Button.Primary", extra=dm)
+    ap += action("Reject", s, "DismissCircle", "Reject", "@QD_REJECT", "conDecisionButtons_Ap", "Button.Danger", extra=dm)
+    ap += action("Delegate", s, "PersonAdd", "Delegate", "@QD_DELEGATE", "conDecisionButtons_Ap", "Button.Secondary", extra=dm)
+    ap += action("OpenTask", s, "History", "Open record and timeline", open_record("Approval", SEL), "conDecisionButtons_Ap", "Button.Subtle")
     panel = detail_panel(s, "galGrid_Ap", 'galGrid_Ap.Selected.Module & " " & galGrid_Ap.Selected.Ref', sla("galGrid_Ap.Selected"),
                          [("Summary", "galGrid_Ap.Selected.Summary"), ("Submitted by", "galGrid_Ap.Selected.SubmitterEmail"), ("Stage", "galGrid_Ap.Selected.Stage"),
-                          ("Escalates on", "Text(galGrid_Ap.Selected.DueDate, %s)" % DATE), ("Approver", "galGrid_Ap.Selected.ApproverEmail")],
-                         [("PanelDecide", "CheckmarkCircle", "Decide in Approvals", "Launch(varApprovalsUrl)", "Button.Primary"), ("PanelOpen", "Open", "Open record", open_record("Approval", "galGrid_Ap.Selected"))])
-    screen(3, "scrManagerApprovals", "Approvals", s, "CheckmarkCircle", "Unified approvals inbox from the Approval Queue: service-level pills (overdue, due today, due soon, on track), KPI tiles, filter chips by service level and module, search, sort, row selection with bulk email and bulk opening of Microsoft Approvals, right detail panel and record detail with the approval timeline. Decisions stay in Microsoft Approvals, so the approval trail stays in one place.",
+                          ("Escalates on", "Text(galGrid_Ap.Selected.DueDate, %s)" % DATE), ("Approver", "galGrid_Ap.Selected.ApproverEmail"),
+                          ("Requested decision", 'Coalesce(galGrid_Ap.Selected.RequestedDecision, "None")'), ("Audit note", 'Coalesce(galGrid_Ap.Selected.AuditNote, "")')],
+                         [("PanelOpen", "Open", "Open record", open_record("Approval", "galGrid_Ap.Selected"), "Button.Primary")])
+    screen(3, "scrManagerApprovals", "Approvals", s, "CheckmarkCircle", "Unified approvals inbox on the Approval Queue: service-level pills (overdue, due today, due soon, on track, decision pending), KPI tiles, filter chips by service level and module, search, sort; approve, reject with a required reason and delegate to a colleague; bulk approve and bulk reject with one reason; bulk email; right detail panel and record detail with the decision timeline. The app writes the requested decision on the queue item after a fresh check (task open, nothing pending, user is the approver, the delegate, EELP HR or EELP Administrators); the approval flow repeats the authorisation against the editor of the item and applies the decision within 15 minutes.",
            list_onvisible(s, "Approvals"), "Rows stack; tiles one per row.", "Grid; detail panel on the right.", "Grid with header; detail panel on the right.",
            shell(s, "Approvals", "CheckmarkCircle", "Approvals", ["Approvals"], [], ap, panel), "Approvals", "list")
 

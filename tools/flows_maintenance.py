@@ -47,13 +47,13 @@ def build_maintenance(A):
     rem = "items('Apply_to_each_Reminder')"
     due = i("addDays(utcNow(), -%d)" % REMINDER_DAYS)
     acts += [
-        ("Get_Reminders_Due", A.op("GetItems", dataset=A.site(), table=A.table("Approval Queue"), **{"$filter": "EelpQueueStatus eq 'Submitted' and EelpReminderSentOn eq null and Created lt '%s'" % due, "$top": 500})
-         if A.kind == "sharepoint" else A.op("ListRecords", entityName=A.eset("Approval Queue"), **{"$filter": "eelp_queuestatus eq %d and eelp_remindersenton eq null and createdon lt %s" % (option_value("EelpQueueStatus", "Submitted"), due), "$top": 500})),
+        ("Get_Reminders_Due", A.op("GetItems", dataset=A.site(), table=A.table("Approval Queue"), **{"$filter": "EelpQueueStatus eq 'Submitted' and EelpReminderSentOn eq null and EelpRequestedDecision eq null and Created lt '%s'" % due, "$top": 500})
+         if A.kind == "sharepoint" else A.op("ListRecords", entityName=A.eset("Approval Queue"), **{"$filter": "eelp_queuestatus eq %d and eelp_remindersenton eq null and eelp_requesteddecision eq null and createdon lt %s" % (option_value("EelpQueueStatus", "Submitted"), due), "$top": 500})),
         ("Apply_to_each_Reminder", {"type": "Foreach", "foreach": "@" + A.items("Get_Reminders_Due"), "runtimeConfiguration": {"concurrency": {"repetitions": 1}}, "actions": chain([
             ("Send_Approval_Reminder", mail(i("%s?['%s']" % (rem, A.f("EelpApproverEmail"))), "Reminder: decision outstanding on %s" % i("%s?['%s']" % (rem, A.f("EelpRequestRef"))),
                 "<p>A decision on %s (%s) has been outstanding for %d days. If no decision is recorded by %s, the request is escalated automatically.</p>"
-                "<p>Respond in Outlook, in the Approvals app in Microsoft Teams, or in Power Automate: %s</p>"
-                % (i("%s?['%s']" % (rem, A.f("EelpRequestRef"))), i("%s?['%s']" % (rem, A.f("EelpQueueSummary"))), REMINDER_DAYS, i("%s?['%s']" % (rem, A.f("EelpDueDate"))), i(P("eelp_ApprovalsCenterUrl"))))),
+                "<p>Record your decision in EELP, screen Approvals: %s</p>"
+                % (i("%s?['%s']" % (rem, A.f("EelpRequestRef"))), i("%s?['%s']" % (rem, A.f("EelpQueueSummary"))), REMINDER_DAYS, i("%s?['%s']" % (rem, A.f("EelpDueDate"))), i(P("eelp_ApplicationUrl"))))),
             ("Stamp_Reminder", A.update("Approval Queue", A.item_id("Approval Queue", rem), [("EelpReminderSentOn", "v", i("utcNow()"))], src_loop(rem))),
         ])}),
     ]

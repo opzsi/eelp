@@ -3,6 +3,7 @@
 <Role id="{30aac09d-d98c-5a3d-a38c-e9722d0b8bb9}" name="EELP Manager">
   <RolePrivileges>
     <RolePrivilege name="prvReadeelp_approvaltask" level="Basic" />
+    <RolePrivilege name="prvWriteeelp_approvaltask" level="Basic" />
     <RolePrivilege name="prvCreateeelp_documentacknowledgement" level="Basic" />
     <RolePrivilege name="prvReadeelp_documentacknowledgement" level="Basic" />
     <RolePrivilege name="prvAppendeelp_documentacknowledgement" level="Basic" />

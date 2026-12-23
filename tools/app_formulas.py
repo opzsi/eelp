@@ -429,9 +429,110 @@ def dt(d):
     return "DateTime(Year(%s), Month(%s), Day(%s), 0, 0, 0)" % (d, d, d)
 
 
+PENDING = '["Approve", "Reject", "Delegate"]'  # Requested Decision values the approval flow has not applied yet
+
+
 def sla(r):
-    return ('If(%s.Status <> "Submitted", %s.Status, %s.DueDate < varToday, "Overdue", %s.DueDate = varToday, "Due today", '
-            '%s.DueDate <= DateAdd(varToday, 2, TimeUnit.Days), "Due soon", "On track")' % ((r,) * 5))
+    return ('If(%s.Status <> "Submitted", %s.Status, %s.RequestedDecision in %s, "Decision pending", %s.DueDate < varToday, "Overdue", %s.DueDate = varToday, "Due today", '
+            '%s.DueDate <= DateAdd(varToday, 2, TimeUnit.Days), "Due soon", "On track")' % (r, r, r, PENDING, r, r, r))
+
+
+# ------------------------------------------------------------------ in-app decisions on the Approval Queue
+CAN_DECIDE = '(%s.Status = "Submitted" && !(%s.RequestedDecision in %s) && (Lower(%s.ApproverEmail) = varUserEmail || varIsHr || varIsAdministrator))'
+DECISION_TEXT = {"Approve": "approval", "Reject": "rejection", "Delegate": "delegation"}
+
+
+def _queue_write(s, outcome, reason, delegate, idexpr):
+    T = "Approval Queue"
+    pairs = [("EelpRequestedDecision", '"%s"' % outcome, "c"), ("EelpManagerComment", reason, "v")]
+    if delegate:
+        pairs.append(("EelpDelegateEmail", delegate, "v"))
+    return Src(T, s).upd(idexpr, pairs)
+
+
+def _guard(s, fresh_id):
+    """Fresh read of the queue item and the checks every decision repeats: available, authorised, still open, nothing pending."""
+    T = "Approval Queue"
+    f = Src(T, s, "fresh")
+    return (f.lookup(fresh_id), [
+        ("IsBlank(fresh)", '"This approval task is no longer available to you. Select Refresh."'),
+        ("!(Lower(%s) = varUserEmail || varIsHr || varIsAdministrator)" % f.r("EelpApproverEmail"),
+         '"Only the assigned approver or delegate, EELP HR or EELP Administrators can decide on this task."'),
+        ('%s <> "Submitted"' % f.ch("EelpQueueStatus"), '"This task is already decided. Current status: " & %s & "."' % f.ch("EelpQueueStatus")),
+        ("%s in %s" % (f.ch("EelpRequestedDecision"), PENDING), '"A decision on this task is already recorded and is being applied. Select Refresh in a few minutes."'),
+    ], f)
+
+
+def queue_decision(outcome, row="galGrid_Ap.Selected"):
+    """Approve, reject (reason required) or delegate (to a colleague from the directory) one approval task. The app writes the
+    request on the Approval Queue item; the approval flow checks who wrote it and applies it at its next poll (15 minutes)."""
+    reason = "Trim(txtReason_Ap.Text)"
+    delegate = "Lower(cmbDelegate_Ap.Selected.Mail)" if outcome == "Delegate" else None
+
+    def body(s):
+        look, checks, f = _guard(s, "%s.ItemId" % row)
+        checks = list(checks)
+        if outcome == "Reject":
+            checks.append(("Len(Trim(txtReason_Ap.Text)) < 5", '"Enter the reason for the rejection in Decision comment (at least 5 characters). The requester receives it."'))
+        if outcome == "Delegate":
+            checks.append(("IsBlank(cmbDelegate_Ap.Selected.Mail)", '"Select the colleague who decides instead of you."'))
+            checks.append(("Lower(cmbDelegate_Ap.Selected.Mail) = varUserEmail || Lower(cmbDelegate_Ap.Selected.Mail) = Lower(%s)" % f.r("EelpSubmitterEmail"),
+                           '"Delegate to a colleague other than yourself and the submitter, so nobody decides on their own request."'))
+        lines_ = ["With({fresh: %s}," % look, "  If("]
+        for c_, m_ in checks:
+            lines_ += ["    %s," % c_, "    Notify(%s, NotificationType.Warning)," % m_]
+        upd = "{RequestedDecision: \"%s\", DecisionComment: %s%s}" % (outcome, reason, ", DelegateEmail: %s" % delegate if delegate else "")
+        lines_ += ["    Set(varSubmitting, true);",
+                   "    IfError(",
+                   "      " + _queue_write(s, outcome, reason, delegate, "%s.ItemId" % row) + ";",
+                   "      UpdateIf(colApprovals, ItemId = %s.ItemId, %s);" % (row, upd),
+                   "      UpdateIf(colQueueAll, ItemId = %s.ItemId, %s);" % (row, upd),
+                   '      Notify("Your %s of " & %s.Ref & " is recorded. EELP applies it within 15 minutes and informs the requester%s.", NotificationType.Success);' % (
+                       DECISION_TEXT[outcome], row, " and the delegate" if outcome == "Delegate" else ""),
+                   "      Reset(txtReason_Ap)%s," % ("; Reset(cmbDelegate_Ap)" if outcome == "Delegate" else ""),
+                   '      Notify("The decision could not be recorded. " & ' + ERR_TAIL + ', NotificationType.Error)',
+                   "    );",
+                   "    Set(varSubmitting, false)",
+                   "  )",
+                   ")"]
+        return "\n".join(lines_)
+    return per_source(body)
+
+
+def bulk_decision(outcome):
+    """Approve or reject every selected approval task. Each row repeats the fresh-read checks; rows that are decided, pending or not the
+    user's are skipped and counted; failed writes are counted. Rejection needs one reason, which is sent to every requester."""
+    reason = "Trim(txtBulkReason_Ap.Text)"
+
+    def body(s):
+        look, checks, f = _guard(s, "x.ItemId")
+        skip = " || ".join(c_ for c_, _ in checks)
+        upd = '{RequestedDecision: "%s", DecisionComment: %s}' % (outcome, reason)
+        return "\n".join([
+            "ForAll(Filter(colSelected, Screen = \"Ap\") As x,",
+            "  With({fresh: %s}," % look,
+            "    If(",
+            "      %s," % skip,
+            "      Collect(colBulkSkipped, {ItemId: x.ItemId}),",
+            "      IfError(",
+            "        " + _queue_write(s, outcome, reason, None, "x.ItemId") + ";",
+            "        UpdateIf(colApprovals, ItemId = x.ItemId, %s);" % upd,
+            "        UpdateIf(colQueueAll, ItemId = x.ItemId, %s)," % upd,
+            "        Collect(colBulkFailed, {ItemId: x.ItemId})",
+            "      )",
+            "    )",
+            "  )",
+            ")"])
+    n = 'CountRows(Filter(colSelected, Screen = "Ap"))'
+    run = lines("Set(varSubmitting, true);", "Clear(colBulkFailed);", "Clear(colBulkSkipped);",
+                per_source(body) + ";",
+                'Notify(Text(%s - CountRows(colBulkSkipped) - CountRows(colBulkFailed)) & " %s recorded; EELP applies them within 15 minutes. Skipped (already decided, decision pending or not assigned to you): " & Text(CountRows(colBulkSkipped)) & ". Failed: " & Text(CountRows(colBulkFailed)) & If(CountRows(colBulkFailed) > 0, ". Refresh and decide the failed tasks again.", "."), If(CountRows(colBulkFailed) = 0, NotificationType.Success, NotificationType.Warning));' % (n, "approvals" if outcome == "Approve" else "rejections"),
+                'RemoveIf(colSelected, Screen = "Ap");', "Reset(txtBulkReason_Ap);", "Set(varSubmitting, false)")
+    if outcome == "Reject":
+        return lines("If(", "  Len(Trim(txtBulkReason_Ap.Text)) < 5,",
+                     '  Notify("Enter the reason for the rejection (at least 5 characters). Every selected requester receives it.", NotificationType.Warning),',
+                     "  " + indent(run, 2), ")")
+    return run
 
 
 def expiry(r):
@@ -457,7 +558,8 @@ def task_phase(t, start):
 
 
 QUEUE_OF = 'If(varIsHr || varIsAdministrator, Filter(colQueueAll, Ref = rec.Ref), Filter(colApprovals, Ref = rec.Ref))'
-QUEUE_EVENTS = ('ForAll(%s As q, {When: q.CreatedOn, Event: q.Stage & " approval: " & q.Status, Actor: q.ApproverEmail, Detail: "Due " & Text(q.DueDate, %s) & ". " & q.Summary})' % (QUEUE_OF, DATE))
+QUEUE_EVENTS = ('ForAll(%s As q, {When: q.CreatedOn, Event: q.Stage & " approval requested", Actor: q.ApproverEmail, Detail: "Due " & Text(q.DueDate, %s) & ". " & q.Summary}), '
+                'ForAll(Filter(%s, !IsBlank(DecisionOn)) As q, {When: q.DecisionOn, Event: q.Stage & " decision: " & q.Status, Actor: q.DecisionBy, Detail: Coalesce(q.DecisionComment, "")})' % (QUEUE_OF, DATE, QUEUE_OF))
 QUEUE_RELATED = 'ForAll(%s As q, {Label: q.Stage & " approval task " & q.QueueRef, Detail: "Approver " & q.ApproverEmail & ", due " & Text(q.DueDate, %s), Status: q.Status})' % (QUEUE_OF, DATE)
 AUDIT_EVENTS = ('ForAll(Filter(Split(Coalesce(rec.AuditNote, ""), ". "), !IsBlank(Trim(ThisRecord.Value))) As n, {When: rec.ModifiedOn, Event: "Processing note", Actor: "EELP automation", Detail: n.Value})')
 
@@ -489,7 +591,7 @@ def open_record(module, row="ThisItem"):
 T_ = lambda x: 'Coalesce(Text(%s), "")' % x
 D_ = lambda x: 'If(IsBlank(%s), "", Text(%s, %s))' % (x, x, DATE)
 DT_ = lambda x: 'If(IsBlank(%s), "", Text(%s, %s))' % (x, x, DATETIME)
-NEXT_REQUEST = ('Switch(rec.Status, "Draft", "Submit the draft or cancel it from the register.", "Submitted", "Waiting for a decision. Approvers decide in Microsoft Approvals.", '
+NEXT_REQUEST = ('Switch(rec.Status, "Draft", "Submit the draft or cancel it from the register.", "Submitted", "Waiting for a decision. The approver decides on the EELP Approvals screen.", '
                 '"Approved", "Approved. Follow-up processing is done by EELP.", "Rejected", "Not approved. The decision comment states the reason.", '
                 '"Error", "Processing stopped. The audit note states the cause; the EELP Administrators group resolves it.", "No action is needed.")')
 RECORDS = {
@@ -578,12 +680,16 @@ RECORDS = {
                                   'ForAll(Filter(If(varIsHr || varIsAdministrator, colOrgAcks, colAcks), DocumentRef = rec.Ref) As k, {When: k.AcknowledgedOn, Event: "Acknowledged version " & k.Version, Actor: k.EmployeeEmail, Detail: k.Ref})'],
                      related=['ForAll(Filter(If(varIsHr || varIsAdministrator, colOrgDocuments, colDocuments), Title = rec.Title) As v, {Label: "Version " & v.Version & ", " & v.Ref, Detail: "Changed " & Text(v.ModifiedOn, %s) & ", expiry " & If(IsBlank(v.ExpiryDate), "none", Text(v.ExpiryDate, %s)), Status: v.Status})' % (DATE, DATE)]),
     "Approval": dict(list="Ap", ref="rec.Ref", title='rec.Module & " " & rec.Ref', subtitle='rec.Stage & " decision for " & rec.SubmitterEmail', status=sla("rec"),
-                     next='If(rec.Status = "Submitted", "Decide in Microsoft Approvals (Outlook, Teams or Open Microsoft Approvals). To reject, enter the reason in the comment: EELP stores it as the decision comment and sends it to the requester.", "Closed: " & rec.Status & ".")',
+                     next='If(rec.Status <> "Submitted", "Closed: " & rec.Status & ".", rec.RequestedDecision in ["Approve", "Reject", "Delegate"], "A " & Lower(rec.RequestedDecision) & " decision is recorded; EELP applies it within 15 minutes.", "Decide on the Approvals screen: approve, reject with a reason, or delegate to a colleague.")',
                      fields=[("Task", "Request reference", "rec.Ref"), ("Task", "Module", "rec.Module"), ("Task", "Stage", "rec.Stage"), ("Task", "Submitted by", "rec.SubmitterEmail"),
                              ("Task", "Approver", "rec.ApproverEmail"), ("Task", "Summary", T_("rec.Summary")), ("Service level", "Escalates on", D_("rec.DueDate")), ("Service level", "Service level", sla("rec")),
-                             ("Service level", "Status", "rec.Status"), ("Audit", "Created on", DT_("rec.CreatedOn")), ("Audit", "Last changed", DT_("rec.ModifiedOn"))],
-                     events=[("rec.CreatedOn", 'rec.Stage & " approval requested"', "rec.SubmitterEmail", "rec.Summary"), ("rec.ModifiedOn", '"Last change"', "rec.ApproverEmail", '"Status " & rec.Status')],
-                     more_events=[QUEUE_EVENTS], related=[QUEUE_RELATED]),
+                             ("Service level", "Status", "rec.Status"), ("Decision", "Requested decision", T_("rec.RequestedDecision")), ("Decision", "Decision comment", T_("rec.DecisionComment")),
+                             ("Decision", "Delegate", T_("rec.DelegateEmail")), ("Decision", "Decision by", T_("rec.DecisionBy")), ("Decision", "Decision on", DT_("rec.DecisionOn")),
+                             ("Audit", "Created on", DT_("rec.CreatedOn")), ("Audit", "Last changed", DT_("rec.ModifiedOn")), ("Audit", "Audit note", T_("rec.AuditNote"))],
+                     events=[("rec.CreatedOn", 'rec.Stage & " approval requested"', "rec.SubmitterEmail", "rec.Summary"),
+                             ("rec.DecisionOn", '"Decision: " & rec.Status', "rec.DecisionBy", 'Coalesce(rec.DecisionComment, "")'),
+                             ("rec.ModifiedOn", '"Last change"', '""', '"Status " & rec.Status & If(IsBlank(rec.RequestedDecision), "", ", requested decision " & rec.RequestedDecision)')],
+                     more_events=[AUDIT_EVENTS], related=[QUEUE_RELATED]),
 }
 
 

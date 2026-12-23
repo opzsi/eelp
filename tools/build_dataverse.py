@@ -25,7 +25,7 @@ LEVEL_OF_PERMISSION = {
     "Full Control": {p: "Global" for p in PRIVS},
 }
 # Item-level grants on SharePoint become record ownership on Dataverse: the flow assigns the row to the user.
-GRANT_ROLE = {"Approval Queue": {"EELP Employee": {"Read": "Basic"}, "EELP Manager": {"Read": "Basic"}},
+GRANT_ROLE = {"Approval Queue": {"EELP Employee": {"Read": "Basic", "Write": "Basic"}, "EELP Manager": {"Read": "Basic", "Write": "Basic"}},  # the approver records the decision on the owned row
               "Onboarding Tasks": {"EELP Manager": {"Read": "Basic", "Write": "Basic"}},
               "Leave Balances": {"EELP Employee": {"Read": "Basic"}},
               "Asset Assignments": {"EELP Employee": {"Read": "Basic"}}}

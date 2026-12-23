@@ -11,6 +11,7 @@ OData beyond `eq`/`ne`/`lt` joined by `and`, polling latency, platform retry beh
 import copy, datetime, json, re
 
 BASE_TIME = datetime.datetime(2030, 3, 4, 8, 0, 0)
+SERVICE = "service.account@example.com"  # connection account of the flows; the Editor of every item a flow writes
 
 
 class FlowError(Exception):
@@ -232,6 +233,8 @@ class Ctx:
             return None if a[0] is None else str(a[0]).lower()
         if name == "if":
             return a[1] if a[0] else a[2]
+        if name == "ticks":
+            return int((parse_ts(a[0]) - datetime.datetime(1, 1, 1)).total_seconds() * 10 ** 7)
         if name == "utcNow":
             return fmt_ts(r.now(), a[0] if a else None)
         if name == "addDays":
@@ -351,6 +354,7 @@ class World:
         self.approval_script = list(approvals or [])
         self.failures = dict(failures or {})
         self.mails, self.approval_calls, self.grants, self.attachments, self.files, self.errors = [], [], [], {}, [], []
+        self.decisions = []  # scheduled in-app decisions: dict(due, call, outcome, by, editor, comments, to, applied)
         self.clock = 0.0
 
     def check_required(self, action, op, title, vals):
@@ -371,7 +375,8 @@ class World:
         else:
             l["seq"] += 1
             values["ID"] = l["seq"]
-        values.setdefault("Author", author or values.get("Author") or "service.account@example.com")
+        values.setdefault("Author", author or values.get("Author") or SERVICE)
+        values.setdefault("Editor", values["Author"])
         # unique indexed columns are enforced like SharePoint EnforceUniqueValues
         for f in self.unique.get(title, []):
             if values.get(f) and any(x.get(f) == values[f] for x in l["items"].values()):
@@ -382,7 +387,7 @@ class World:
     def render(self, title, it):
         out = {}
         for k, v in it.items():
-            if k == "Author":
+            if k in ("Author", "Editor"):
                 out[k] = {"Email": v}
             elif self.fields.get(k, {}).get("t") == "Choice":
                 out[k] = None if v is None else {"Value": v}
@@ -419,6 +424,58 @@ class World:
             if op == "lt" and not (val is not None and val < target):
                 return False
         return True
+
+    def queue_created(self, it, t, run_name):
+        """An approval flow created an Approval Queue item: the first item of a stage (same run, Title and time) is one decision
+        request of the scenario script; its scripted decisions are scheduled as app writes on the queue items."""
+        for c in self.approval_calls:
+            if c["run"] == run_name and c["title"] == it.get("Title") and c["hours"] == t:
+                c["items"].append(it["ID"])
+                c["assignedTo"] = ";".join([c["assignedTo"], str(it.get("EelpApproverEmail"))])
+                return
+        call = dict(run=run_name, title=it.get("Title"), hours=t, items=[it["ID"]], assignedTo=str(it.get("EelpApproverEmail")))
+        self.approval_calls.append(call)
+        if not self.approval_script:
+            raise FlowError("approval requested but the scenario scripts no response")
+        s = self.approval_script.pop(0)
+        if s.get("expectAssignedTo") and s["expectAssignedTo"].lower() != call["assignedTo"].lower():
+            raise FlowError("approval assigned to %s, scenario expected %s" % (call["assignedTo"], s["expectAssignedTo"]))
+        for eff in s.get("sideEffects", []):  # changes made while the decision is outstanding (applied when the request is created)
+            if eff.get("removeAttachments"):
+                self.attachments.pop(tuple(eff["removeAttachments"]), None)
+            if eff.get("set"):
+                lt, iid, vals = eff["set"]
+                if iid not in self.lst(lt)["items"]:
+                    raise FlowError("approval side effect sets %s/%s, which does not exist" % (lt, iid))
+                self.lst(lt)["items"][iid].update(vals)
+        for n, d in enumerate(s.get("decisions") or [s]):
+            if d.get("outcome") == "None":
+                continue
+            self.decisions.append(dict(due=t + d.get("hours", 1), call=call, outcome=d["outcome"], by=(d.get("by") or call["assignedTo"]).lower(),
+                                       editor=(d.get("editor") or d.get("by") or call["assignedTo"]).lower(), comments=d.get("comments", ""), to=d.get("to"),
+                                       effects=d.get("sideEffects", []) if n > 0 else [], applied=False))
+
+    def apply_decisions(self, t):
+        """Writes every scripted decision that is due by time t onto its queue item, as the app does (Patch by the decider)."""
+        q = self.lst("Approval Queue")["items"]
+        for d in self.decisions:
+            if d["applied"] or d["due"] > t:
+                continue
+            d["applied"] = True
+            for eff in d["effects"]:
+                if eff.get("removeAttachments"):
+                    self.attachments.pop(tuple(eff["removeAttachments"]), None)
+                if eff.get("set"):
+                    lt, iid, vals = eff["set"]
+                    if iid not in self.lst(lt)["items"]:
+                        raise FlowError("approval side effect sets %s/%s, which does not exist" % (lt, iid))
+                    self.lst(lt)["items"][iid].update(vals)
+            ids = [i for i in d["call"]["items"] if i in q]
+            target = next((q[i] for i in ids if str(q[i].get("EelpApproverEmail", "")).lower() == d["by"]), q[ids[0]] if ids else None)
+            if target is None:
+                continue
+            target.update({"EelpRequestedDecision": {"Approve": "Approve", "Reject": "Reject", "Delegate": "Delegate"}[d["outcome"]],
+                           "EelpManagerComment": d["comments"], "EelpDelegateEmail": d.get("to") or target.get("EelpDelegateEmail"), "Editor": d["editor"]})
 
     def find(self, title, **kv):
         return [it for it in self.lst(title)["items"].values() if all(it.get(k) == v for k, v in kv.items())]
@@ -467,10 +524,14 @@ class Run:
         if w.failures.get(name, 0) > 0:
             w.failures[name] -= 1
             raise FlowError("injected failure of %s" % name)
+        if op == "GetItems" and p["table"] == "Approval Queue":
+            w.apply_decisions(t)
         if op == "GetItems" or op == "GetFileItems":
             items = [w.render(p["table"], it) for it in sorted(w.lst(p["table"])["items"].values(), key=lambda x: x["ID"]) if w.odata(it, p.get("$filter"))]
             return {"body": {"value": items[:int(p.get("$top", 100))]}}, t
         if op == "GetItem":
+            if p["table"] == "Approval Queue":
+                w.apply_decisions(t)
             it = w.lst(p["table"])["items"].get(int(p["id"]))
             if it is None:
                 raise FlowError("item %s not found in %s" % (p["id"], p["table"]))
@@ -481,6 +542,8 @@ class Run:
             vals = item_fields(p)
             vals.setdefault("Created", fmt_ts(self.now()))
             it = w.add(p["table"], vals)
+            if p["table"] == "Approval Queue":
+                w.queue_created(it, t, self.run_name)
             return {"body": w.render(p["table"], it)}, t
         if op in ("PatchItem", "PatchFileItem"):
             it = w.lst(p["table"])["items"].get(int(p["id"]))
@@ -488,6 +551,7 @@ class Run:
                 raise FlowError("item %s not found in %s" % (p["id"], p["table"]))
             self.check_title_kept(name, p["table"], it, item_fields(p))
             it.update(item_fields(p))
+            it["Editor"] = SERVICE
             return {"body": w.render(p["table"], it)}, t
         if op == "DeleteItem":
             w.lst(p["table"])["items"].pop(int(p["id"]), None)
@@ -529,33 +593,7 @@ class Run:
                 raise FlowError("directory: no manager for %s" % p["id"])
             return {"body": {"mail": mgr, "userPrincipalName": mgr}}, t
         if op == "StartAndWaitForAnApproval":
-            if a.get("type") != "OpenApiConnectionWebhook":
-                raise FlowError("%s: StartAndWaitForAnApproval must be an OpenApiConnectionWebhook action" % name)
-            if "WebhookApprovalCreationInput/assignedTo" not in p:
-                raise FlowError("%s: approval parameters must use the WebhookApprovalCreationInput/ prefix" % name)
-            call = dict(assignedTo=p["WebhookApprovalCreationInput/assignedTo"], title=p["WebhookApprovalCreationInput/title"], hours=t,
-                        reassignment=p.get("WebhookApprovalCreationInput/enableReassignment"))
-            w.approval_calls.append(call)
-            if not w.approval_script:
-                raise FlowError("approval requested but the scenario scripts no response")
-            s = w.approval_script.pop(0)
-            if s.get("expectAssignedTo") and s["expectAssignedTo"].lower() != str(call["assignedTo"]).lower():
-                raise FlowError("approval assigned to %s, scenario expected %s" % (call["assignedTo"], s["expectAssignedTo"]))
-            for eff in s.get("sideEffects", []):
-                if eff.get("removeAttachments"):
-                    w.attachments.pop(tuple(eff["removeAttachments"]), None)
-                if eff.get("set"):
-                    lt, iid, vals = eff["set"]
-                    if iid not in w.lst(lt)["items"]:
-                        raise FlowError("approval side effect sets %s/%s, which does not exist" % (lt, iid))
-                    w.lst(lt)["items"][iid].update(vals)
-            limit = iso_hours(a.get("limit", {}).get("timeout", "P30D"))
-            hours = s.get("hours", 1)
-            if s.get("outcome") == "None" or hours > limit:
-                return ("TIMEOUT", t + limit)
-            body = {"outcome": s["outcome"], "responses": [{"responder": {"email": s.get("by", call["assignedTo"])}, "comments": s.get("comments", ""),
-                                                            "responseDate": fmt_ts(BASE_TIME + datetime.timedelta(hours=t + hours))}]}
-            return {"body": body}, t + hours
+            raise FlowError("%s: decisions are recorded in the Approval Queue; StartAndWaitForAnApproval is not used" % name)
         raise FlowError("operation %s is not mocked" % op)
 
     # ---- scheduler
@@ -641,7 +679,17 @@ class Run:
                 return "Succeeded", t
             if typ == "Wait":
                 iv = a["inputs"]["interval"]
-                return "Succeeded", t + iv["count"] * {"Day": 24, "Hour": 1, "Minute": 1 / 60}[iv["unit"]]
+                return "Succeeded", t + {"Day": iv["count"] * 24, "Hour": iv["count"], "Minute": iv["count"] / 60}[iv["unit"]]
+            if typ == "Until":
+                lim = a.get("limit", {})
+                count, end, st = int(lim.get("count", 60)), t, "Succeeded"
+                stop_at = t + iso_hours(lim.get("timeout", "PT1H"))
+                for _ in range(count):
+                    st, end = self.run_actions(a["actions"], end)
+                    self.t = end
+                    if st == "Failed" or Ctx(self, self.cur_items).condition(a["expression"]) or end >= stop_at:
+                        break
+                return st, end
             if typ == "Terminate":
                 raise Terminated(a["inputs"]["runStatus"])
             if typ == "Response":
@@ -779,6 +827,11 @@ def check(sim, expectations):
             note = str(w.lst(lst)["items"].get(iid, {}).get("EelpAuditNote") or "")
             if text.lower() not in note.lower():
                 errs.append("%s/%s audit note lacks '%s' (note: %s)" % (lst, iid, text, note[:160]))
+        elif "grants" in ex:
+            lst, iid, n = ex["grants"]
+            got = len([g for g in w.grants if g["list"] == lst and g["id"] == iid and g["action"].startswith("addroleassignment")])
+            if got != n:
+                errs.append("%s/%s received %d permission grants, expected %d" % (lst, iid, got, n))
         elif "runEndsBefore" in ex:
             if sim.hours > ex["runEndsBefore"]:
                 errs.append("the last run ended at hour %.1f, expected before %s" % (sim.hours, ex["runEndsBefore"]))
@@ -866,10 +919,8 @@ def run_scenario(definitions, fields, sc):
         errs.append("simulation aborted: %s" % e)
         return errs, sim
     w = sim.w
+    w.apply_decisions(float("inf"))  # app writes scheduled after the last run (for example a second decision on a closed item)
     errs += check(sim, sc["expect"])
-    for c in w.approval_calls:
-        if c["reassignment"] is not False:
-            errs.append("approval '%s' allows reassignment" % c["title"][:60])
     if w.approval_script:
         errs.append("%d scripted approval response(s) were not consumed" % len(w.approval_script))
     errs += ["unexpected expression or connector error: " + e for e in w.errors]

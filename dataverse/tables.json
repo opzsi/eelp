@@ -2199,6 +2199,78 @@
           "displayName": "Reminder Sent On",
           "type": "DateAndTime",
           "required": false
+        },
+        {
+          "sharePointColumn": "EelpRequestedDecision",
+          "logicalName": "eelp_requesteddecision",
+          "schemaName": "eelp_RequestedDecision",
+          "displayName": "Requested Decision",
+          "type": "Choice",
+          "required": false,
+          "choices": [
+            {
+              "label": "Approve",
+              "value": 100000000
+            },
+            {
+              "label": "Reject",
+              "value": 100000001
+            },
+            {
+              "label": "Delegate",
+              "value": 100000002
+            },
+            {
+              "label": "Processed",
+              "value": 100000003
+            },
+            {
+              "label": "Refused",
+              "value": 100000004
+            }
+          ]
+        },
+        {
+          "sharePointColumn": "EelpManagerComment",
+          "logicalName": "eelp_managercomment",
+          "schemaName": "eelp_ManagerComment",
+          "displayName": "Decision Comment",
+          "type": "MultilineText",
+          "required": false
+        },
+        {
+          "sharePointColumn": "EelpDelegateEmail",
+          "logicalName": "eelp_delegateemail",
+          "schemaName": "eelp_DelegateEmail",
+          "displayName": "Delegate Email",
+          "type": "SingleLineText",
+          "required": false,
+          "maxLength": 255
+        },
+        {
+          "sharePointColumn": "EelpDecisionBy",
+          "logicalName": "eelp_decisionby",
+          "schemaName": "eelp_DecisionBy",
+          "displayName": "Decision By",
+          "type": "SingleLineText",
+          "required": false,
+          "maxLength": 255
+        },
+        {
+          "sharePointColumn": "EelpDecisionOn",
+          "logicalName": "eelp_decisionon",
+          "schemaName": "eelp_DecisionOn",
+          "displayName": "Decision On",
+          "type": "DateAndTime",
+          "required": false
+        },
+        {
+          "sharePointColumn": "EelpAuditNote",
+          "logicalName": "eelp_auditnote",
+          "schemaName": "eelp_AuditNote",
+          "displayName": "Audit Note",
+          "type": "MultilineText",
+          "required": false
         }
       ],
       "alternateKeys": [],

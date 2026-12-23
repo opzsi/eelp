@@ -23817,6 +23817,2598 @@
           "equals": 1
         }
       ]
+    },
+    {
+      "id": "QD-01",
+      "title": "Approve in the app: the approver's queue write is applied at the next poll and the leave is approved",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Approve",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "Agreed.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        },
+        {
+          "poll": "leave-balance-posting.json",
+          "list": "Leave Balance Transactions"
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Approved",
+            "EelpDecisionBy": "manager.one@example.com"
+          }
+        },
+        {
+          "item": [
+            "Approval Queue",
+            1
+          ],
+          "fields": {
+            "EelpQueueStatus": "Approved",
+            "EelpRequestedDecision": "Processed",
+            "EelpDecisionBy": "manager.one@example.com"
+          }
+        },
+        {
+          "noteContains": [
+            "Approval Queue",
+            1,
+            "Approve by manager.one@example.com"
+          ]
+        },
+        {
+          "mail": {
+            "to": "manager.one@example.com",
+            "subjectContains": "EELP decision requested"
+          },
+          "equals": 1
+        },
+        {
+          "mail": {
+            "to": "employee.one@example.com",
+            "subjectContains": "approved"
+          },
+          "equals": 1
+        },
+        {
+          "count": [
+            "Leave Balance Transactions",
+            {
+              "EelpTransactionType": "Deduction"
+            }
+          ],
+          "equals": 1
+        },
+        {
+          "runEndsBefore": 2
+        }
+      ]
+    },
+    {
+      "id": "QD-02",
+      "title": "Reject in the app without a reason is refused; the rejection with a reason is applied and reaches the employee",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Reject",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "  ",
+              "to": null,
+              "editor": null
+            },
+            {
+              "outcome": "Reject",
+              "by": "manager.one@example.com",
+              "hours": 2,
+              "comments": "The team is at capacity in that week.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Rejected",
+            "EelpManagerComment": "The team is at capacity in that week."
+          }
+        },
+        {
+          "item": [
+            "Approval Queue",
+            1
+          ],
+          "fields": {
+            "EelpQueueStatus": "Rejected",
+            "EelpRequestedDecision": "Processed"
+          }
+        },
+        {
+          "noteContains": [
+            "Approval Queue",
+            1,
+            "A rejection needs a reason"
+          ]
+        },
+        {
+          "mail": {
+            "to": "manager.one@example.com",
+            "subjectContains": "decision request refused"
+          },
+          "equals": 1
+        },
+        {
+          "count": [
+            "Leave Balance Transactions",
+            {}
+          ],
+          "equals": 0
+        }
+      ]
+    },
+    {
+      "id": "QD-03",
+      "title": "Delegate in the app: the queue item moves to the delegate, who is granted access, notified and approves",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Delegate",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "",
+              "to": "delegate.one@example.com",
+              "editor": null
+            },
+            {
+              "outcome": "Approve",
+              "by": "delegate.one@example.com",
+              "hours": 3,
+              "comments": "Covered by the team.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        },
+        {
+          "poll": "leave-balance-posting.json",
+          "list": "Leave Balance Transactions"
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Approved",
+            "EelpDecisionBy": "delegate.one@example.com"
+          }
+        },
+        {
+          "item": [
+            "Approval Queue",
+            1
+          ],
+          "fields": {
+            "EelpApproverEmail": "delegate.one@example.com",
+            "EelpQueueStatus": "Approved",
+            "EelpDecisionBy": "delegate.one@example.com"
+          }
+        },
+        {
+          "noteContains": [
+            "Approval Queue",
+            1,
+            "Delegated by manager.one@example.com to delegate.one@example.com"
+          ]
+        },
+        {
+          "mail": {
+            "to": "delegate.one@example.com",
+            "subjectContains": "EELP decision delegated to you"
+          },
+          "equals": 1
+        },
+        {
+          "noteContains": [
+            "Leave Requests",
+            1,
+            "delegated by"
+          ]
+        },
+        {
+          "grants": [
+            "Approval Queue",
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "id": "QD-04",
+      "title": "Bulk approve: two queue items approved in the same minute; each request is decided once and posted once",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          },
+          {
+            "ID": 2,
+            "Title": "LV-T-002",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-05-06",
+            "EelpLeaveEnd": "2030-05-07",
+            "EelpDays": 2,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Approve",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "Bulk approval.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        },
+        {
+          "decisions": [
+            {
+              "outcome": "Approve",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "Bulk approval.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        },
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            2
+          ],
+          "resubmit": false
+        },
+        {
+          "poll": "leave-balance-posting.json",
+          "list": "Leave Balance Transactions"
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Approved"
+          }
+        },
+        {
+          "item": [
+            "Leave Requests",
+            2
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Approved"
+          }
+        },
+        {
+          "count": [
+            "Approval Queue",
+            {
+              "EelpQueueStatus": "Approved"
+            }
+          ],
+          "equals": 2
+        },
+        {
+          "count": [
+            "Leave Balance Transactions",
+            {
+              "EelpTransactionType": "Deduction"
+            }
+          ],
+          "equals": 2
+        },
+        {
+          "item": [
+            "Leave Balances",
+            1
+          ],
+          "fields": {
+            "EelpRemainingDays": 9
+          }
+        }
+      ]
+    },
+    {
+      "id": "QD-05",
+      "title": "Unauthorized decision: a write by someone who is not the approver, the delegate, EELP HR or EELP Administrators is refused",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Approve",
+              "by": "intruder@example.com",
+              "hours": 1,
+              "comments": "Approved.",
+              "to": null,
+              "editor": null
+            },
+            {
+              "outcome": "Approve",
+              "by": "manager.one@example.com",
+              "hours": 2,
+              "comments": "Approved.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Approved",
+            "EelpDecisionBy": "manager.one@example.com"
+          }
+        },
+        {
+          "noteContains": [
+            "Approval Queue",
+            1,
+            "Refused"
+          ]
+        },
+        {
+          "noteContains": [
+            "Approval Queue",
+            1,
+            "Only the assigned approver"
+          ]
+        },
+        {
+          "mail": {
+            "to": "eelp-administrators@example.com",
+            "subjectContains": "decision request refused"
+          },
+          "equals": 1
+        },
+        {
+          "noteContains": [
+            "Leave Requests",
+            1,
+            "refused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "QD-06",
+      "title": "Double decision: a second request after the decision is ignored; the request is decided and posted once",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Approve",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "Approved.",
+              "to": null,
+              "editor": null
+            },
+            {
+              "outcome": "Reject",
+              "by": "manager.one@example.com",
+              "hours": 5,
+              "comments": "Changed my mind.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        },
+        {
+          "poll": "leave-balance-posting.json",
+          "list": "Leave Balance Transactions"
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Approved",
+            "EelpDecisionBy": "manager.one@example.com"
+          }
+        },
+        {
+          "item": [
+            "Approval Queue",
+            1
+          ],
+          "fields": {
+            "EelpQueueStatus": "Approved",
+            "EelpDecisionBy": "manager.one@example.com",
+            "EelpRequestedDecision": "Reject"
+          }
+        },
+        {
+          "count": [
+            "Leave Balance Transactions",
+            {
+              "EelpTransactionType": "Deduction"
+            }
+          ],
+          "equals": 1
+        },
+        {
+          "mail": {
+            "to": "employee.one@example.com",
+            "subjectContains": "not approved"
+          },
+          "equals": 0
+        }
+      ]
+    },
+    {
+      "id": "QD-07",
+      "title": "EELP HR decides on behalf of an absent approver: the decision is applied and recorded with the HR decider",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {
+        "EELP HR": [
+          "hr.partner@example.com"
+        ]
+      },
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Approve",
+              "by": "hr.partner@example.com",
+              "hours": 2,
+              "comments": "Approved on behalf of the manager, who is on leave.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Approved",
+            "EelpDecisionBy": "hr.partner@example.com"
+          }
+        },
+        {
+          "item": [
+            "Approval Queue",
+            1
+          ],
+          "fields": {
+            "EelpQueueStatus": "Approved",
+            "EelpDecisionBy": "hr.partner@example.com"
+          }
+        }
+      ]
+    },
+    {
+      "id": "QD-08",
+      "title": "Delegation to the submitter is refused, so nobody approves their own request",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Delegate",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "",
+              "to": "employee.one@example.com",
+              "editor": null
+            },
+            {
+              "outcome": "Approve",
+              "by": "manager.one@example.com",
+              "hours": 2,
+              "comments": "Approved.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Approved",
+            "EelpDecisionBy": "manager.one@example.com"
+          }
+        },
+        {
+          "item": [
+            "Approval Queue",
+            1
+          ],
+          "fields": {
+            "EelpApproverEmail": "manager.one@example.com"
+          }
+        },
+        {
+          "noteContains": [
+            "Approval Queue",
+            1,
+            "neither the submitter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "QD-09",
+      "title": "Forged decider: a queue write whose editor is the flow account (not a person) is refused",
+      "flow": "leave-approval.json",
+      "store": {
+        "Leave Requests": [
+          {
+            "ID": 1,
+            "Title": "LV-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpLeaveStart": "2030-04-01",
+            "EelpLeaveEnd": "2030-04-03",
+            "EelpDays": 3,
+            "EelpReason": "Family commitment.",
+            "EelpLeaveStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "Leave Balances": [
+          {
+            "ID": 1,
+            "Title": "LB-2030-ANNUAL-EMPLOYEE.ONE",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpLeaveType": "Annual",
+            "EelpBalanceYear": 2030,
+            "EelpEntitledDays": 18,
+            "EelpUsedDays": 4,
+            "EelpRemainingDays": 14,
+            "EelpAppliedKeys": ""
+          }
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Approve",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "Approved.",
+              "to": null,
+              "editor": "service.account@example.com"
+            },
+            {
+              "outcome": "Reject",
+              "by": "manager.one@example.com",
+              "hours": 2,
+              "comments": "Dates conflict with the audit.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "leave-approval.json",
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "resubmit": false
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Leave Requests",
+            1
+          ],
+          "fields": {
+            "EelpLeaveStatus": "Rejected",
+            "EelpDecisionBy": "manager.one@example.com"
+          }
+        },
+        {
+          "noteContains": [
+            "Approval Queue",
+            1,
+            "Refused"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "QD-10",
+      "title": "Expense in the app: manager approves, Finance rejects with a reason; both decisions are queue writes",
+      "flow": "expense-approval.json",
+      "store": {
+        "Expense Claims": [
+          {
+            "ID": 1,
+            "Title": "EX-T-001",
+            "EelpEmployeeEmail": "employee.one@example.com",
+            "EelpExpenseCategory": "Travel",
+            "EelpAmount": 1500,
+            "EelpCurrencyCode": "USD",
+            "EelpExpenseDate": "2030-02-20",
+            "EelpExpenseNotes": "Client site visit, return rail travel.",
+            "EelpExpenseStatus": "Submitted",
+            "EelpManagerEmail": "manager.one@example.com",
+            "EelpFlowStage": "Not Started",
+            "Author": "employee.one@example.com"
+          }
+        ],
+        "attachments": [
+          [
+            "Expense Claims",
+            1,
+            "receipt.pdf"
+          ]
+        ]
+      },
+      "directory": {
+        "employee.one@example.com": "manager.one@example.com",
+        "manager.one@example.com": "director.one@example.com",
+        "reception.desk@example.com": "manager.one@example.com",
+        "submitter.one@example.com": "manager.one@example.com",
+        "approver.one@example.com": "director.one@example.com"
+      },
+      "unique": {
+        "Leave Balances": [
+          "Title"
+        ],
+        "Assets": [
+          "Title"
+        ],
+        "Asset Assignments": [
+          "Title"
+        ],
+        "Leave Balance Transactions": [
+          "EelpIdempotencyKey"
+        ],
+        "Approval Matrix": [
+          "Title"
+        ],
+        "Operations Counters": [
+          "Title"
+        ]
+      },
+      "required": {
+        "New Hire Requests": [
+          "Title",
+          "EelpEmployeeName",
+          "EelpJobTitle",
+          "EelpDepartment",
+          "EelpHireStartDate",
+          "EelpManagerEmail",
+          "EelpApproverEmail",
+          "EelpRequestStatus"
+        ],
+        "Onboarding Tasks": [
+          "Title",
+          "EelpRequestRef",
+          "EelpTaskCategory",
+          "EelpAssignedToEmail",
+          "EelpTaskState"
+        ],
+        "Leave Requests": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpLeaveStart",
+          "EelpLeaveEnd",
+          "EelpDays",
+          "EelpLeaveStatus",
+          "EelpManagerEmail"
+        ],
+        "Leave Balances": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpEntitledDays",
+          "EelpUsedDays",
+          "EelpRemainingDays"
+        ],
+        "Assets": [
+          "Title",
+          "EelpAssetName",
+          "EelpAssetCategory",
+          "EelpAssetStatus"
+        ],
+        "Asset Assignments": [
+          "Title",
+          "EelpAssetTag",
+          "EelpAssigneeEmail",
+          "EelpAssignedDate",
+          "EelpAssignmentStatus"
+        ],
+        "Visitors": [
+          "Title",
+          "EelpHostEmail",
+          "EelpVisitDate",
+          "EelpVisitorStatus",
+          "EelpPrivacyConsent"
+        ],
+        "Expense Claims": [
+          "Title",
+          "EelpEmployeeEmail",
+          "EelpExpenseCategory",
+          "EelpAmount",
+          "EelpCurrencyCode",
+          "EelpExpenseDate",
+          "EelpExpenseNotes",
+          "EelpExpenseStatus",
+          "EelpManagerEmail"
+        ],
+        "Document Approvals": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpDocumentVersion",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStatus",
+          "EelpRequestRef"
+        ],
+        "Leave Balance Transactions": [
+          "Title",
+          "EelpIdempotencyKey",
+          "EelpRequestRef",
+          "EelpEmployeeEmail",
+          "EelpLeaveType",
+          "EelpBalanceYear",
+          "EelpTransactionType",
+          "EelpDaysDelta",
+          "EelpTransactionStatus"
+        ],
+        "Approval Matrix": [
+          "Title",
+          "EelpDocumentType",
+          "EelpDepartment",
+          "EelpApproverEmail",
+          "EelpMatrixActive"
+        ],
+        "Approval Queue": [
+          "Title",
+          "EelpSourceModule",
+          "EelpRequestRef",
+          "EelpSubmitterEmail",
+          "EelpApproverEmail",
+          "EelpApprovalStage",
+          "EelpQueueStatus"
+        ],
+        "Operations Counters": [
+          "Title",
+          "EelpSourceModule",
+          "EelpCounterValue",
+          "EelpCounterAudience",
+          "EelpRefreshedOn"
+        ],
+        "Document Acknowledgements": [
+          "Title",
+          "EelpRequestRef",
+          "EelpDocumentVersion",
+          "EelpEmployeeEmail",
+          "EelpAcknowledgedOn"
+        ]
+      },
+      "groups": {},
+      "approvals": [
+        {
+          "decisions": [
+            {
+              "outcome": "Approve",
+              "by": "manager.one@example.com",
+              "hours": 1,
+              "comments": "Fine.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "manager.one@example.com"
+        },
+        {
+          "decisions": [
+            {
+              "outcome": "Reject",
+              "by": "finance.approver@example.com",
+              "hours": 2,
+              "comments": "Exceeds the travel policy rate.",
+              "to": null,
+              "editor": null
+            }
+          ],
+          "expectAssignedTo": "finance.approver@example.com"
+        }
+      ],
+      "failures": {},
+      "steps": [
+        {
+          "run": "expense-approval.json",
+          "item": [
+            "Expense Claims",
+            1
+          ],
+          "resubmit": false
+        }
+      ],
+      "expect": [
+        {
+          "item": [
+            "Expense Claims",
+            1
+          ],
+          "fields": {
+            "EelpExpenseStatus": "Rejected",
+            "EelpDecisionBy": "finance.approver@example.com",
+            "EelpManagerComment": "Exceeds the travel policy rate."
+          }
+        },
+        {
+          "approvals": [
+            "manager.one@example.com",
+            "finance.approver@example.com"
+          ]
+        },
+        {
+          "count": [
+            "Approval Queue",
+            {
+              "EelpQueueStatus": "Approved"
+            }
+          ],
+          "equals": 1
+        },
+        {
+          "count": [
+            "Approval Queue",
+            {
+              "EelpQueueStatus": "Rejected"
+            }
+          ],
+          "equals": 1
+        }
+      ]
     }
   ]
 }

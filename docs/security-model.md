@@ -48,7 +48,7 @@ Every list breaks inheritance (`BreakRoleInheritance CopyRoleAssignments="false"
 | Document Approvals | Document Approval | EELP Submit Own | No access | EELP Records Manager | No access | Full Control | Own items only (create and read own; status changes through flows) |
 | Leave Balance Transactions | Leave Management | No access | No access | EELP Records Manager | No access | Full Control | List permissions only |
 | Approval Matrix | Document Approval | Read | No access | Contribute | No access | Full Control | List permissions only |
-| Approval Queue | Approvals | No access | No access | Read | No access | Full Control | Unique item permissions applied by a flow or script |
+| Approval Queue | Approvals | No access | No access | EELP Records Manager | No access | Full Control | Unique item permissions applied by a flow or script |
 | Operations Counters | Operations Overview | No access | No access | Read | Read | Full Control | List permissions only |
 | Document Acknowledgements | Document Approval | EELP Submit Own | No access | EELP Records Manager | No access | Full Control | Own items only (create and read own; status changes through flows) |
 | Onboarding Documents (library) | Employee Onboarding | No access | Read | Contribute | No access | Full Control | Department folders with unique permissions; contract files restricted |
@@ -72,14 +72,14 @@ Managers do not receive read access to Leave Requests, Expense Claims, New Hire 
 
 | List | Principal | Role | Applied by |
 |---|---|---|---|
-| Approval Queue | Approver of the task | Read | Every approval flow, action Grant_Approver_Access |
+| Approval Queue | Approver of the task, and the delegate after a delegation (records the decision in the app) | Contribute | Every approval flow, actions Grant_<stage>_Approver_Access and Grant_<stage>_Delegate_Access |
 | Onboarding Tasks | Hiring manager (Manager category tasks) | Contribute | EELP Onboarding Approval, action Grant_Manager_Task_Access |
 | Leave Balances | Employee who owns the balance | Read | EELP Leave Balance Access, action Grant_Employee_Access (backfill for existing rows: Set-EELPSecurity.ps1 -GrantBalanceReaders) |
 | Asset Assignments | Assignee of the asset | Read | EELP Asset Status Sync, action Grant_Assignee_Access |
 | Onboarding Documents | Contract files: Human Resources and Administrators only | Contribute | EELP Submit Document, actions Restrict_Contract_File and Grant_Contract_* |
 | Onboarding Documents | Document approver (Read on the file under review) | Read | EELP Document Approval, action Grant_File_Approver_Access |
 
-Each approval stage creates one Approval Queue item per approver account, breaks its inheritance (copying the list permissions of EELP HR and EELP Administrators) and adds the approver with Read. The approver sees the task in EELP and decides in Microsoft Approvals, whose request text carries the business details. On Dataverse the flow assigns the row to the approver instead, and the EELP Employee and EELP Manager roles read Approval Queue rows at Basic (owner) level.
+Each approval stage creates one Approval Queue item per approver account, breaks its inheritance (copying the list permissions of EELP HR and EELP Administrators) and adds the approver with Contribute. The approver records the decision in EELP: the app writes Requested Decision, Decision Comment and Delegate Email on the item. The approval flow trusts only the Editor of the item (set by SharePoint, not by the user): a request is applied when the Editor is the approver or delegate of the item, or a direct member of EELP HR or EELP Administrators, and refused otherwise. A delegation moves the item to the delegate and adds the delegate with Contribute. Contribute lets the approver change other columns of the own task item; the flows ignore every column but the three decision columns, and status changes on the request itself still happen only in the approval flows. On Dataverse the flow assigns the row to the approver instead, and the EELP Employee and EELP Manager roles read and write Approval Queue rows at Basic (owner) level.
 
 ### 5.3 Department folder permissions
 
@@ -104,7 +104,7 @@ Privilege letters: C create, R read, W write, D delete, A append, T append to, S
 | Table | EELP Employee | EELP Manager | EELP HR | EELP Finance | EELP Administrator |
 |---|---|---|---|---|---|
 | `eelp_approvalrule` | Rg Tg | none | Cg Rg Wg Ag Tg | none | Cg Rg Wg Dg Ag Tg Sg Hg |
-| `eelp_approvaltask` | Rb | Rb | Rg Tg | none | Cg Rg Wg Dg Ag Tg Sg Hg |
+| `eelp_approvaltask` | Rb Wb | Rb Wb | Cg Rg Wg Ag Tg Sg | none | Cg Rg Wg Dg Ag Tg Sg Hg |
 | `eelp_asset` | Rg Tg | none | Rg Tg | Rg Tg | Cg Rg Wg Dg Ag Tg Sg Hg |
 | `eelp_assetassignment` | Rb | none | Rg Tg | none | Cg Rg Wg Dg Ag Tg Sg Hg |
 | `eelp_documentacknowledgement` | Cb Rb Ab Tb | Cb Rb Ab Tb | Cg Rg Wg Ag Tg Sg | none | Cg Rg Wg Dg Ag Tg Sg Hg |

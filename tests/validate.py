@@ -434,6 +434,7 @@ else:
 
 # ================================================================== 4. flows
 import build_flows  # noqa: E402
+import flow_blocks as build_flows_blocks  # noqa: E402
 FLOW_FILES = [fn for fn, _ in build_flows.FLOWS]
 APPROVAL_FLOWS = ["leave-approval.json", "expense-approval.json", "document-approval.json", "onboarding-approval.json", "visitor-host-approval.json"]
 ESCALATING = ["leave-approval.json", "expense-approval.json", "document-approval.json", "onboarding-approval.json"]
@@ -461,7 +462,6 @@ def all_actions(acts, out=None):
 
 
 EELP = re.compile(r"\bEelp[A-Za-z0-9]+\b")
-APPROVAL_PREFIX = "WebhookApprovalCreationInput/"
 EMAIL = re.compile(r"(?<=[A-Za-z0-9._%+-])@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)")  # the domain of every literal address
 
 
@@ -493,16 +493,50 @@ def check_duplicate_actions(rel, definition):
 
 
 def check_approval_actions(rel, aa):
-    """Start and wait for an approval is a webhook action whose parameters carry the WebhookApprovalCreationInput/ prefix."""
+    """Decisions are recorded in the Approval Queue: no flow waits on Microsoft Approvals."""
+    return ["%s %s: StartAndWaitForAnApproval is not used; decisions are recorded on the Approval Queue and applied by the approval flow." % (rel, name)
+            for name, a in aa.items() if isinstance(a.get("inputs"), dict) and a["inputs"].get("host", {}).get("operationId") == "StartAndWaitForAnApproval"]
+
+
+QUEUE_DECISION_ACTIONS = ["Wait_For_{k}_Decision", "Delay_{k}_Poll", "Check_{k}_Queue_Items", "Get_{k}_Queue_Item", "Get_{k}_Decision_Editor", "Condition_{k}_Decision_Requested", "Set_{k}_Requested_By",
+                          "Check_{k}_Requester_HR", "Check_{k}_Requester_Admin", "Condition_{k}_Authorized", "Condition_{k}_Approve", "Condition_{k}_Reject",
+                          "Condition_{k}_Reason_Given", "Condition_{k}_Delegate_Valid", "Apply_{k}_Delegation", "Grant_{k}_Delegate_Access", "Notify_{k}_Delegate",
+                          "Record_{k}_Approve", "Record_{k}_Reject", "Refuse_{k}_Unauthorized", "Notify_{k}_Unauthorized_Refused", "Refuse_{k}_Reason",
+                          "Notify_{k}_Approver_Request", "Grant_{k}_Approver_Access", "Close_{k}_Queue_Items", "Expire_{k}_Queue_Items", "Set_{k}_Deadline"]
+
+
+def check_queue_decisions(rel, aa, variant):
+    """Queue-decision handling of every approval stage: the app writes the request on the Approval Queue item; the flow polls the item,
+    checks the editor against the approver, the delegate, EELP HR and EELP Administrators, requires a reason for a rejection, validates
+    the delegate, applies only the first valid decision (varOutcome guard) and closes or expires every item of the stage."""
     out = []
-    for name, a in aa.items():
-        if not isinstance(a.get("inputs"), dict) or a["inputs"].get("host", {}).get("operationId") != "StartAndWaitForAnApproval":
-            continue
-        if a.get("type") != "OpenApiConnectionWebhook":
-            out.append("%s %s: StartAndWaitForAnApproval must have type OpenApiConnectionWebhook, found %s." % (rel, name, a.get("type")))
-        bad = sorted(k for k in a["inputs"].get("parameters", {}) if k != "approvalType" and not k.startswith(APPROVAL_PREFIX))
-        if bad:
-            out.append("%s %s: approval parameters must start with %s: %s." % (rel, name, APPROVAL_PREFIX, ", ".join(bad)))
+    stages = sorted({m.group(1) for n in aa for m in [re.match(r"^Wait_For_(\w+)_Decision$", n)] if m})
+    if not stages:
+        return ["%s: no decision stage polls the Approval Queue (Wait_For_<stage>_Decision)." % rel]
+    for k in stages:
+        for need in QUEUE_DECISION_ACTIONS:
+            if need.format(k=k) not in aa:
+                out.append("%s: decision stage %s lacks %s." % (rel, k, need.format(k=k)))
+        w_ = aa.get("Wait_For_%s_Decision" % k, {})
+        ex = json.dumps(w_.get("expression"))
+        if w_.get("type") != "Until" or "varOutcome" not in ex or "varDeadline" not in ex or not w_.get("limit", {}).get("count"):
+            out.append("%s: Wait_For_%s_Decision must be an Until loop that stops on a decision or at the deadline, with a count limit." % (rel, k))
+        dl = aa.get("Delay_%s_Poll" % k, {})
+        if dl.get("type") != "Wait" or dl.get("inputs", {}).get("interval", {}).get("count") != build_flows_blocks.DECISION_POLL_MINUTES:
+            out.append("%s: Delay_%s_Poll must wait %d minutes." % (rel, k, build_flows_blocks.DECISION_POLL_MINUTES))
+        rq = json.dumps(aa.get("Condition_%s_Decision_Requested" % k, {}).get("expression"))
+        if "equals(variables('varOutcome'), '')" not in rq:
+            out.append("%s: Condition_%s_Decision_Requested must apply a request only while no decision is applied (already-decided guard)." % (rel, k))
+        au = json.dumps(aa.get("Condition_%s_Authorized" % k, {}).get("expression"))
+        if "varRequestedBy" not in au or "Check_%s_Requester_HR" % k not in au or "Check_%s_Requester_Admin" % k not in au or ("EelpApproverEmail" not in au and "eelp_approveremail" not in au):
+            out.append("%s: Condition_%s_Authorized must compare the editor with the approver and check EELP HR and EELP Administrators." % (rel, k))
+        rb = json.dumps(aa.get("Set_%s_Requested_By" % k, {})) + json.dumps(aa.get("Get_%s_Decision_Editor" % k, {}))
+        if "Decision_Editor" not in rb or ("['Editor']" not in rb if variant == "sharepoint" else "systemusers" not in rb):
+            out.append("%s: Set_%s_Requested_By must read the person who changed the queue item (Editor or modified by)." % (rel, k))
+        if "length(trim(" not in json.dumps(aa.get("Condition_%s_Reason_Given" % k, {}).get("expression")):
+            out.append("%s: a rejection on stage %s must require a reason." % (rel, k))
+        if variant == "sharepoint" and "roledefid=1073741827" not in json.dumps(aa.get("Grant_%s_Approver_Access" % k, {})):
+            out.append("%s: Grant_%s_Approver_Access must grant Contribute, so the approver can record the decision." % (rel, k))
     return out
 
 
@@ -751,7 +785,8 @@ for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow
             err("%s: list trigger has no trigger condition." % rel)
         aa = all_actions(acts)
         text = json.dumps(d)
-        for e in check_duplicate_actions(rel, definition) + check_condition_wrappers(rel, aa) + check_approval_actions(rel, aa) + check_banned_functions(rel, text) + check_mailbox_literals(rel, text):
+        for e in check_duplicate_actions(rel, definition) + check_condition_wrappers(rel, aa) + check_approval_actions(rel, aa) + check_banned_functions(rel, text) + check_mailbox_literals(rel, text) + \
+                (check_queue_decisions(rel, aa, variant) if fn in APPROVAL_FLOWS else []):
             err(e)
         if variant == "sharepoint":
             for e in check_required_writes(rel, definition, aa):
@@ -766,14 +801,7 @@ for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow
             if a.get("type") in ("OpenApiConnection", "OpenApiConnectionWebhook"):
                 op = a["inputs"]["host"]["operationId"]
                 rp = a["inputs"].get("retryPolicy", {}).get("type")
-                if op == "StartAndWaitForAnApproval":
-                    if rp != "none":
-                        err("%s %s: approval actions must not retry." % (rel, name))
-                    if a.get("limit", {}).get("timeout") != "P7D":
-                        err("%s %s: approval timeout must be P7D." % (rel, name))
-                    if a["inputs"]["parameters"].get(APPROVAL_PREFIX + "enableReassignment") is not False:
-                        err("%s %s: reassignment must be disabled so the directory approver cannot be bypassed." % (rel, name))
-                elif rp != "exponential":
+                if rp != "exponential":
                     err("%s %s: connector actions must use exponential retry." % (rel, name))
             if a.get("type") == "Foreach" and a.get("runtimeConfiguration", {}).get("concurrency", {}).get("repetitions") != 1:
                 err("%s %s: loops must run one repetition at a time." % (rel, name))
@@ -811,10 +839,8 @@ for variant, folder in (("sharepoint", "flow"), ("dataverse", os.path.join("flow
                 err("%s (Dataverse variant) uses the SharePoint connector." % rel)
         # functional structure
         if fn in APPROVAL_FLOWS:
-            if "StartAndWaitForAnApproval" not in text:
-                err("%s lacks a StartAndWaitForAnApproval action." % rel)
-            if any(a.get("type") == "Wait" for a in aa.values()):
-                err("%s must not wait inside the approval run; reminders are sent by the maintenance flow." % rel)
+            if any(a.get("type") == "Wait" and not re.match(r"^Delay_\w+_Poll$", n) for n, a in aa.items()):
+                err("%s may wait only for the decision poll; reminders are sent by the maintenance flow." % rel)
             if not any(n.startswith("Create_") and n.endswith("_Queue_Item") for n in aa) or not any(n.startswith("Grant_") and "Approver" in n for n in aa):
                 err("%s must create an Approval Queue item and grant the approver access." % rel)
             for f_ in ("EelpDecisionBy", "EelpDecisionOn", "EelpCorrelationId", "EelpAuditNote") if variant == "sharepoint" else ("eelp_decisionby", "eelp_decisionon", "eelp_correlationid", "eelp_auditnote"):
@@ -905,7 +931,10 @@ REQUIRED_SCENARIOS = {"double run": "LV-03", "failure after ledger": "LV-04", "f
                       "per-currency threshold": "EX-12", "balance read grant": "BA-01",
                       "onboarding full approval": "E2E-OB-01", "operations maintenance success": "E2E-OPS-01", "leave cancel through Request Action end to end": "E2E-LV-01",
                       "Get User Context failure": "UC-03", "Request Action failure": "RA-10", "Attach File failure": "AT-06", "Submit Document failure": "SD-05",
-                      "leave draft cancel": "RA-09", "new hire cancel": "RA-08", "visit cancelled only by its registrant": "RA-11"}
+                      "leave draft cancel": "RA-09", "new hire cancel": "RA-08", "visit cancelled only by its registrant": "RA-11",
+                      "in-app approve": "QD-01", "in-app reject needs a reason": "QD-02", "in-app delegate": "QD-03", "bulk approve": "QD-04",
+                      "unauthorized decision refused": "QD-05", "double decision ignored": "QD-06", "HR decides for an absent approver": "QD-07",
+                      "delegation to the submitter refused": "QD-08", "decision written by a non-person refused": "QD-09", "two-stage decision in the app": "QD-10"}
 ids = {c["id"] for c in cases}
 for what, cid in REQUIRED_SCENARIOS.items():
     if cid not in ids:
@@ -924,9 +953,18 @@ try:
         err("Simulator self-test: removing the applied-key check was not detected.")
     mut = _copy.deepcopy(sp_defs)
     la = all_actions(mut["leave-approval.json"]["actions"])
-    la["Start_Manager_Approval"]["limit"]["timeout"] = "P30D"
+    la["Set_Manager_Deadline"]["inputs"]["value"] = "@addDays(utcNow(), 30)"
     if not flowsim.run_scenario(mut, S.FIELDS, by_id["LV-15"])[0]:
-        err("Simulator self-test: changing the approval timeout was not detected.")
+        err("Simulator self-test: changing the 7 day decision deadline was not detected.")
+    for cid_, act_ in (("QD-05", "Condition_Manager_Authorized"), ("QD-02", "Condition_Manager_Reason_Given"), ("QD-08", "Condition_Manager_Delegate_Valid")):
+        mut = _copy.deepcopy(sp_defs)  # queue decisions: removing a guard must make its scenario fail
+        all_actions(mut["leave-approval.json"]["actions"])[act_]["expression"] = "@true"
+        if not flowsim.run_scenario(mut, S.FIELDS, by_id[cid_])[0]:
+            err("Simulator self-test: replacing %s with true was not detected by %s." % (act_, cid_))
+    mut = _copy.deepcopy(sp_defs)
+    del all_actions(mut["leave-approval.json"]["actions"])["Wait_For_Manager_Decision"]["actions"]["Check_Manager_Queue_Items"]["actions"]["Condition_Manager_Decision_Requested"]
+    if not check_queue_decisions("self-test leave-approval.json", all_actions(mut["leave-approval.json"]["actions"]), "sharepoint"):
+        err("Validator self-test: an approval flow without queue-decision handling was not detected.")
     mut = _copy.deepcopy(sp_defs)
     ea = all_actions(mut["expense-approval.json"]["actions"])
     ea["Condition_Receipt_Present"]["expression"] = "@true"
@@ -944,7 +982,7 @@ try:
     dva["Update_Asset_Status"]["inputs"]["parameters"]["item/eelp_name"] = "@{triggerOutputs()?['body/eelp_name']}"
     if not check_target_titles("self-test dataverse asset-status-sync.json", dv_mut, dva):
         err("Validator self-test: a Dataverse asset name taken from the trigger row was not detected.")
-    stats["simulator self-tests"] = 4
+    stats["simulator self-tests"] = 8
 except KeyError as e:
     err("Simulator self-test could not run: %s" % e)
 
@@ -1357,6 +1395,31 @@ def check_enterprise(tag, spec):
         e.append("%s: the approvals inbox must list the Approval Queue for the approver and for EELP HR and EELP Administrators." % tag)
     if '"Overdue"' not in allprops.get("lblPill_Ap", {}).get("Text", "") or "chkSelect_Ap" not in ctype:
         e.append("%s: the approvals inbox needs service-level pills and row selection for bulk actions." % tag)
+    # --- in-app decisions: approve, reject with reason, delegate, bulk approve and reject, written to the Approval Queue with guards
+    wr_ = lambda v: (r'(EelpRequestedDecision: \{Value: "%s"\}|\'Requested Decision\': LookUp\(Choices\([^)]*\), Value = "%s"\))' % (v, v))
+    queue_tables = ("Patch('Approval Queue'", "Patch('EELP Approval Queue'")
+    for ctl_, v_, extra_ in (("btnApprove_Ap", "Approve", []), ("btnApproveRow_Ap", "Approve", []), ("btnReject_Ap", "Reject", ["Len(Trim(txtReason_Ap.Text)) < 5"]),
+                             ("btnDelegate_Ap", "Delegate", ["cmbDelegate_Ap.Selected.Mail", "Lower(cmbDelegate_Ap.Selected.Mail) = varUserEmail"]),
+                             ("btnBulkApprove_Ap", "Approve", ["ForAll(Filter(colSelected, Screen = \"Ap\")", "colBulkSkipped", "colBulkFailed"]),
+                             ("btnBulkReject_Ap", "Reject", ["ForAll(Filter(colSelected, Screen = \"Ap\")", "Len(Trim(txtBulkReason_Ap.Text)) < 5", "colBulkSkipped"])):
+        f_ = allprops.get(ctl_, {}).get("OnSelect", "")
+        if not f_:
+            e.append("%s: the approvals inbox lacks %s (%s)." % (tag, ctl_, v_))
+            continue
+        if not any(q_ in f_ for q_ in queue_tables) or not re.search(wr_(v_), f_):
+            e.append("%s: %s must write Requested Decision %s on the Approval Queue item." % (tag, ctl_, v_))
+        for need_ in ["LookUp(", "varIsHr || varIsAdministrator", "<> \"Submitted\"", 'in ["Approve", "Reject", "Delegate"]'] + extra_:
+            if need_ not in f_:
+                e.append("%s: %s lacks the guard or input %s (fresh read, authorisation, already decided, pending decision, reason or delegate)." % (tag, ctl_, need_))
+        if "Delegate" == v_ and not re.search(r"(EelpDelegateEmail|'Delegate Email'): Lower\(cmbDelegate_Ap\.Selected\.Mail\)", f_):
+            e.append("%s: btnDelegate_Ap must write the delegate from the directory into Delegate Email." % tag)
+    for c_ in ("txtReason_Ap", "cmbDelegate_Ap", "txtBulkReason_Ap"):
+        if c_ not in ctype:
+            e.append("%s: the approvals inbox lacks %s." % (tag, c_))
+    if '"Decision pending"' not in allprops.get("lblPill_Ap", {}).get("Text", ""):
+        e.append("%s: the approval service-level pill must show Decision pending." % tag)
+    if "Launch(varApprovalsUrl)" in "\n".join(allprops.get(c_, {}).get("OnSelect", "") for c_ in allprops if c_.endswith("_Ap")):
+        e.append("%s: decisions are recorded in EELP; the approvals inbox must not send approvers to Microsoft Approvals." % tag)
     # --- Fluent tokens in the repository, day and night
     if not exists("app", "theme", "fluent-tokens.json"):
         e.append("app/theme/fluent-tokens.json is missing.")
@@ -1385,7 +1448,9 @@ if "SP" in specs:  # self-tests: a removed drill-down, a removed search box and 
     ENT_MUTATIONS = [("drill-down removed", '"Assets available", Set(varDrill, {Screen: "As"', '"Assets available", Set(varDrillX, {Screen: "As"', "does not drill 'Assets available'"),
                      ("search box removed from the Leave grid", "| `txtSearch_Le` | Text input |", "| `txtSearchOld_Le` | Text input |", "lacks txtSearch_Le"),
                      ("form command no longer opens the form", "Navigate(scrNewLeave, ScreenTransition.None)\n```\n\n#### `icoRefresh_Le`", "Back()\n```\n\n#### `icoRefresh_Le`", "does not open the form screen scrNewLeave"),
-                     ("night drawing missing on an icon", "If(varDark, ic_dark_search_24_regular, ic_search_24_regular)", "ic_search_24_regular", "must show the night drawing")]
+                     ("night drawing missing on an icon", "If(varDark, ic_dark_search_24_regular, ic_search_24_regular)", "ic_search_24_regular", "must show the night drawing"),
+                     ("reject without the reason check", "    Len(Trim(txtReason_Ap.Text)) < 5,\n", "", "lacks the guard or input Len(Trim(txtReason_Ap.Text)) < 5"),
+                     ("approve without the already-decided guard", "    fresh.EelpQueueStatus.Value <> \"Submitted\",\n", "    false,\n", "lacks the guard or input <> \"Submitted\"")]
     for what, a_, b_, expect_ in ENT_MUTATIONS:
         if a_ not in specs["SP"]:
             err("Enterprise self-test '%s' could not be applied (the specification text changed)." % what)
@@ -1413,6 +1478,50 @@ for _fn in _apps.SPECS:
             err("App scenario failed: " + _x)
 stats["app persona scenarios"] = len(_app_cases)
 stats["app scenario checks"] = _app_checks
+
+# ================================================================== 5c. canvas source (Power Apps YAML) of the SharePoint build
+if "SP" in specs:
+    SRC = os.path.join(ROOT, "app", "src")
+    if not os.path.isdir(SRC) or not exists("app", "src", "App.pa.yaml") or not exists("app", "src", "README.md"):
+        err("app/src must hold App.pa.yaml, README.md and one .pa.yaml file per screen.")
+    else:
+        sp_secs = {m.group(1): m.group(2) for m in re.finditer(r"^### 9\.\d+ .+? \(`(scr\w+)`\)\n(.*?)(?=^### 9\.|^## 10\.)", specs["SP"], re.S | re.M)}
+        files_ = {f[:-len(".pa.yaml")] for f in os.listdir(SRC) if f.endswith(".pa.yaml")} - {"App"}
+        if files_ != set(sp_secs):
+            err("app/src screen files differ from the screens of the specification: %s" % sorted(files_ ^ set(sp_secs)))
+        n_ctl = 0
+        for scr_, sec_ in sp_secs.items():
+            if scr_ not in files_:
+                continue
+            y_ = read("app", "src", scr_ + ".pa.yaml")
+            want = [m_[0] for m_ in re.findall(r"^\| \d+ \| `(\w+)` \| ([^|]+) \| `(\w+)` \|", sec_, re.M)]
+            got = re.findall(r"^\s*- (\w+):$", y_, re.M)
+            n_ctl += len(got)
+            if sorted(want) != sorted(got) or len(re.findall(r"^\s+Control: \S+$", y_, re.M)) != len(got):
+                err("app/src/%s.pa.yaml control tree differs from the specification (%s)." % (scr_, sorted(set(want) ^ set(got))[:5]))
+            if re.search(r"^\s+\w+: \|-\n(?!\s+=)", y_, re.M):
+                err("app/src/%s.pa.yaml has a property whose formula does not start with '='." % scr_)
+            for c_, ps_ in props_of(sec_).items():
+                blk_ = y_.split("- %s:\n" % c_, 1)[-1]
+                for p_ in ps_:
+                    if not re.search(r"^\s+%s: \|-$" % p_, blk_, re.M):
+                        err("app/src/%s.pa.yaml: %s lacks property %s." % (scr_, c_, p_))
+                        break
+        onstart_ = next((b for b in re.findall(r"```powerfx\n(.*?)\n```", specs["SP"], re.S) if "Set(varUserEmail" in b), "")
+        app_y = read("app", "src", "App.pa.yaml")
+        if "\n".join("      " + l if l else "" for l in ("=" + onstart_).split("\n")) not in app_y:
+            err("app/src/App.pa.yaml OnStart differs from App.OnStart of app/app-spec-sharepoint.md.")
+        stats["canvas source controls (app/src)"] = n_ctl
+        JSY = os.environ.get("EELP_JS_YAML", "/opt/kiro-agent/node_modules/js-yaml/dist/js-yaml.mjs")
+        if os.path.exists(JSY) and shutil.which("node"):
+            r_ = subprocess.run(["node", os.path.join(ROOT, "tests", "pa_yaml.mjs"), SRC], capture_output=True, text=True, timeout=120, env=dict(os.environ, EELP_JS_YAML=JSY))
+            res_ = [l for l in r_.stdout.splitlines() if l.startswith(("OK ", "ERR "))]
+            for l in res_:
+                if l.startswith("ERR "):
+                    err("Power Apps YAML parse error: %s" % l[4:])
+            stats["canvas source files parsed as YAML (js-yaml)"] = len([l for l in res_ if l.startswith("OK ")])
+        else:
+            notes.append("Power Apps YAML parse check skipped: js-yaml not available (set EELP_JS_YAML).")
 
 # ================================================================== 5b. child flow wiring (app <-> Power Apps flows <-> docs/app-flow-wiring.md)
 # Independent of the generator: the specifications are parsed as text and compared with the flow definitions.
