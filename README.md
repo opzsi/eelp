@@ -182,9 +182,16 @@ EELP is delivered as a fixed-price implementation pilot into the client's own te
 | `packaging/deployment-settings.dataverse.template.json` | The same for the Dataverse data source (experimental) |
 | `tools/deployment_settings.py` | `check <file>` validates a filled settings file against the contract derived from `tools/schema.py`; `template` rewrites the templates |
 | `tests/test_deployment_settings.py` | Checker tests, including failure cases; run in CI |
-| `docs/PACKAGING-MANUAL-ID.md` | Implementer manual in Bahasa Indonesia (sections 1 to 4: the pack, prerequisites, configuration contract; later sections in progress) |
+| `docs/PACKAGING-MANUAL-ID.md` | Implementer manual in Bahasa Indonesia (sections 1 to 11: the pack, prerequisites, configuration contract, install, upgrade, rollback, solution strategy, checker, roles, troubleshooting; acceptance, handover and questions in progress) |
+| `docs/packaging-deployment-runbook.md` | Install, upgrade and rollback runbook: preflight, backups before any change, decision points, smoke checklist, failure recovery |
+| `tools/deployment_guard.py` | Plans and runs install, upgrade and rollback; dry run by default, `--apply` only after the environment display name is typed; refuses unfilled or example settings |
+| `docs/packaging-solution-strategy.md` | Managed and unmanaged use, versioning rules (release 1.2 baseline `439f554`), solution checker commands and pass or fail criteria |
+| `tools/solution_checker_gate.py` | Classifies solution checker output (SARIF, zip of SARIF, CSV) offline: exit 0 pass, 1 fail, 2 unusable |
+| `docs/packaging-access-matrix.md` | Platform roles, SharePoint groups and Dataverse roles for a client install, separation of duties, guest stance |
+| `docs/packaging-troubleshooting.md` | Symptom, likely cause, check and fix for install and upgrade problems |
+| `tests/test_packaging_guards.py` | Guard and gate tests (dry run executes nothing, wrong confirmation aborts, settings refusal, checker edge cases); run in CI |
 
-State of the pack: no managed solution has been exported from a live tenant, nothing was installed in a tenant while the pack was prepared, and the Dataverse variant stays experimental. A managed solution with the app, the SharePoint flows, the environment variable definitions and the connection references is owner-export-needed (`docs/packaging-inventory.md` section 8).
+State of the pack: no managed solution has been exported from a live tenant, nothing was installed in a tenant while the pack was prepared, solution checker has not been run against a real solution, the guard and the runbook have not been executed against a tenant, and the Dataverse variant stays experimental. A managed solution with the app, the SharePoint flows, the environment variable definitions and the connection references is owner-export-needed (`docs/packaging-inventory.md` section 8).
 
 ## Evidence
 

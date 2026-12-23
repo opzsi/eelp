@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "properties": {
+    "eelpFixture": "SYNTHETIC FIXTURE for tests/test_packaging_guards.py. Written by hand in the SARIF 2.1.0 shape; not output of a real solution checker run. Rule IDs are invented."
+  },
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Synthetic checker fixture",
+          "rules": [
+            {
+              "id": "synthetic-rule-high-01",
+              "properties": {
+                "severity": "High"
+              }
+            },
+            {
+              "id": "synthetic-rule-low-02",
+              "properties": {
+                "severity": "Low"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "synthetic-rule-high-01",
+          "message": {
+            "text": "Severity comes from the rule metadata."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Workflows/SyntheticFlow.json"
+                }
+              }
+            }
+          ],
+          "ruleIndex": 0
+        },
+        {
+          "ruleId": "synthetic-rule-low-02",
+          "message": {
+            "text": "Synthetic finding."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Workflows/SyntheticFlow.json"
+                }
+              }
+            }
+          ],
+          "ruleIndex": 1
+        }
+      ],
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ]
+    }
+  ]
+}

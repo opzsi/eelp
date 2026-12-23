@@ -1,0 +1,7 @@
+{
+  "version": "2.1.0",
+  "properties": {
+    "eelpFixture": "SYNTHETIC FIXTURE for tests/test_packaging_guards.py. Written by hand in the SARIF 2.1.0 shape; not output of a real solution checker run. Rule IDs are invented."
+  },
+  "runs": []
+}

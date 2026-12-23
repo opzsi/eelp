@@ -231,7 +231,7 @@ Lakukan setiap kuartal.
 
 1. Nonaktifkan flow dari rilis baru.
 2. Pulihkan item dari cadangan CSV bila perlu, dengan bantuan EELP Administrators.
-3. Dengan `Deploy-EELP.ps1`, terapkan kembali templat rilis sebelumnya dari tag Git yang sesuai.
+3. Dengan `Deploy-EELP.ps1`, terapkan kembali templat rilis sebelumnya dari tag Git yang sesuai. Repositori belum memiliki tag; rilis 1.2 adalah commit `439f554`. Strategi rollback yang dijaga alat dijelaskan di `docs/packaging-deployment-runbook.md` bagian 7.
 4. Publikasikan kembali versi aplikasi sebelumnya dari riwayat versi di Power Apps.
 5. Untuk Dataverse, impor kembali versi solusi sebelumnya atau pulihkan cadangan environment.
 

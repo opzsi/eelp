@@ -1,0 +1,3 @@
+Rule,Severity,Component,Message
+synthetic-rule-medium-01,Medium,SyntheticApp,Synthetic medium finding
+synthetic-rule-info-01,Information,SyntheticApp,Synthetic informational finding

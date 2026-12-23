@@ -175,10 +175,17 @@ All four take `-SiteUrl`, `-ClientId` and `-DryRun`, read no secret, and were ch
 | Item | Path | Status |
 |---|---|---|
 | This inventory | `docs/packaging-inventory.md` | ships |
-| Implementer manual in Bahasa Indonesia (being completed) | `docs/PACKAGING-MANUAL-ID.md` | ships, sections 1 to 4 written |
+| Implementer manual in Bahasa Indonesia (being completed) | `docs/PACKAGING-MANUAL-ID.md` | ships, sections 1 to 11 written (deployment, upgrade, rollback, solution strategy, checker, roles, troubleshooting); 12 to 14 outline |
+| Install, upgrade and rollback runbook | `docs/packaging-deployment-runbook.md` | ships; never executed against a tenant |
+| Deployment guard (dry run by default, typed environment confirmation, backups before changes) | `tools/deployment_guard.py` | ships; tested offline only |
+| Solution strategy, versioning, solution checker gate criteria | `docs/packaging-solution-strategy.md` | ships; solution checker not run against a real solution |
+| Solution checker gate (offline classifier of checker output) | `tools/solution_checker_gate.py`, synthetic fixtures in `tests/fixtures/solution-checker/` | ships; tested on synthetic fixtures only |
+| Access matrix for a client install (platform roles, SharePoint groups, Dataverse roles, separation of duties, guest stance) | `docs/packaging-access-matrix.md` | ships |
+| Packaging and install troubleshooting | `docs/packaging-troubleshooting.md` | ships |
+| Guard and gate tests | `tests/test_packaging_guards.py` | ships; run in CI |
 | Deployment settings templates | `packaging/deployment-settings.template.json` (SharePoint), `packaging/deployment-settings.dataverse.template.json` (Dataverse, experimental) | ships |
 | Deployment settings checker | `tools/deployment_settings.py` | ships |
-| Checker tests | `tests/test_deployment_settings.py` | ships |
+| Deployment settings checker tests | `tests/test_deployment_settings.py` | ships |
 | Repository validator and simulators | `tests/validate.py`, `tests/run_flow_scenarios.py`, `tests/app_scenarios.py` | ships |
 | CI | `.github/workflows/validate.yml` | ships; runs all of the above on push and pull request |
 | Manuals and guides | `MANUAL.md`, `docs/flow-deployment-guide.md`, `docs/security-model.md`, `docs/visual-qa-checklist.md`, `dataverse/migration-guide.md`, `docs/qa-report.md` | ships |
