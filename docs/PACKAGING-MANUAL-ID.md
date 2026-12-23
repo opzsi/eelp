@@ -1,10 +1,58 @@
 # Panduan Paket Implementasi EELP
 
-Rilis 1.3.0.0. Panduan ini untuk tim implementasi yang memasang EELP di tenant Microsoft 365 milik klien sebagai pilot implementasi dengan harga tetap. Isinya: apa saja yang ada di paket, apa yang harus disiapkan klien, dan bagaimana mengisi serta memeriksa file konfigurasi penerapan.
+Rilis 1.3.0.0. Panduan ini untuk tim implementasi yang memasang EELP di tenant Microsoft 365 milik klien sebagai pilot implementasi dengan harga tetap. Isinya: apa saja yang ada di paket, apa yang harus disiapkan klien, cara mengisi dan memeriksa file konfigurasi, cara memasang, meng-upgrade, dan rollback, lalu uji penerimaan, serah terima, lingkungan demo, dan langkah yang hanya bisa dikerjakan pemilik.
 
-Status dokumen: bagian 1 sampai 11 sudah ditulis. Bagian 12 sampai 14 masih kerangka dan akan dilengkapi pada tahap berikutnya. Langkah di bagian 5 sampai 11 belum pernah dijalankan di tenant mana pun; semuanya baru diuji secara offline (lihat bagian 5.1). Daftar komponen yang lengkap ada di `docs/packaging-inventory.md` (bahasa Inggris); panduan ini merangkumnya dan tidak menggantikannya.
+Status dokumen: semua bagian sudah ditulis. Langkah di bagian 5 sampai 16 belum pernah dijalankan di tenant mana pun; alat-alatnya baru diuji secara offline (lihat bagian 5.1 dan `docs/packaging-qa-report.md`). Uji penerimaan (bagian 12) dan pertanyaan klien yang sebenarnya (bagian 14) baru bisa diisi hasilnya setelah pilot berjalan. Daftar komponen yang lengkap ada di `docs/packaging-inventory.md` (bahasa Inggris); panduan ini merangkumnya dan tidak menggantikannya.
 
 Aturan bahasa sama dengan `MANUAL.md`: label antarmuka, nilai status, nama file, dan nama objek platform (flow, list, library, environment, environment variable, connection reference, solution) ditulis apa adanya dalam bahasa Inggris.
+
+## Daftar isi
+
+- [1. Apa itu paket implementasi EELP](#1-apa-itu-paket-implementasi-eelp)
+   - [1.1 Kondisi paket saat ini, apa adanya](#11-kondisi-paket-saat-ini-apa-adanya)
+   - [1.2 Arti status di inventaris](#12-arti-status-di-inventaris)
+- [2. Pilihan sumber data](#2-pilihan-sumber-data)
+- [3. Prasyarat](#3-prasyarat)
+   - [3.1 Yang disiapkan klien](#31-yang-disiapkan-klien)
+   - [3.2 Yang disiapkan tim implementasi](#32-yang-disiapkan-tim-implementasi)
+   - [3.3 Catatan lisensi](#33-catatan-lisensi)
+- [4. Kontrak konfigurasi penerapan](#4-kontrak-konfigurasi-penerapan)
+   - [4.1 Memulai file klien](#41-memulai-file-klien)
+   - [4.2 Isi file](#42-isi-file)
+   - [4.3 Environment variable yang wajib diisi](#43-environment-variable-yang-wajib-diisi)
+   - [4.4 Connection reference](#44-connection-reference)
+   - [4.5 Arti error dan peringatan](#45-arti-error-dan-peringatan)
+   - [4.6 Menjalankan pengujian pemeriksa](#46-menjalankan-pengujian-pemeriksa)
+- [5. Penerapan baru (install)](#5-penerapan-baru-install)
+   - [5.1 Dulu uji coba, baru sungguhan](#51-dulu-uji-coba-baru-sungguhan)
+   - [5.2 Pemeriksaan sebelum mulai](#52-pemeriksaan-sebelum-mulai)
+   - [5.3 Menjalankan penerapan](#53-menjalankan-penerapan)
+   - [5.4 Soal tautan aplikasi di penerapan pertama](#54-soal-tautan-aplikasi-di-penerapan-pertama)
+   - [5.5 Uji smoke setelah penerapan](#55-uji-smoke-setelah-penerapan)
+- [6. Upgrade](#6-upgrade)
+- [7. Rollback](#7-rollback)
+- [8. Managed, unmanaged, dan nomor versi](#8-managed-unmanaged-dan-nomor-versi)
+- [9. Solution checker](#9-solution-checker)
+- [10. Peran dan hak akses](#10-peran-dan-hak-akses)
+- [11. Penanganan masalah penerapan](#11-penanganan-masalah-penerapan)
+- [12. Uji penerimaan pilot](#12-uji-penerimaan-pilot)
+   - [12.1 Persiapan](#121-persiapan)
+   - [12.2 Paket uji](#122-paket-uji)
+   - [12.3 Kriteria lolos](#123-kriteria-lolos)
+   - [12.4 Bukti yang diserahkan](#124-bukti-yang-diserahkan)
+- [13. Serah terima dan dukungan](#13-serah-terima-dan-dukungan)
+   - [13.1 Yang diserahkan](#131-yang-diserahkan)
+   - [13.2 Kepemilikan akun dan komponen](#132-kepemilikan-akun-dan-komponen)
+   - [13.3 Dukungan selama dan setelah pilot](#133-dukungan-selama-dan-setelah-pilot)
+   - [13.4 Daftar periksa serah terima](#134-daftar-periksa-serah-terima)
+- [14. Pertanyaan yang sering muncul](#14-pertanyaan-yang-sering-muncul)
+- [15. Lingkungan demo dan reset data demo](#15-lingkungan-demo-dan-reset-data-demo)
+   - [15.1 Menyiapkan lingkungan demo](#151-menyiapkan-lingkungan-demo)
+   - [15.2 Data contoh](#152-data-contoh)
+   - [15.3 Reset sebelum demo berikutnya](#153-reset-sebelum-demo-berikutnya)
+   - [15.4 Pengaman supaya reset tidak pernah menyentuh produksi](#154-pengaman-supaya-reset-tidak-pernah-menyentuh-produksi)
+- [16. Langkah yang hanya bisa dikerjakan pemilik](#16-langkah-yang-hanya-bisa-dikerjakan-pemilik)
+- [17. Glosarium](#17-glosarium)
 
 ## 1. Apa itu paket implementasi EELP
 
@@ -21,7 +69,7 @@ Isi paket secara garis besar:
 | Struktur SharePoint | Template PnP berisi 14 list, 1 library, dan pengaturan keamanannya | Siap dipakai lewat skrip |
 | Grup dan hak akses | 5 grup SharePoint dan 2 permission level | Siap dipakai lewat skrip |
 | Model Dataverse | 15 tabel, 5 security role, sumber solution `EELPCore` | Eksperimental, belum pernah di-pack atau diimpor |
-| Skrip PowerShell | Penerapan template, keamanan, migrasi rilis lama, data contoh | Siap dipakai |
+| Skrip PowerShell | Penerapan template, keamanan, migrasi rilis lama, data contoh, reset data demo | Siap dipakai; skrip reset demo (bagian 15) belum pernah dijalankan |
 | Konfigurasi penerapan | Template file pengaturan dan alat pemeriksanya | Siap dipakai (bagian 4) |
 | Dokumentasi dan pengujian | Panduan, validator, simulator flow dan persona | Siap dipakai |
 
@@ -395,12 +443,201 @@ Contoh pesan dari produk Microsoft di dokumen troubleshooting ditandai sebagai *
 
 ## 12. Uji penerimaan pilot
 
-Dilengkapi pada tahap berikutnya: skenario uji dengan akun nyata, kriteria lolos, dan bukti yang diserahkan kepada klien. Rujukan sementara: `docs/flow-deployment-guide.md` bagian 10, bagian 10 spesifikasi aplikasi, dan `docs/visual-qa-checklist.md`. Uji smoke di bagian 5.5 bukan pengganti uji penerimaan.
+Uji smoke (bagian 5.5) hanya memastikan semua komponen tersambung. Uji penerimaan adalah tahap ketika klien sendiri membuktikan bahwa EELP bekerja untuk proses mereka, di tenant mereka, dengan akun nyata. Hasil uji inilah yang menjadi dasar tanda tangan penerimaan pilot.
+
+Uji penerimaan belum pernah dijalankan untuk rilis 1.3, karena belum ada tenant tempat EELP rilis ini terpasang. Bagian ini menjelaskan cara menjalankannya nanti.
+
+### 12.1 Persiapan
+
+- Uji smoke SMOKE-01 sampai SMOKE-06 sudah lolos dan lembar tanda tangannya tersimpan (`docs/packaging-owner-checklist.md` langkah O-10).
+- Uji dijalankan di environment uji klien, bukan produksi. Environment demo boleh dipakai bila datanya sudah di-reset (bagian 15).
+- Siapkan akun uji untuk setiap peran: karyawan, atasannya, atasan dari atasan itu (director, untuk eskalasi dan persetujuan karyawan baru), anggota EELP HR, anggota EELP Finance, dan anggota EELP Administrators. Rantai atasan harus tercatat di Microsoft Entra ID.
+- Sepakati dengan klien siapa yang menjalankan setiap uji, siapa yang menilai, dan di mana bukti disimpan.
+- Pakai data sintetis yang disepakati. Jangan memakai data karyawan sungguhan.
+
+### 12.2 Paket uji
+
+| Kelompok | Sumber | Isi | Catatan |
+|---|---|---|---|
+| Flow dengan akun nyata | `docs/flow-deployment-guide.md` bagian 10, baris "Live closing test" | LV-01 (cuti disetujui, satu potongan saldo), LV-03 (run ganda tetap memotong sekali), LV-08 (pembatalan setelah disetujui, satu pengembalian saldo), LV-15 (tidak dijawab 7 hari, eskalasi ke atasan berikutnya), EX-04 (klaim di atas batas Finance: atasan lalu Finance), DA-01 (dokumen disetujui approver dari Approval Matrix) | Bandingkan item di list dengan harapan di `flow/test-cases.json`. LV-15 butuh 7 hari; jadwalkan sejak awal pilot. |
+| Aplikasi | Spesifikasi aplikasi bagian 10 (`app/app-spec-sharepoint.md`) | 34 uji: navigasi per peran dan lebar layar, mode gelap, view dan chip filter, drill-down, detail rekaman, cuti, klaim, persetujuan di Approvals (setuju, tolak dengan alasan, delegasi, aksi massal), keputusan HR untuk approver yang berhalangan, flow dimatikan, tamu, onboarding, dokumen dan konfirmasi baca, aset, Administration | Uji 14 di spesifikasi masih menyebut persetujuan di Outlook dan Teams; di rilis 1.3 approver menerima email berisi tautan ke aplikasi dan memutuskan di Approvals. Nilai uji itu menurut perilaku rilis 1.3. |
+| Tampilan | `docs/visual-qa-checklist.md` | Pemeriksaan di lebar 390, 800, dan 1366 px, mode siang dan malam | Dijalankan oleh pembangun aplikasi sebelum publikasi, diulang singkat oleh klien |
+| Hak akses | `docs/packaging-access-matrix.md` bagian 3 dan 5 | Karyawan tidak bisa membaca permohonan orang lain; HR tidak bisa membaca klaim; Finance tidak bisa membaca list HR | Coba dengan akun uji tiap peran, langsung di list SharePoint, bukan hanya lewat aplikasi |
+
+### 12.3 Kriteria lolos
+
+- Keenam skenario flow dengan akun nyata memberi hasil yang sama dengan harapan di `flow/test-cases.json`.
+- Tidak ada uji aplikasi atau hak akses yang gagal dengan dampak pada data, keamanan, atau saldo cuti. Kegagalan seperti itu menghentikan penerimaan sampai diperbaiki dan diuji ulang.
+- Temuan kecil (tampilan, teks) boleh diterima dengan catatan, tenggat perbaikan, dan persetujuan tertulis klien.
+- Selama uji tidak ada item berstatus **Error** yang penyebabnya belum dijelaskan, dan tidak ada email kegagalan yang tidak terjelaskan di mailbox administrator.
+
+### 12.4 Bukti yang diserahkan
+
+Untuk setiap uji catat: ID uji, tanggal dan jam, akun yang dipakai, hasil (lolos, gagal, tidak berlaku), nomor referensi permohonan, dan tangkapan layar atau ekspor list sebagai bukti. Kumpulkan dalam satu lembar hasil, lampirkan daftar temuan beserta keputusannya, lalu simpan bersama catatan rilis (`docs/packaging-owner-checklist.md` langkah O-11). Lembar hasil yang ditandatangani klien adalah bukti penerimaan pilot.
 
 ## 13. Serah terima dan dukungan
 
-Dilengkapi pada tahap berikutnya: dokumen yang diserahkan, kepemilikan akun layanan dan flow, serta batas dukungan selama dan setelah pilot. Rujukan sementara: `MANUAL.md` bagian 8.7 dan `docs/packaging-access-matrix.md` bagian 2 (peran yang dikurangi setelah serah terima).
+Serah terima terjadi setelah uji penerimaan ditandatangani. Tujuannya sederhana: setelah tanggal itu, klien bisa menjalankan EELP sendiri, dan akses tim implementasi dikurangi ke tingkat yang disepakati.
+
+### 13.1 Yang diserahkan
+
+| Item | Isi | Penerima |
+|---|---|---|
+| Panduan pengguna dan administrator | `MANUAL.md` | Semua pengguna kunci dan EELP Administrators |
+| Panduan paket ini dan dokumen pendukung | Panduan ini, `docs/packaging-deployment-runbook.md`, `docs/packaging-access-matrix.md`, `docs/packaging-troubleshooting.md`, `docs/packaging-demo.md` | EELP Administrators |
+| Catatan rilis | Folder catatan rilis dari langkah O-11: paket solution, hasil solution checker dan gerbangnya, log impor, ekspor anggota grup, bukti uji smoke dan uji penerimaan | Pemilik EELP di pihak klien |
+| File pengaturan penerapan klien | File `.local.json` milik klien. Berisi alamat mailbox dan connection ID, jadi diserahkan lewat saluran yang aman, tidak lewat email terbuka | EELP Administrators |
+| Daftar anggota grup EELP | Ekspor anggota kelima grup pada tanggal serah terima | Pemilik data di pihak klien |
+| Daftar risiko yang diterima | Celah pemisahan tugas (bagian 10), temuan High yang diterima di solution checker, temuan kecil dari uji penerimaan | Pemilik EELP di pihak klien |
+
+### 13.2 Kepemilikan akun dan komponen
+
+- **Akun layanan** adalah akun milik klien sejak awal. Setelah serah terima, klien mengganti kata sandinya mengikuti kebijakan akun layanan mereka. EELP tidak menyimpan kredensial apa pun.
+- **Flow dan connection** dimiliki akun layanan. Tambahkan minimal satu anggota EELP Administrators dari pihak klien sebagai co-owner setiap flow, supaya flow tidak kehilangan pemilik.
+- **Aplikasi EELP**: co-owner hanya untuk administrator bernama dari pihak klien.
+- **Site SharePoint dan environment**: pemiliknya administrator klien. Akses System Administrator dan pemilik site milik tim implementasi dicabut setelah serah terima, atau dikurangi sesuai kontrak dukungan (`docs/packaging-access-matrix.md` bagian 2).
+- **Repositori ini** tetap milik pemilik repositori. Klien menerima salinan dokumen dan paket rilis, bukan akses tulis ke repositori.
+
+### 13.3 Dukungan selama dan setelah pilot
+
+Selama pilot, pembagian tanggung jawab mengikuti tabel di `MANUAL.md` bagian 8.7: EELP Administrators menangani item **Error** dan flow yang gagal, EELP HR menangani saldo cuti dan Approval Matrix, EELP Finance menangani klaim, dan tim identitas IT menjaga data atasan di direktori. Tim implementasi mendampingi dan memperbaiki cacat yang ditemukan.
+
+Batas dukungan setelah pilot ditetapkan di kontrak, bukan di panduan ini. Yang perlu disepakati tertulis sebelum serah terima:
+
+- masa perbaikan cacat setelah penerimaan, dan apa yang dihitung sebagai cacat (perilaku yang berbeda dari spesifikasi dan dokumen rilis ini);
+- saluran pelaporan dan waktu tanggap (usulan waktu ada di `MANUAL.md` bagian 8.7);
+- apa yang menjadi permintaan perubahan dan dihitung terpisah, misalnya: pindah ke Dataverse, pengguna eksternal, list atau kolom baru, integrasi dengan sistem lain, rilis EELP berikutnya;
+- siapa yang menjalankan tinjauan hak akses kuartalan (`MANUAL.md` bagian 8.3).
+
+### 13.4 Daftar periksa serah terima
+
+1. Uji penerimaan ditandatangani (bagian 12.4).
+2. Semua item di bagian 13.1 sudah diterima dan tercatat siapa penerimanya.
+3. Co-owner flow dan aplikasi dari pihak klien sudah ditambahkan.
+4. Akses tim implementasi sudah dikurangi sesuai kontrak, dan klien sudah mengganti kata sandi akun layanan.
+5. Jadwal tinjauan hak akses kuartalan pertama sudah ditetapkan.
 
 ## 14. Pertanyaan yang sering muncul
 
-Dilengkapi pada tahap berikutnya, berdasarkan pertanyaan klien selama pilot.
+Pilot belum berjalan, jadi belum ada pertanyaan nyata dari klien. Daftar di bawah berisi pertanyaan yang hampir pasti muncul berdasarkan batasan rilis ini. Tambahkan pertanyaan klien yang sebenarnya selama pilot.
+
+**Apakah data kami disimpan di server Anda?**
+Tidak. EELP bukan layanan SaaS. Semua komponen dan data berada di tenant dan environment milik Anda.
+
+**Apakah kami perlu membeli lisensi tambahan?**
+Untuk versi SharePoint, biasanya tidak, karena aplikasi dan flow hanya memakai konektor standar. Yang perlu dicek: kapasitas akun layanan bila ada banyak persetujuan yang menunggu bersamaan (bagian 3.3). Versi Dataverse membutuhkan lisensi premium untuk setiap pengguna. Selalu konfirmasi dengan panduan lisensi Microsoft yang terbaru.
+
+**Kenapa keputusan saya baru terlihat beberapa menit kemudian?**
+Flow persetujuan memeriksa Approval Queue setiap 15 menit. Di aplikasi, tugas langsung menampilkan **Decision pending**; status permohonan berubah setelah flow menerapkan keputusan.
+
+**Bisakah kami menyetujui langsung dari Outlook atau Teams?**
+Tidak di rilis 1.3. Approver menerima email berisi tautan, lalu memutuskan di layar **Approvals**. Alasannya: keputusan harus melewati pemeriksaan di flow (siapa yang memutuskan, alasan penolakan, delegasi).
+
+**Bisakah nama grup EELP diganti agar sesuai standar kami?**
+Tidak. Flow dan aplikasi mencari grup dengan nama persis. Grup keamanan Entra ID Anda sendiri boleh bernama apa saja dan dimasukkan ke EELP Employees.
+
+**Kenapa ada pengguna yang sudah masuk grup tapi tidak melihat layar operasional?**
+Hampir selalu karena anggota grup bersarang. Untuk EELP Managers, EELP HR, EELP Finance, dan EELP Administrators, masukkan akun pengguna langsung.
+
+**Apa yang terjadi kalau atasan karyawan belum tercatat di direktori?**
+Karyawan tidak bisa mengajukan permohonan yang butuh atasan, dan aplikasi menampilkan mailbox Human Resources sebagai tempat bertanya. Kalau permohonan sudah terkirim, flow menghentikannya dengan status **Error**.
+
+**Mana file aplikasinya (`.msapp`)?**
+Belum ada. Aplikasi dibangun di Power Apps Studio dari spesifikasi dan kode YAML, lalu ikut diekspor dalam managed solution oleh pemilik (bagian 16).
+
+**Bolehkah kami memakai versi Dataverse?**
+Boleh untuk dicoba di environment uji, tapi versi itu masih eksperimental dan tidak termasuk klaim rilis sampai uji smoke runtime-nya lolos.
+
+**Kalau EELP dicopot, apakah data kami hilang?**
+Untuk versi SharePoint, tidak: data ada di list SharePoint dan tidak ikut terhapus bersama solution. Untuk Dataverse, menghapus managed solution ikut menghapus tabel dan isinya (bagian 8).
+
+**Bisakah tamu atau mitra eksternal memakai EELP?**
+Tidak dalam pilot ini. Tamu kunjungan hanya dicatat sebagai data. Kebutuhan pengguna eksternal diperlakukan sebagai permintaan perubahan.
+
+**Bisakah kami memasang EELP di environment default?**
+Tidak disarankan. Environment default dipakai semua maker di tenant. Pakai environment khusus untuk uji dan produksi. Alat reset demo bahkan menolak environment default sama sekali.
+
+## 15. Lingkungan demo dan reset data demo
+
+Rincian: `docs/packaging-demo.md` (bahasa Inggris). Alat resetnya `tools/demo_reset.py`, yang memanggil `scripts/Reset-EELPDemoData.ps1`.
+
+Lingkungan demo dipakai untuk presentasi dan latihan. Aturannya: demo selalu di environment dan site tersendiri, tidak pernah di environment produksi klien.
+
+### 15.1 Menyiapkan lingkungan demo
+
+1. Buat environment bertipe Sandbox atau Developer yang namanya mengandung kata demo, misalnya `Contoso EELP Demo`, dan site SharePoint yang namanya juga mengandung kata itu, misalnya `.../sites/EELP-Demo`.
+2. Siapkan tiga akun demo dengan rantai atasan di Entra ID: karyawan, atasannya, dan atasan dari atasan itu.
+3. Isi file pengaturan untuk environment demo dan periksa dengan `tools/deployment_settings.py`.
+4. Pasang dengan `tools/deployment_guard.py install` seperti bagian 5.
+5. Masukkan akun demo ke grup EELP, muat data contoh dengan `scripts/Import-SampleData.ps1`, lalu jalankan `scripts/Set-EELPSecurity.ps1 -GrantBalanceReaders`.
+
+### 15.2 Data contoh
+
+`scripts/Import-SampleData.ps1` menulis 24 baris fiktif ke 11 list: 2 permohonan karyawan baru, 3 tugas onboarding, 2 permohonan cuti, 2 saldo cuti, 1 transaksi ledger, 3 aset, 2 penugasan aset, 2 tamu, 2 klaim biaya, 2 permohonan persetujuan dokumen, dan 3 aturan Approval Matrix. Approval Queue, Document Acknowledgements, Operations Counters, dan library Onboarding Documents tidak diisi; isinya muncul saat aplikasi dan flow dipakai.
+
+Satu hal yang sering membingungkan saat demo: list permohonan hanya mengizinkan pemohon membaca item yang mereka buat sendiri. Data contoh dibuat oleh akun yang menjalankan skrip, jadi akun karyawan demo tidak melihatnya sebagai permohonan sendiri. Untuk demo dari sudut pandang karyawan, buat permohonan baru di aplikasi dengan akun karyawan demo.
+
+### 15.3 Reset sebelum demo berikutnya
+
+```
+python3 tools/demo_reset.py --settings <demo>.local.json --demo-user-email <karyawan> --demo-manager-email <atasan> --demo-director-email <director>
+```
+
+Tanpa `--apply`, alat hanya mencetak rencana. Dengan `--apply`, Anda harus mengetik `RESET <environment display name>`, misalnya `RESET Contoso EELP Demo`, persis sama. Urutannya: folder cadangan dibuat, Anda memastikan tipe environment di admin center, mematikan ke-13 flow, lalu `scripts/Reset-EELPDemoData.ps1` mengekspor semua list ke CSV dan memindahkan itemnya ke recycle bin. Folder di Onboarding Documents, list, kolom, dan hak akses tidak disentuh. Setelah itu data contoh dimuat ulang, hak akses diterapkan ulang, flow dinyalakan lagi, dan SMOKE-01 serta SMOKE-02 dicek.
+
+### 15.4 Pengaman supaya reset tidak pernah menyentuh produksi
+
+- Nama environment dan nama site **wajib** mengandung salah satu kata demo sebagai kata tersendiri: `demo`, `dev`, `development`, `test`, `testing`, `sandbox`.
+- Nama environment, nama site, label host URL environment, dan label host tenant SharePoint **tidak boleh** mengandung `prod`, `live`, atau `prd` di posisi mana pun. Larangan ini menang atas kata demo, jadi `Demo Prod` atau `Go-Live Demo` tetap ditolak.
+- Nama tanpa kata demo dan tanpa kata produksi dianggap ambigu dan ditolak, misalnya `Contoso EELP Pilot` atau `EELP UAT`.
+- Environment default selalu ditolak, apa pun namanya. Versi Dataverse juga ditolak karena tidak punya data contoh.
+- Skrip PowerShell mengulang pemeriksaan nama site, meminta nama site diketik ulang (`-ConfirmSiteName`), memeriksa judul site setelah masuk, dan memastikan site itu punya list Approval Queue.
+- Item dipindahkan ke recycle bin, bukan dihapus permanen, dan semua list diekspor ke CSV lebih dulu.
+
+Aturan ini sengaja ketat. Kalau nama sah ditolak, ganti nama environment atau site-nya, jangan longgarkan aturannya. Cek sebuah nama dengan `python3 tools/demo_reset.py classify "<nama>"`. Satu hal yang tidak bisa dicek alat: tipe environment. Itu sebabnya langkah DRS-02 meminta Anda memastikannya sendiri di admin center.
+
+Status: alat reset baru diuji offline (`tests/test_demo_reset.py`). Skrip PowerShell-nya belum pernah dijalankan karena PowerShell tidak tersedia di lingkungan penulisan.
+
+## 16. Langkah yang hanya bisa dikerjakan pemilik
+
+Rincian klik, perintah, dan bukti per langkah: `docs/packaging-owner-checklist.md` (bahasa Inggris). Semua langkah di bawah membutuhkan orang yang masuk ke tenant dengan hak yang cukup, jadi tidak bisa dikerjakan dari repositori ini. **Tidak satu pun langkah ini dikerjakan dalam pekerjaan pengemasan**, dan tidak ada yang dipublikasikan.
+
+| Langkah | Yang dikerjakan pemilik | Bukti yang disimpan |
+|---|---|---|
+| O-01 | Memasukkan aplikasi EELP ke solution `EELPFlowsSharePoint` di environment pengembangan | Daftar objek solution: aplikasi, 13 flow, 3 connection reference, 26 environment variable |
+| O-02 | Menetapkan versi 1.3.0.0 dan mengekspor managed solution (serta satu ekspor unmanaged sebagai cadangan sumber) | Kedua file zip, SHA-256, tangkapan layar panel ekspor |
+| O-03 | Menjalankan solution checker sungguhan | File hasil checker apa adanya, versi `pac` |
+| O-04 | Memasukkan hasil checker ke `tools/solution_checker_gate.py` | `gate-summary.json` berstatus PASS, aturan yang diterima beserta alasannya |
+| O-05 | Membuat connection sebagai akun layanan di environment tujuan | Tangkapan layar daftar connection berstatus Connected |
+| O-06 | Mengisi file pengaturan: environment variable dan connection reference | Hasil pemeriksa `PASSED` |
+| O-07 | Mengimpor ke environment demo atau uji yang bersih lewat `tools/deployment_guard.py`, memeriksa connection reference dan environment variable, menyalakan flow, membagikan aplikasi | Log dry run dan apply, hasil `pac solution list`, tangkapan layar |
+| O-08 | Memasukkan anggota grup dan menetapkan role | Ekspor anggota grup, hasil verifikasi `Set-EELPSecurity.ps1` |
+| O-09 | Memuat data demo (hanya di environment demo) | Output `Import-SampleData.ps1` |
+| O-10 | Uji smoke dan tanda tangan | Bukti per item SMOKE, lembar tanda tangan |
+| O-11 | Menyimpan semua artefak di folder catatan rilis di luar repositori | Struktur folder dan berkasnya |
+
+## 17. Glosarium
+
+| Istilah | Artinya di panduan ini |
+|---|---|
+| **pilot harga tetap** | Proyek implementasi dengan lingkup dan harga yang disepakati di awal; EELP dipasang di tenant klien, bukan disewakan sebagai layanan |
+| **tenant** | Organisasi Microsoft 365 milik klien, lengkap dengan direktori, SharePoint, dan Exchange |
+| **environment** | Wadah Power Platform tempat aplikasi, flow, solution, environment variable, dan connection reference disimpan |
+| **environment default** | Environment bawaan yang otomatis ada di setiap tenant dan dipakai semua maker; tidak dipakai untuk EELP |
+| **solution** | Paket Power Platform yang membawa aplikasi, flow, environment variable, dan connection reference dari satu environment ke environment lain |
+| **managed / unmanaged** | Managed: paket terkunci untuk environment uji dan produksi. Unmanaged: paket yang masih bisa diubah, hanya untuk pengembangan (bagian 8) |
+| **connection** | Sambungan login ke sebuah konektor (misalnya SharePoint) milik satu akun di satu environment |
+| **connection reference** | Penunjuk di dalam solution yang menghubungkan flow ke sebuah connection |
+| **environment variable** | Nilai konfigurasi per environment, misalnya mailbox Finance atau ambang batas klaim |
+| **file pengaturan penerapan** | File JSON berisi semua nilai milik klien (bagian 4), diperiksa dengan `tools/deployment_settings.py` |
+| **akun layanan** | Akun khusus milik klien yang memiliki semua flow dan connection serta mengirim notifikasi |
+| **dry run** | Mode bawaan alat-alat paket ini: memeriksa dan mencetak rencana tanpa menjalankan apa pun |
+| **konfirmasi ketik** | Teks yang harus diketik persis sebelum `--apply` dijalankan: nama environment untuk penerapan, `RESET <nama environment>` untuk reset demo |
+| **solution checker** | Pemeriksa kualitas solution dari Microsoft; hasilnya dinilai oleh gerbang offline `tools/solution_checker_gate.py` |
+| **gerbang (gate)** | Pemeriksaan yang memutuskan lolos atau gagal sebelum langkah berikutnya boleh berjalan |
+| **uji smoke** | Uji singkat setelah penerapan yang memastikan semua komponen tersambung (SMOKE-01 sampai SMOKE-06) |
+| **uji penerimaan** | Uji oleh klien dengan akun nyata yang menjadi dasar penerimaan pilot (bagian 12) |
+| **reset demo** | Mengosongkan list di site demo lalu memuat ulang data contoh (bagian 15) |
+| **recycle bin** | Tempat item SharePoint yang dihapus disimpan sementara dan bisa dipulihkan (93 hari secara bawaan) |
+| **catatan rilis** | Folder di luar repositori berisi paket, hasil checker, log, dan bukti uji untuk satu rilis |
+| **langkah pemilik (OWNER)** | Langkah yang hanya bisa dikerjakan orang yang masuk ke tenant (bagian 16) |

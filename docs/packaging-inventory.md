@@ -163,8 +163,9 @@ One connection per reference, signed in as the service account. Release 1.3 no l
 | `scripts/Set-EELPSecurity.ps1` | Groups, permission levels, list and folder permissions, own-item settings, verification; idempotent | ships |
 | `scripts/Update-EELPRelease.ps1` | Only for a site that still runs release 1.0: CSV backup, column type and value migration | ships |
 | `scripts/Import-SampleData.ps1` | Synthetic sample data (section 3.10) | ships |
+| `scripts/Reset-EELPDemoData.ps1` | Demo sites only: CSV backup of every EELP list, then items to the recycle bin; started by `tools/demo_reset.py` (`docs/packaging-demo.md`) | ships; never executed |
 
-All four take `-SiteUrl`, `-ClientId` and `-DryRun`, read no secret, and were checked for syntax with the tree-sitter PowerShell grammar. Their `-DryRun` runs have not been executed from the authoring environment (no PowerShell there).
+The first four take `-SiteUrl`, `-ClientId` and `-DryRun`, read no secret, and were checked for syntax with the tree-sitter PowerShell grammar. `Reset-EELPDemoData.ps1` is a dry run unless `-Apply` is given, refuses site names that are not demo names, and was checked with the same grammar. None of their dry runs has been executed from the authoring environment (no PowerShell there).
 
 ### 3.10 Sample data
 
@@ -175,7 +176,10 @@ All four take `-SiteUrl`, `-ClientId` and `-DryRun`, read no secret, and were ch
 | Item | Path | Status |
 |---|---|---|
 | This inventory | `docs/packaging-inventory.md` | ships |
-| Implementer manual in Bahasa Indonesia (being completed) | `docs/PACKAGING-MANUAL-ID.md` | ships, sections 1 to 11 written (deployment, upgrade, rollback, solution strategy, checker, roles, troubleshooting); 12 to 14 outline |
+| Implementer manual in Bahasa Indonesia | `docs/PACKAGING-MANUAL-ID.md` | ships; sections 1 to 17 written, including acceptance, handover, questions, demo, owner steps and glossary |
+| Demo environment setup and demo data reset | `docs/packaging-demo.md`, `tools/demo_reset.py`, `tests/test_demo_reset.py` | ships; tested offline only, never run against a tenant |
+| Owner click checklist (steps only the owner can do in a tenant, with evidence) | `docs/packaging-owner-checklist.md` | ships; none of its steps done |
+| Packaging QA report and screenshots | `docs/packaging-qa-report.md`, `docs/screenshots/`, `tools/render_packaging_screens.py`, `tests/test_packaging_docs.py` | ships; screenshots show offline output on synthetic inputs |
 | Install, upgrade and rollback runbook | `docs/packaging-deployment-runbook.md` | ships; never executed against a tenant |
 | Deployment guard (dry run by default, typed environment confirmation, backups before changes) | `tools/deployment_guard.py` | ships; tested offline only |
 | Solution strategy, versioning, solution checker gate criteria | `docs/packaging-solution-strategy.md` | ships; solution checker not run against a real solution |

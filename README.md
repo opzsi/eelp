@@ -100,12 +100,12 @@ Why polling: the approval runs must continue inside their own stage logic (escal
 |---|---|
 | `tools/` | `schema.py` (single source), generators, `flow_tests.py` (scenario definitions) |
 | `template/` | `eelp.pnp.xml` (PnP template, SITEPAGEPUBLISHING#0), `eelp-plan.json` (plan read by the scripts) |
-| `scripts/` | `Update-EELPRelease.ps1`, `Deploy-EELP.ps1`, `Set-EELPSecurity.ps1`, `Import-SampleData.ps1` (all `-SiteUrl -ClientId -DryRun`) |
+| `scripts/` | `Update-EELPRelease.ps1`, `Deploy-EELP.ps1`, `Set-EELPSecurity.ps1`, `Import-SampleData.ps1` (all `-SiteUrl -ClientId -DryRun`); `Reset-EELPDemoData.ps1` (demo sites only, dry run unless `-Apply`, started by `tools/demo_reset.py`) |
 | `flow/`, `flow/dataverse/` | Thirteen flows per data source, `environment-variables.json`, `test-cases.json` (116 scenarios) |
 | `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `theme/fluent-tokens.json` (day and night tokens), `media/` (36 icons in 72 day and night files, `NOTICE.md`) |
 | `dataverse/` | `tables.json`, `mapping.csv`, `security-roles.json`, `solution/` (pack-ready source), `migration-guide.md` |
 | `docs/` | `security-model.md`, `naming-conventions.md`, `app-flow-wiring.md`, `studio-build-checklist.md` (generated), `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
-| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `app_scenarios.py` and `app_scenarios.json` (app persona simulator), `ps_syntax.mjs` (PowerShell syntax check), `test_deployment_settings.py` (deployment settings checker tests) |
+| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `app_scenarios.py` and `app_scenarios.json` (app persona simulator), `ps_syntax.mjs` (PowerShell syntax check), `test_deployment_settings.py`, `test_packaging_guards.py`, `test_demo_reset.py`, `test_packaging_docs.py` (packaging tests) |
 | `packaging/` | Deployment settings templates for the SharePoint and Dataverse data sources (written by `tools/deployment_settings.py`, outside the generated paths of `tools/build.py`) |
 | `MANUAL.md` | User and administrator manual in Bahasa Indonesia |
 
@@ -146,6 +146,9 @@ python3 tests/run_flow_scenarios.py      # flow simulator: every scenario in flo
 python3 tests/app_scenarios.py           # app persona simulator: every persona in tests/app_scenarios.json
 python3 tests/validate.py                # full validation, ends with PASSED
 python3 tests/test_deployment_settings.py   # deployment settings checker and templates
+python3 tests/test_packaging_guards.py      # deployment guard and solution checker gate
+python3 tests/test_demo_reset.py           # demo data reset safeguards
+python3 tests/test_packaging_docs.py        # packaging documents and screenshots
 ```
 
 Named end-to-end scenarios (state asserted after every step):
@@ -182,7 +185,7 @@ EELP is delivered as a fixed-price implementation pilot into the client's own te
 | `packaging/deployment-settings.dataverse.template.json` | The same for the Dataverse data source (experimental) |
 | `tools/deployment_settings.py` | `check <file>` validates a filled settings file against the contract derived from `tools/schema.py`; `template` rewrites the templates |
 | `tests/test_deployment_settings.py` | Checker tests, including failure cases; run in CI |
-| `docs/PACKAGING-MANUAL-ID.md` | Implementer manual in Bahasa Indonesia (sections 1 to 11: the pack, prerequisites, configuration contract, install, upgrade, rollback, solution strategy, checker, roles, troubleshooting; acceptance, handover and questions in progress) |
+| `docs/PACKAGING-MANUAL-ID.md` | Implementer manual in Bahasa Indonesia, complete (sections 1 to 17 with a table of contents: the pack, prerequisites, configuration contract, install, upgrade, rollback, solution strategy, checker, roles, troubleshooting, pilot acceptance, handover and support, questions, demo environment, owner steps, glossary) |
 | `docs/packaging-deployment-runbook.md` | Install, upgrade and rollback runbook: preflight, backups before any change, decision points, smoke checklist, failure recovery |
 | `tools/deployment_guard.py` | Plans and runs install, upgrade and rollback; dry run by default, `--apply` only after the environment display name is typed; refuses unfilled or example settings |
 | `docs/packaging-solution-strategy.md` | Managed and unmanaged use, versioning rules (release 1.2 baseline `439f554`), solution checker commands and pass or fail criteria |
@@ -190,8 +193,15 @@ EELP is delivered as a fixed-price implementation pilot into the client's own te
 | `docs/packaging-access-matrix.md` | Platform roles, SharePoint groups and Dataverse roles for a client install, separation of duties, guest stance |
 | `docs/packaging-troubleshooting.md` | Symptom, likely cause, check and fix for install and upgrade problems |
 | `tests/test_packaging_guards.py` | Guard and gate tests (dry run executes nothing, wrong confirmation aborts, settings refusal, checker edge cases); run in CI |
+| `docs/packaging-demo.md` | Demo environment prerequisites and setup order, seed data inventory (24 rows in 11 lists), demo data reset plan and its safeguards |
+| `tools/demo_reset.py`, `scripts/Reset-EELPDemoData.ps1` | Demo data reset: dry run by default, `--apply` only after `RESET <environment display name>` is typed; refuses production names (`prod`, `live`, `prd`), names without a demo word, the default environment and Dataverse |
+| `tests/test_demo_reset.py` | Demo reset tests (production and ambiguous names refused, wrong confirmation, dry run without mutation, plan order, script parity); run in CI |
+| `docs/packaging-owner-checklist.md` | Every step only the owner can do in a tenant (managed export, live solution checker, connections, variables, groups and roles, import into a clean demo environment, smoke sign-off, artefact storage), with clicks, commands and evidence; none done yet |
+| `docs/packaging-qa-report.md` | What was verified offline (suites and counts), CI, secret and tenant-ID scan of the packaging changes, known gaps, readiness verdict |
+| `docs/screenshots/` | PNG screenshots of real offline packaging output on synthetic inputs (overview, settings check pass and fail, checker gate on synthetic fixtures, guard and demo reset dry runs); captions in `docs/screenshots/README.md` |
+| `tests/test_packaging_docs.py` | Manual table of contents, owner checklist flags, screenshot files; run in CI |
 
-State of the pack: no managed solution has been exported from a live tenant, nothing was installed in a tenant while the pack was prepared, solution checker has not been run against a real solution, the guard and the runbook have not been executed against a tenant, and the Dataverse variant stays experimental. A managed solution with the app, the SharePoint flows, the environment variable definitions and the connection references is owner-export-needed (`docs/packaging-inventory.md` section 8).
+State of the pack, proven offline: the settings checker, the deployment guard, the solution checker gate and the demo reset pass their offline tests on synthetic inputs, also in CI (`docs/packaging-qa-report.md`). Not run live: no managed solution has been exported from a live tenant, nothing was installed in a tenant while the pack was prepared, solution checker has not been run against a real solution, the guard and the runbook have not been executed against a tenant, and the Dataverse variant stays experimental. A managed solution with the app, the SharePoint flows, the environment variable definitions and the connection references is owner-export-needed (`docs/packaging-inventory.md` section 8).
 
 ## Evidence
 
