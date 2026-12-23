@@ -1,4 +1,4 @@
-# Runs the EELP validator, the flow simulator, the app persona simulator, the deployment settings tests, the packaging guard tests, the demo reset tests and the packaging document tests on every push and pull request.
+# Runs the EELP validator, the flow simulator, the app persona simulator, the deployment settings tests, the packaging guard tests, the demo reset tests, the packaging document tests and the pilot acceptance tests on every push and pull request.
 # No secrets and no tenant access: the checks run against the repository; npm fetches only the js-yaml parser.
 name: validate
 
@@ -36,6 +36,8 @@ jobs:
         run: python tests/test_demo_reset.py
       - name: Packaging document tests (manual table of contents, owner checklist, screenshots)
         run: python tests/test_packaging_docs.py
+      - name: Pilot acceptance tests (packaging/acceptance-checklist.json, tools/acceptance_check.py; synthetic forms only)
+        run: python tests/test_acceptance.py
       - name: Validator (regenerates into a temporary folder and compares, then runs every check)
         env:
           EELP_JS_YAML: ${{ runner.temp }}/jsyaml/node_modules/js-yaml/dist/js-yaml.mjs

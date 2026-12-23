@@ -475,6 +475,165 @@ class SafetyFailures(Base):
         self.assertOnlyError(d, "the repository reference app ID")
 
 
+class EdgeCaseTests(Base):
+    """Session 4 edge cases. Each test marked 'fix' failed (no error, or a crash) before the change to
+    tools/deployment_settings.py in the same commit; the others pin behaviour that was already correct."""
+
+    def assertErrors(self, doc, required, *allowed):
+        """An error contains `required`; every error contains `required` or one of `allowed` (follow-on errors of the same value)."""
+        r = D.check(doc)
+        self.assertTrue(any(required in e for e in r.errors), "no error contains %r; errors: %r" % (required, r.errors))
+        for e in r.errors:
+            self.assertTrue(any(n in e for n in (required,) + allowed), "unrelated error %r" % e)
+        return r
+
+    def test_fix_number_rules_refuse_what_float_accepts(self):
+        # before: 'nan' and 'inf' crashed the checker (int() of NaN/Infinity); the rest passed as valid numbers
+        for name in ("eelp_VisitorRetentionDays", "eelp_MaxAttachmentMegabytes"):
+            for bad in ("nan", "NaN", "inf", "-Infinity", "1e3", "1_000", "+30", "\u0663\u0660", "\uff13\uff10", "30.", ".5", "0x1E"):
+                with self.subTest(name=name, value=bad):
+                    d = filled("SharePoint")
+                    env(d, name)["Value"] = bad
+                    self.assertOnlyError(d, "is not a number")
+
+    def test_fix_threshold_numbers_refuse_nan_and_non_ascii_digits(self):
+        for bad in ("nan:nan", "inf:inf", "1e3:2e3", "\u0665:\u0661\u0660"):
+            with self.subTest(value=bad):
+                d = filled("SharePoint")
+                env(d, "eelp_ExpenseThresholds")["Value"] = "IDR:%s;USD:50:1000;EUR:50:1000;SGD:70:1300" % bad
+                self.assertOnlyError(d, "not a number", "IDR of the Currency Code column has no entry")
+
+    def test_fix_threshold_with_space_refused(self):
+        # before: passed; the flow splits at ';' and matches startsWith(item(), 'USD:'), so ' USD:...' is never found
+        for bad in ("IDR:500000:15000000; USD:50:1000;EUR:50:1000;SGD:70:1300", "IDR: 500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"):
+            d = filled("SharePoint")
+            env(d, "eelp_ExpenseThresholds")["Value"] = bad
+            self.assertOnlyError(d, "contains white space")
+
+    def test_fix_finance_approvers_with_space_refused(self):
+        # before: passed; the flow splits at ';' without trimming, so ' b@...' never matches the Editor of the queue item
+        d = filled("SharePoint")
+        env(d, "eelp_FinanceApprovers")["Value"] = "finance.lead@contoso.com; finance.deputy@contoso.com"
+        self.assertOnlyError(d, "white space around an entry")
+
+    def test_fix_leading_or_trailing_white_space_refused(self):
+        # before: passed for free-text and number fields (float() strips), e.g. a display name the guard asks to type exactly
+        for setter in (lambda d: d["environment"].__setitem__("displayName", " Contoso EELP Pilot"),
+                       lambda d: d["environment"].__setitem__("displayName", "Contoso EELP Pilot "),
+                       lambda d: env(d, "eelp_VisitorRetentionDays").__setitem__("Value", " 30")):
+            d = filled("SharePoint")
+            setter(d)
+            self.assertErrors(d, "leading or trailing white space", "is not a number")
+
+    def test_fix_control_and_invisible_characters_refused(self):
+        # before: a trailing line break passed in email and GUID values ('$' matches before a final newline),
+        # a tab passed in URLs (urlsplit drops it), zero-width and no-break spaces passed everywhere
+        cases = (("U+000A", lambda d: env(d, "eelp_FinanceMailbox").__setitem__("Value", "finance@contoso.com\n")),
+                 ("U+0009", lambda d: env(d, "eelp_ApprovalsCenterUrl").__setitem__("Value", "https://make.powerautomate.com/approvals\t")),
+                 ("U+200B ZERO WIDTH SPACE", lambda d: d["environment"].__setitem__("displayName", "Contoso EELP\u200b Pilot")),
+                 ("U+00A0 NO-BREAK SPACE", lambda d: d["environment"].__setitem__("displayName", "Contoso\u00a0EELP Pilot")),
+                 ("U+FEFF", lambda d: conn(d, "eelp_SharePointOnline").__setitem__("ConnectionId", "\ufeff" + FILL["CONNECTION_ID_SHAREPOINTONLINE"])),
+                 ("U+202E", lambda d: d.__setitem__("serviceAccount", "svc-eelp@contoso.com\u202e")))
+        for code, setter in cases:
+            with self.subTest(code=code):
+                d = filled("SharePoint")
+                setter(d)
+                self.assertErrors(d, code, "not a valid")
+
+    def test_fix_anchors_refuse_a_final_line_break(self):
+        # before: EMAIL_RE.match and GUID_RE.match accepted 'value\n'; the value rules now use fullmatch
+        r = D.Report()
+        D.check_email(r, "x", "finance@contoso.com\n")
+        self.assertTrue(any("not a valid email address" in e for e in r.errors), r.errors)
+        d = filled("SharePoint")
+        d["environment"]["id"] = FILL["ENVIRONMENT_ID"] + "\n"
+        self.assertOnlyError(d, "U+000A", "not an environment ID")
+        d = filled("SharePoint")
+        d["sharePoint"]["pnpClientId"] = FILL["PNP_CLIENT_ID"] + "\n"
+        self.assertOnlyError(d, "U+000A", "not an application (client) ID GUID")
+
+    def test_fix_embedded_and_nested_fill_in_tokens(self):
+        # before: '<client> EELP Pilot', '<<ENVIRONMENT>>' and '{ {NAME} }' passed as display names
+        for bad in ("<client> EELP Pilot", "<<ENVIRONMENT_DISPLAY_NAME>>", "{ {ENVIRONMENT_DISPLAY_NAME} }", "{{{ENVIRONMENT_DISPLAY_NAME}}}",
+                    "Contoso {{ENVIRONMENT}} Pilot", "{{ENVIRONMENT_DISPLAY_NAME", "ENVIRONMENT_DISPLAY_NAME}}"):
+            with self.subTest(value=bad):
+                d = filled("SharePoint")
+                d["environment"]["displayName"] = bad
+                self.assertOnlyError(d, "unfilled value")
+        d = filled("SharePoint")
+        d["sharePoint"]["siteUrl"] = "https://<tenant>.sharepoint.com/sites/EELP"
+        env(d, "eelp_SiteUrl")["Value"] = "https://<tenant>.sharepoint.com/sites/EELP"
+        r = self.assertOnlyError(d, "unfilled value")  # reported as unfilled, not as a malformed host
+        self.assertEqual(len(r.errors), 2)
+
+    def test_fix_padded_token_reported_once_as_unfilled(self):
+        # before: ' <finance mailbox> ' was reported as unfilled and also ran the email rule ('not a valid email address')
+        d = filled("SharePoint")
+        env(d, "eelp_FinanceMailbox")["Value"] = " <finance mailbox> "
+        r = self.assertOnlyError(d, "unfilled value", "leading or trailing white space")
+        self.assertFalse(any("not a valid email" in e for e in r.errors))
+
+    def test_fix_email_length_limits(self):
+        ok = ("a" * 64 + "@contoso.com", "hr@" + "d" * 63 + ".contoso.com", "a" * 64 + "@" + ".".join(["b" * 61] * 3) + ".com")
+        self.assertEqual(len(ok[2]), 254)
+        for v in ok:
+            with self.subTest(value=v[:20]):
+                d = filled("SharePoint")
+                env(d, "eelp_FinanceMailbox")["Value"] = v
+                self.assertEqual(D.check(d).errors, [])
+        for v in ("a" * 65 + "@contoso.com", "hr@" + "d" * 64 + ".contoso.com", "a" * 64 + "@" + ".".join(["b" * 61] * 3) + ".comx"):
+            with self.subTest(value=v[:20]):
+                d = filled("SharePoint")
+                env(d, "eelp_FinanceMailbox")["Value"] = v
+                self.assertOnlyError(d, "length limits")
+
+    def test_fix_byte_order_mark_accepted(self):
+        # before: a file saved by Windows Notepad with a byte order mark was refused as malformed JSON
+        text = "\ufeff" + json.dumps(filled("SharePoint"))
+        self.assertEqual(D.check_text(text).errors, [])
+        self.assertEqual(D.parse(text)["dataSource"], "SharePoint")
+        self.assertIn("malformed JSON", D.check_text("\ufeff\ufeff" + json.dumps(filled("SharePoint"))).errors[0])
+
+    def test_covered_duplicate_keys_nested_and_escaped(self):
+        text = json.dumps(filled("SharePoint"))
+        nested = text.replace('"SchemaName": "eelp_FinanceMailbox", "Value": "finance@contoso.com"',
+                              '"SchemaName": "eelp_FinanceMailbox", "Value": "other@contoso.com", "Value": "finance@contoso.com"')
+        self.assertNotEqual(nested, text)
+        self.assertIn("duplicate key 'Value'", D.check_text(nested).errors[0])
+        escaped = text[:-1] + ', "data\\u0053ource": "SharePoint"}'  # the escape decodes to dataSource
+        self.assertIn("duplicate key 'dataSource'", D.check_text(escaped).errors[0])
+
+    def test_unicode_letters_accepted_lookalikes_refused_fix_for_no_break_space(self):
+        d = filled("SharePoint")
+        d["environment"]["displayName"] = "Contoso EELP D\u00e9mo \u6771\u4eac"
+        self.assertEqual(D.check(d).errors, [])
+        d = filled("SharePoint")
+        env(d, "eelp_FinanceMailbox")["Value"] = "finance@c\u043entoso.com"  # Cyrillic o
+        self.assertOnlyError(d, "not a valid email address")
+        d = filled("SharePoint")
+        d["securityGroups"][2] = "EELP\u00a0HR"
+        self.assertOnlyError(d, "U+00A0", "is not an EELP SharePoint group", "'EELP HR' is missing")
+
+    def test_covered_whitespace_only_values(self):
+        d = filled("SharePoint")
+        d["environment"]["displayName"] = "   "
+        d["sharePoint"]["pnpClientId"] = "\t"
+        r = self.assertErrors(d, "must be a non-empty string", "U+0009", "not an application (client) ID GUID")
+        self.assertEqual(sum("must be a non-empty string" in e for e in r.errors), 2)
+        d = filled("SharePoint")
+        conn(d, "eelp_Office365Users")["ConnectionId"] = "   "
+        self.assertOnlyError(d, "ConnectionId is empty")
+
+    def test_covered_number_boundaries(self):
+        for name, value, ok, ds in (("eelp_VisitorRetentionDays", "1", True, "SharePoint"), ("eelp_VisitorRetentionDays", "0", False, "SharePoint"),
+                                    ("eelp_MaxAttachmentMegabytes", "0.1", True, "SharePoint"), ("eelp_MaxAttachmentMegabytes", "10", True, "Dataverse"),
+                                    ("eelp_MaxAttachmentMegabytes", "10.5", False, "Dataverse"), ("eelp_VisitorRetentionDays", "-1", False, "SharePoint")):
+            with self.subTest(name=name, value=value, ds=ds):
+                d = filled(ds)
+                env(d, name)["Value"] = value
+                self.assertEqual(D.check(d).errors == [], ok, D.check(d).errors)
+
+
 class CommandLineTests(unittest.TestCase):
     def run_cli(self, *args):
         return subprocess.run([sys.executable, TOOL] + list(args), capture_output=True, text=True, timeout=60)

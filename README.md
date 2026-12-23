@@ -105,8 +105,8 @@ Why polling: the approval runs must continue inside their own stage logic (escal
 | `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `theme/fluent-tokens.json` (day and night tokens), `media/` (36 icons in 72 day and night files, `NOTICE.md`) |
 | `dataverse/` | `tables.json`, `mapping.csv`, `security-roles.json`, `solution/` (pack-ready source), `migration-guide.md` |
 | `docs/` | `security-model.md`, `naming-conventions.md`, `app-flow-wiring.md`, `studio-build-checklist.md` (generated), `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
-| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `app_scenarios.py` and `app_scenarios.json` (app persona simulator), `ps_syntax.mjs` (PowerShell syntax check), `test_deployment_settings.py`, `test_packaging_guards.py`, `test_demo_reset.py`, `test_packaging_docs.py` (packaging tests) |
-| `packaging/` | Deployment settings templates for the SharePoint and Dataverse data sources (written by `tools/deployment_settings.py`, outside the generated paths of `tools/build.py`) |
+| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `app_scenarios.py` and `app_scenarios.json` (app persona simulator), `ps_syntax.mjs` (PowerShell syntax check), `test_deployment_settings.py`, `test_packaging_guards.py`, `test_demo_reset.py`, `test_packaging_docs.py`, `test_acceptance.py` (packaging tests), `fixtures/` (synthetic checker and acceptance inputs) |
+| `packaging/` | Deployment settings templates for the SharePoint and Dataverse data sources (written by `tools/deployment_settings.py`), the pilot acceptance checklist and its blank results form (written by `tools/acceptance_check.py`); outside the generated paths of `tools/build.py` |
 | `MANUAL.md` | User and administrator manual in Bahasa Indonesia |
 
 ## Data source and licensing
@@ -149,6 +149,7 @@ python3 tests/test_deployment_settings.py   # deployment settings checker and te
 python3 tests/test_packaging_guards.py      # deployment guard and solution checker gate
 python3 tests/test_demo_reset.py           # demo data reset safeguards
 python3 tests/test_packaging_docs.py        # packaging documents and screenshots
+python3 tests/test_acceptance.py            # pilot acceptance checklist and its offline checker
 ```
 
 Named end-to-end scenarios (state asserted after every step):
@@ -200,6 +201,11 @@ EELP is delivered as a fixed-price implementation pilot into the client's own te
 | `docs/packaging-qa-report.md` | What was verified offline (suites and counts), CI, secret and tenant-ID scan of the packaging changes, known gaps, readiness verdict |
 | `docs/screenshots/` | PNG screenshots of real offline packaging output on synthetic inputs (overview, settings check pass and fail, checker gate on synthetic fixtures, guard and demo reset dry runs); captions in `docs/screenshots/README.md` |
 | `tests/test_packaging_docs.py` | Manual table of contents, owner checklist flags, screenshot files; run in CI |
+| `docs/packaging-acceptance.md` | Pilot acceptance test pack: 46 items (42 required) in six groups (install, configuration, access and roles, smoke and acceptance paths for leave, expense and document, demo and test data, handover), each with criterion, how to verify, evidence, responsibility (owner, implementer, client) and states pass, fail, blocked |
+| `packaging/acceptance-checklist.json`, `packaging/acceptance-results.template.json` | The same checklist, machine-readable, and the blank results form a client copy is filled from (outside the repository) |
+| `tools/acceptance_check.py` | `check <form>` validates a filled results form offline: exit 0 passed, 1 failed, 2 incomplete (blank, blocked, missing or a broken filling rule), 3 malformed; `--summary-out` writes the verdict, counts and SHA-256 |
+| `tests/test_acceptance.py`, `tests/fixtures/acceptance/` | Checklist derivation, generated files, every verdict and malformed input, on clearly labelled synthetic forms; run in CI |
+| `docs/packaging-pilot-scope.md` | Fixed-price pilot scope template (in and out of scope, assumptions, client responsibilities, prerequisites, stated limits, change requests, support, acceptance sign-off; price left to the owner) and handover note template; a template only, not an offer |
 
 State of the pack, proven offline: the settings checker, the deployment guard, the solution checker gate and the demo reset pass their offline tests on synthetic inputs, also in CI (`docs/packaging-qa-report.md`). Not run live: no managed solution has been exported from a live tenant, nothing was installed in a tenant while the pack was prepared, solution checker has not been run against a real solution, the guard and the runbook have not been executed against a tenant, and the Dataverse variant stays experimental. A managed solution with the app, the SharePoint flows, the environment variable definitions and the connection references is owner-export-needed (`docs/packaging-inventory.md` section 8).
 

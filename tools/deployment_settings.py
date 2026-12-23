@@ -14,12 +14,18 @@ Usage:
 
 Rules (docs/packaging-inventory.md, section Deployment settings contract):
   - every key outside the contract is an error (a mistyped key would otherwise leave the real setting unset);
-  - every {{TOKEN}} or <...> value left in the file is an error;
+  - every {{TOKEN}} or <...> value left in the file is an error, also when it is embedded in a longer value
+    (https://<tenant>.sharepoint.com/...), nested (<<NAME>>, {{{NAME}}}) or spaced ({ {NAME} });
+  - leading or trailing white space, control characters (tab, line break), invisible format characters (zero-width
+    space, byte order mark) and non-standard spaces (no-break space) are errors in every value: they are copied into
+    the environment variable or compared with a typed confirmation, and cannot be seen when the file is reviewed;
+  - numbers are plain ASCII decimals (no NaN, Infinity, exponent, digit separator or non-ASCII digit);
+  - email addresses keep the RFC 5321 length limits (64 characters local part, 254 in total, 63 per domain label);
   - reserved example domains (example.com, example.org, example.net), the all-zero GUID and the repository's own
     reference site, app and environment values (tools/schema.py) are errors: they are not the client's tenant;
   - choosing Dataverse is a warning: the Dataverse variant is experimental and excluded from release claims;
   - secrets are never accepted: connections are created interactively and referenced by connection ID only."""
-import argparse, json, os, re, sys
+import argparse, json, os, re, sys, unicodedata
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,7 +36,7 @@ FORMAT = "eelp-deployment-settings/1"
 DATA_SOURCES = ("SharePoint", "Dataverse")  # the values of varDataSource in App.OnStart
 SCOPE = {"SharePoint": ("both", "sharepoint"), "Dataverse": ("both", "dataverse")}
 CONNECTOR_PREFIX = "/providers/Microsoft.PowerApps/apis/"
-TOKEN_RE = re.compile(r"\{\{[^{}]*\}\}|^<[^<>]+>$|\{\{|\}\}")
+TOKEN_RE = re.compile(r"\{\s*\{|\}\s*\}|^<[^<>]+>$|<[^<>]*[A-Za-z][^<>]*>")  # {{X}}, { {X} }, <...>, embedded <tenant>
 GUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 EMAIL_RE = re.compile(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$")
 SITE_HOST_RE = re.compile(r"^[a-z0-9][a-z0-9-]*\.sharepoint\.com$")
@@ -61,6 +67,34 @@ def rule_for(name):
 
 def token(name):
     return "{{%s}}" % name
+
+
+def unfilled(v):
+    """True when a string still holds a fill-in token ({{...}} or <...>), also with white space around it."""
+    return isinstance(v, str) and bool(TOKEN_RE.search(v.strip()))
+
+
+DECIMAL_RE = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+
+
+def decimal(v):
+    """The number of a plain ASCII decimal string, else None. float() alone would accept NaN, Infinity, 1e3, 1_000,
+    non-ASCII digits and surrounding white space, which the flow expressions do not read the same way."""
+    return float(v) if isinstance(v, str) and DECIMAL_RE.fullmatch(v) else None
+
+
+def hidden_characters(v):
+    """Characters that cannot be seen in a reviewed file: controls (tab, line break), format characters (zero-width
+    space, byte order mark, direction marks) and every space other than U+0020."""
+    out = []
+    for ch in v:
+        cat = unicodedata.category(ch)
+        if cat in ("Cc", "Cf", "Zl", "Zp") or (cat == "Zs" and ch != " "):
+            name = unicodedata.name(ch, "")
+            code = "U+%04X%s" % (ord(ch), " " + name if name else "")
+            if code not in out:
+                out.append(code)
+    return out
 
 
 def env_token(schema_name):
@@ -130,7 +164,10 @@ def _reject_duplicate_keys(pairs):
 
 
 def parse(text):
-    """Parses JSON and rejects duplicate keys (json.loads would silently keep the last one)."""
+    """Parses JSON and rejects duplicate keys at every level (json.loads would silently keep the last one). One leading
+    byte order mark is accepted: Windows editors (Notepad, PowerShell Set-Content -Encoding utf8BOM) write it."""
+    if text.startswith("\ufeff"):
+        text = text[1:]
     return json.loads(text, object_pairs_hook=_reject_duplicate_keys)
 
 
@@ -185,8 +222,10 @@ def _domain_reserved(email):
 
 
 def check_email(r, where, v):
-    if not EMAIL_RE.match(v):
+    if not EMAIL_RE.fullmatch(v):
         r.error(where, "%r is not a valid email address." % v)
+    elif len(v) > 254 or len(v.rsplit("@", 1)[0]) > 64 or any(len(x) > 63 for x in v.rsplit("@", 1)[1].split(".")):
+        r.error(where, "%r exceeds the email address length limits (64 characters before @, 63 per domain label, 254 in total)." % v)
     elif _domain_reserved(v):
         r.error(where, "%r uses a reserved example domain; set the client's mailbox." % v)
     elif v != v.lower():
@@ -198,7 +237,7 @@ def _https(r, where, v):
         u = urlsplit(v)
     except ValueError:
         u = None
-    if u is None or u.scheme != "https" or not u.hostname or " " in v:
+    if u is None or u.scheme != "https" or not u.hostname or re.search(r"\s", v):  # urlsplit silently drops tab and line break
         r.error(where, "%r is not a valid https URL." % v)
         return None
     return u
@@ -209,9 +248,9 @@ def check_site_url(r, where, v):
     if not u:
         return
     host = u.hostname.lower()
-    if not SITE_HOST_RE.match(host) or host.endswith(("-admin.sharepoint.com", "-my.sharepoint.com")):
+    if not SITE_HOST_RE.fullmatch(host) or host.endswith(("-admin.sharepoint.com", "-my.sharepoint.com")):
         r.error(where, "%r is not a SharePoint Online site host (<tenant>.sharepoint.com; admin and OneDrive hosts are refused)." % v)
-    if not SITE_PATH_RE.match(u.path or "") or u.query or u.fragment:
+    if not SITE_PATH_RE.fullmatch(u.path or "") or u.query or u.fragment:
         r.error(where, "%r must be the site address https://<tenant>.sharepoint.com/sites/<name> (or /teams/<name>) without page, query or fragment." % v)
 
 
@@ -224,16 +263,18 @@ def check_app_url(r, where, v):
 def check_thresholds(r, where, v):
     codes = S.FIELDS["EelpCurrencyCode"]["c"]
     seen = {}
+    if re.search(r"\s", v):
+        r.error(where, "%r contains white space; the flow splits the value at ';' and matches 'CODE:' exactly, so an entry with a space is never found." % v)
+        return
     for part in v.split(";"):
         bits = part.strip().split(":")
         if len(bits) != 3:
             r.error(where, "entry %r must be code:receipt:finance." % part)
             continue
-        code, receipt, finance = bits
-        try:
-            rec, fin = float(receipt), float(finance)
-        except ValueError:
-            r.error(where, "entry %r has a threshold that is not a number." % part)
+        code, receipt, finance = (b.strip() for b in bits)
+        rec, fin = decimal(receipt), decimal(finance)
+        if rec is None or fin is None:
+            r.error(where, "entry %r has a threshold that is not a number (plain digits with an optional decimal point)." % part)
             continue
         if code in seen:
             r.error(where, "currency %s is listed twice." % code)
@@ -256,9 +297,12 @@ def check_value(r, where, e, v, data_source):
     elif rule == "email":
         check_email(r, where, v)
     elif rule == "email_list":
-        items = [x.strip() for x in v.split(";")]
+        raw = v.split(";")
+        items = [x.strip() for x in raw]
         if any(not x for x in items):
             r.error(where, "empty entry in the semicolon-separated list %r." % v)
+        if any(x and x != x.strip() for x in raw):
+            r.error(where, "white space around an entry of %r; the flow splits the list at ';' without trimming, so the account would not match." % v)
         for x in (x for x in items if x):
             check_email(r, where, x)
         if len({x.lower() for x in items}) != len(items):
@@ -272,10 +316,9 @@ def check_value(r, where, e, v, data_source):
     elif rule == "thresholds":
         check_thresholds(r, where, v)
     elif rule in ("positive_integer", "attachment_megabytes"):
-        try:
-            n = float(v)
-        except ValueError:
-            r.error(where, "%r is not a number." % v)
+        n = decimal(v)
+        if n is None:
+            r.error(where, "%r is not a number (plain digits with an optional decimal point, for example 30 or 2.5)." % v)
             return
         if rule == "positive_integer" and (n != int(n) or n < 1):
             r.error(where, "%r must be a whole number of at least 1." % v)
@@ -307,8 +350,15 @@ def check(doc):
             r.error(where, "keys that hold secrets are not part of the contract; connections are signed in interactively and referenced by ConnectionId.")
     refs = reference_values()
     for where, v in _walk_strings(doc, "$"):
-        if TOKEN_RE.search(v.strip()) and where != "$.$comment":
+        if where == "$.$comment":
+            continue
+        if unfilled(v):
             r.error(where, "unfilled value %r." % v)
+        hidden = hidden_characters(v)
+        if hidden:
+            r.error(where, "contains a control, invisible or non-standard space character (%s); retype the value." % ", ".join(hidden))
+        elif v.strip() and v != v.strip():
+            r.error(where, "%r has leading or trailing white space; the value is used exactly as written." % v)
         for rx in SECRET_VALUE_RES:
             if rx.search(v):
                 r.error(where, "the value looks like a secret (token, client secret, private key or signature); remove it.")
@@ -351,24 +401,24 @@ def check(doc):
             elif not isinstance(obj[f], str) or not obj[f].strip():
                 r.error("%s.%s" % (sec, f), "must be a non-empty string.")
     env_obj = doc.get("environment") if isinstance(doc.get("environment"), dict) else {}
-    if isinstance(env_obj.get("id"), str) and not TOKEN_RE.search(env_obj["id"]):
+    if isinstance(env_obj.get("id"), str) and not unfilled(env_obj["id"]):
         i = env_obj["id"]
-        if not GUID_RE.match(i[len("Default-"):] if i.startswith("Default-") else i):
+        if not GUID_RE.fullmatch(i[len("Default-"):] if i.startswith("Default-") else i):
             r.error("environment.id", "%r is not an environment ID (GUID, or Default-<tenant GUID> for the default environment)." % i)
-    if isinstance(env_obj.get("url"), str) and not TOKEN_RE.search(env_obj["url"]):
+    if isinstance(env_obj.get("url"), str) and not unfilled(env_obj["url"]):
         u = _https(r, "environment.url", env_obj["url"])
-        if u and (not ENV_URL_HOST_RE.match(u.hostname.lower()) or u.path not in ("", "/")):
+        if u and (not ENV_URL_HOST_RE.fullmatch(u.hostname.lower()) or u.path not in ("", "/")):
             r.error("environment.url", "%r is not an environment URL (https://<org>.crm<n>.dynamics.com/)." % env_obj["url"])
     sp = doc.get("sharePoint") if isinstance(doc.get("sharePoint"), dict) else {}
-    if isinstance(sp.get("siteUrl"), str) and not TOKEN_RE.search(sp["siteUrl"]):
+    if isinstance(sp.get("siteUrl"), str) and not unfilled(sp["siteUrl"]):
         check_site_url(r, "sharePoint.siteUrl", sp["siteUrl"])
-    if isinstance(sp.get("pnpClientId"), str) and not TOKEN_RE.search(sp["pnpClientId"]) and not GUID_RE.match(sp["pnpClientId"]):
+    if isinstance(sp.get("pnpClientId"), str) and not unfilled(sp["pnpClientId"]) and not GUID_RE.fullmatch(sp["pnpClientId"]):
         r.error("sharePoint.pnpClientId", "%r is not an application (client) ID GUID." % sp["pnpClientId"])
     sa = doc.get("serviceAccount")
     if "serviceAccount" in doc:
         if not isinstance(sa, str):
             r.error("serviceAccount", "must be a string.")
-        elif not TOKEN_RE.search(sa):
+        elif not unfilled(sa):
             check_email(r, "serviceAccount", sa)
 
     pk = c["principals_key"]
@@ -423,7 +473,7 @@ def check(doc):
             if not v.strip():
                 r.error(where, "Value is empty.")
                 continue
-            if TOKEN_RE.search(v):
+            if unfilled(v):
                 continue  # already reported as an unfilled value
             check_value(r, where, env_map[n], v, ds)
         for n in env_map:
@@ -464,7 +514,7 @@ def check(doc):
             cid = item.get("ConnectionId")
             if not isinstance(cid, str) or not cid.strip():
                 r.error(where, "ConnectionId is empty: the connection reference is not mapped to a connection.")
-            elif not TOKEN_RE.search(cid) and re.search(r"\s", cid):
+            elif not unfilled(cid) and re.search(r"\s", cid):
                 r.error(where, "ConnectionId %r contains white space." % cid)
         for n in conn_map:
             if n not in seen:

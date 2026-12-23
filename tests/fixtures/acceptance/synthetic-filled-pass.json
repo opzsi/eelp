@@ -1,0 +1,476 @@
+{
+  "$comment": "SYNTHETIC EXAMPLE, not a real acceptance run: fictitious client Contoso, no tenant was used, every reference, name, date and evidence file is invented to show how a filled form looks. Optional demo items are left out because this example pilot has no demo environment. Expected verdict: PASSED (exit 0).",
+  "resultsFormat": "eelp-acceptance-results/1",
+  "checklist": "eelp-pilot-acceptance",
+  "release": "1.3.0.0",
+  "pilot": {
+    "client": "Contoso (fictitious)",
+    "environment": "Contoso EELP Test",
+    "testedFrom": "2030-03-04",
+    "testedTo": "2030-03-15"
+  },
+  "results": [
+    {
+      "id": "ACC-INS-01",
+      "criterion": "The repository validator passes at the release commit that is installed.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-INS-01.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-INS-02",
+      "criterion": "The install dry run of the deployment guard prints the plan without an ERROR line and exits with code 0.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-INS-02.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-INS-04",
+      "criterion": "scripts/Deploy-EELP.ps1 completed against the client site without an exception and its list verification reports no difference (14 lists and 1 library).",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-INS-04.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-INS-05",
+      "criterion": "The EELP solution is present in the client environment at version 1.3.0.0 and contains 13 flows, 3 connection references and 26 environment variables.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-INS-05.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-INS-06",
+      "criterion": "The flows were turned on in the documented order.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-INS-06.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-INS-07",
+      "criterion": "The app EELP is published and shared with the EELP Employees Entra ID security group as User; co-owners are named EELP Administrators only.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-INS-07.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-CFG-01",
+      "criterion": "The client deployment settings file passes the checker in strict mode with the published app link filled in.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-CFG-01.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-CFG-02",
+      "criterion": "The current value of every environment variable in the solution equals the settings file, including eelp_ApplicationUrl set to the web link of the published app.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-CFG-02.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-CFG-03",
+      "criterion": "Each of the 3 connection references is mapped to a connection of the service account with status Connected.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-CFG-03.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-CFG-04",
+      "criterion": "Every mailbox and account in the settings file (administrator, Human Resources, Finance, IT service, Facilities, Finance approvers, service account) is a client mailbox or account confirmed by the client.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-CFG-04.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-CFG-05",
+      "criterion": "The service account is a licensed member account of the client tenant with a mailbox, not a guest, member of EELP Administrators, and holds an environment role that lets it own flows and connections.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-CFG-05.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-CFG-06",
+      "criterion": "Every test requester has a manager recorded in Microsoft Entra ID, and the test chain employee, manager, manager's manager exists.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-CFG-06.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-ACS-01",
+      "criterion": "scripts/Set-EELPSecurity.ps1 reports compliant: its Verification section lists no difference after the group members were added.",
+      "result": "pass",
+      "evidence": [
+        "05-access/ACC-ACS-01.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-ACS-02",
+      "criterion": "EELP Employees holds the client's Entra ID security group of all app users; EELP Managers, EELP HR, EELP Finance and EELP Administrators hold direct user accounts only; the service account is in EELP Administrators.",
+      "result": "pass",
+      "evidence": [
+        "05-access/ACC-ACS-02.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-ACS-03",
+      "criterion": "An account in EELP Employees only cannot read another person's leave request, expense claim or visitor, opened directly in the SharePoint list, not only through the app.",
+      "result": "pass",
+      "evidence": [
+        "05-access/ACC-ACS-03.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-ACS-04",
+      "criterion": "A member of EELP HR who is not in EELP Finance cannot open Expense Claims.",
+      "result": "pass",
+      "evidence": [
+        "05-access/ACC-ACS-04.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-ACS-05",
+      "criterion": "A member of EELP Finance who is not in EELP HR cannot open Leave Requests, New Hire Requests or Visitors.",
+      "result": "pass",
+      "evidence": [
+        "05-access/ACC-ACS-05.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-ACS-06",
+      "criterion": "The app navigation follows the groups: an EELP Employees-only account has no Operations overview, Onboarding or Administration; EELP HR and EELP Finance open Operations overview; EELP Administrators open Administration.",
+      "result": "pass",
+      "evidence": [
+        "05-access/ACC-ACS-06.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-ACS-07",
+      "criterion": "External sharing of the EELP site is set to Only people in your organization, and no guest (#EXT#) account is in an EELP group or in the app share list.",
+      "result": "pass",
+      "evidence": [
+        "05-access/ACC-ACS-07.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-ACS-08",
+      "criterion": "The client has acknowledged in writing the four separation-of-duties gaps of this release and the compensating controls.",
+      "result": "pass",
+      "evidence": [
+        "05-access/ACC-ACS-08.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-01",
+      "criterion": "All 13 EELP flows are On and each connection reference shows a connection.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-01.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-02",
+      "criterion": "A member of EELP Administrators opens EELP without a load error; Administration shows release 1.3.0.0 and the user context status Loaded.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-02.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-03",
+      "criterion": "Leave approve path: an employee with a Leave Balances row submits one leave request, the manager approves on Approvals; within about 15 minutes the request is Approved and exactly one Deduction is Posted.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-03.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-04",
+      "criterion": "Leave idempotency: a repeated run on the same approved request still posts exactly one Deduction.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-04.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-05",
+      "criterion": "Leave cancellation after approval: the request is Cancelled and exactly one Reversal entry restores the balance.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-05.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-06",
+      "criterion": "Leave escalation: an approval left unanswered for 7 days escalates to the next manager.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-06.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-07",
+      "criterion": "Expense approve path: a claim below the receipt threshold approved by the manager is Approved and the Finance mailbox receives the payment request.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-07.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-08",
+      "criterion": "Expense above the Finance threshold: after the manager approves, a second approval goes to the accounts in eelp_FinanceApprovers, and the claim is Approved only after the Finance decision.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-08.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-09",
+      "criterion": "Document approve path: a document submitted to a department folder with an active Approval Matrix rule and approved by the matrix approver leaves the request and the library file Approved.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-09.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-10",
+      "criterion": "Failure channel quiet: during the smoke and acceptance window no item is in Error without an explained cause and no unexplained failure mail reached the EELP administrator mailbox.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-10.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-11",
+      "criterion": "The 34 app acceptance tests have been run, and none failed with an effect on data, security or leave balances; minor findings (display, text) are listed with a deadline and accepted in writing.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-11.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-PTH-12",
+      "criterion": "The visual QA checklist passes at 390, 800 and 1366 px in day and night mode.",
+      "result": "pass",
+      "evidence": [
+        "06-smoke/ACC-PTH-12.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-DEM-01",
+      "criterion": "Acceptance tests use synthetic content agreed with the client and real test accounts; no real employee data; test records are cancelled or marked afterwards.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-DEM-01.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-DEM-02",
+      "criterion": "Acceptance runs in a client test environment, not production; a demo environment is used only after a reset.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-DEM-02.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-HND-01",
+      "criterion": "The release record is stored outside the repository with access limited to the owner and the client's EELP Administrators, in the folder structure 01-export to 07-acceptance with README.txt.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-HND-01.png"
+      ],
+      "note": "",
+      "verifiedBy": "Owner (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-HND-02",
+      "criterion": "The handover documents are delivered and the recipient of each is recorded: MANUAL.md, docs/PACKAGING-MANUAL-ID.md, the runbook, the access matrix, the troubleshooting guide and the demo guide.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-HND-02.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-HND-03",
+      "criterion": "The client settings file is handed to the client's EELP Administrators through a secure channel, not open email.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-HND-03.png"
+      ],
+      "note": "",
+      "verifiedBy": "Implementer (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-HND-04",
+      "criterion": "At least one client member of EELP Administrators is co-owner of every EELP flow and of the app.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-HND-04.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-HND-05",
+      "criterion": "The implementer's site ownership and System Administrator role are removed or reduced as agreed in the contract, and the client has changed the service account password under its own policy.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-HND-05.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-HND-06",
+      "criterion": "The accepted-risk list is signed: separation-of-duties gaps, solution checker High findings accepted with reasons, and minor acceptance findings with deadlines.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-HND-06.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-HND-07",
+      "criterion": "The first quarterly access review is scheduled with a named owner.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-HND-07.png"
+      ],
+      "note": "",
+      "verifiedBy": "Client tester (synthetic)",
+      "verifiedOn": "2030-03-06"
+    },
+    {
+      "id": "ACC-HND-08",
+      "criterion": "The support terms after the pilot are agreed in writing: defect period and definition, reporting channel and response times, and what is a change request.",
+      "result": "pass",
+      "evidence": [
+        "04-import/ACC-HND-08.png"
+      ],
+      "note": "",
+      "verifiedBy": "Owner (synthetic)",
+      "verifiedOn": "2030-03-06"
+    }
+  ]
+}

@@ -180,6 +180,8 @@ The first four take `-SiteUrl`, `-ClientId` and `-DryRun`, read no secret, and w
 | Demo environment setup and demo data reset | `docs/packaging-demo.md`, `tools/demo_reset.py`, `tests/test_demo_reset.py` | ships; tested offline only, never run against a tenant |
 | Owner click checklist (steps only the owner can do in a tenant, with evidence) | `docs/packaging-owner-checklist.md` | ships; none of its steps done |
 | Packaging QA report and screenshots | `docs/packaging-qa-report.md`, `docs/screenshots/`, `tools/render_packaging_screens.py`, `tests/test_packaging_docs.py` | ships; screenshots show offline output on synthetic inputs |
+| Pilot acceptance checklist, blank results form and offline checker | `docs/packaging-acceptance.md`, `packaging/acceptance-checklist.json`, `packaging/acceptance-results.template.json`, `tools/acceptance_check.py`, `tests/test_acceptance.py`, synthetic forms in `tests/fixtures/acceptance/` | ships; tested on synthetic forms only, never used in an acceptance |
+| Pilot scope template and handover note template | `docs/packaging-pilot-scope.md` | ships as a template; no price, not an offer |
 | Install, upgrade and rollback runbook | `docs/packaging-deployment-runbook.md` | ships; never executed against a tenant |
 | Deployment guard (dry run by default, typed environment confirmation, backups before changes) | `tools/deployment_guard.py` | ships; tested offline only |
 | Solution strategy, versioning, solution checker gate criteria | `docs/packaging-solution-strategy.md` | ships; solution checker not run against a real solution |
@@ -286,10 +288,15 @@ Errors and warnings (choice documented here):
 
 | Finding | Result | Reason |
 |---|---|---|
-| Malformed JSON, duplicate JSON key, root not an object | Error | The file cannot be trusted |
+| Malformed JSON, duplicate JSON key at any level, root not an object | Error | The file cannot be trusted (one leading UTF-8 byte order mark, as Windows editors write it, is accepted) |
 | Unknown key at any level | Error | A mistyped key leaves the intended setting unset while the file looks complete |
 | Key name that suggests a secret, or a value that looks like a token, client secret, private key or signature | Error | Connections are signed in interactively; secrets never belong in the file |
 | `{{...}}` or `<...>` value left in | Error | Unfilled value |
+| Fill-in token embedded, nested or spaced (`https://<tenant>.sharepoint.com/...`, `<<NAME>>`, `{ {NAME} }`) | Error | Unfilled value |
+| Leading or trailing white space, a control character (tab, line break), an invisible format character (zero-width space, byte order mark, direction mark) or a non-standard space (no-break space) in any value | Error | The value is copied verbatim into the environment variable or compared with a typed confirmation, and the character cannot be seen in review |
+| Space inside `eelp_ExpenseThresholds` or around an entry of `eelp_FinanceApprovers` | Error | The flows split at `;` without trimming, so the entry would never match |
+| Number that is not a plain ASCII decimal (`NaN`, `Infinity`, `1e3`, `1_000`, non-ASCII digits) | Error | The flow expressions do not read it the same way |
+| Email address over the RFC 5321 lengths (64 before `@`, 63 per domain label, 254 in total) | Error | Not a deliverable address |
 | Reserved example domain (`example.com`, `example.org`, `example.net`), all-zero GUID | Error | Not a client value |
 | The repository's own reference site, app or environment value from `tools/schema.py` | Error | Prevents deploying a client against the reference tenant |
 | Missing variable or connection reference, variable or reference of the other data source, duplicate entry | Error | Unmapped or wrong contract |

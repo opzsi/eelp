@@ -40,11 +40,13 @@ Aturan bahasa sama dengan `MANUAL.md`: label antarmuka, nilai status, nama file,
    - [12.2 Paket uji](#122-paket-uji)
    - [12.3 Kriteria lolos](#123-kriteria-lolos)
    - [12.4 Bukti yang diserahkan](#124-bukti-yang-diserahkan)
+   - [12.5 Daftar periksa penerimaan dan pemeriksanya](#125-daftar-periksa-penerimaan-dan-pemeriksanya)
 - [13. Serah terima dan dukungan](#13-serah-terima-dan-dukungan)
    - [13.1 Yang diserahkan](#131-yang-diserahkan)
    - [13.2 Kepemilikan akun dan komponen](#132-kepemilikan-akun-dan-komponen)
    - [13.3 Dukungan selama dan setelah pilot](#133-dukungan-selama-dan-setelah-pilot)
    - [13.4 Daftar periksa serah terima](#134-daftar-periksa-serah-terima)
+   - [13.5 Templat lingkup pilot dan catatan serah terima](#135-templat-lingkup-pilot-dan-catatan-serah-terima)
 - [14. Pertanyaan yang sering muncul](#14-pertanyaan-yang-sering-muncul)
 - [15. Lingkungan demo dan reset data demo](#15-lingkungan-demo-dan-reset-data-demo)
    - [15.1 Menyiapkan lingkungan demo](#151-menyiapkan-lingkungan-demo)
@@ -227,7 +229,11 @@ Pemeriksa sengaja ketat. Kunci yang tidak dikenal dianggap error, karena salah k
 | Temuan | Hasil |
 |---|---|
 | JSON rusak, kunci ganda, atau kunci tidak dikenal | Error |
-| Nilai `{{...}}` atau `<...>` yang belum diganti | Error |
+| Nilai `{{...}}` atau `<...>` yang belum diganti, juga bila terselip di nilai lain (`https://<tenant>.sharepoint.com/...`), bertumpuk (`<<NAMA>>`), atau berspasi (`{ {NAMA} }`) | Error |
+| Spasi di awal atau akhir nilai, tab, baris baru, karakter tak terlihat (zero-width space, byte order mark), atau spasi non-standar (no-break space) | Error: nilai dipakai persis seperti tertulis, dan karakter itu tidak terlihat saat file ditinjau |
+| Spasi di dalam `eelp_ExpenseThresholds` atau di sekitar alamat di `eelp_FinanceApprovers` | Error: flow memecah nilai di `;` tanpa membuang spasi |
+| Angka yang bukan desimal ASCII biasa (`NaN`, `Infinity`, `1e3`, `1_000`, angka non-ASCII) | Error |
+| Alamat email lebih panjang dari batas RFC 5321 (64 karakter sebelum `@`, 254 total) | Error |
 | Domain contoh (`example.com`, `example.org`, `example.net`) atau GUID nol semua | Error |
 | Nilai site, aplikasi, atau environment referensi milik repositori ini | Error; klien harus memakai nilainya sendiri |
 | Environment variable atau connection reference yang hilang, ganda, atau milik sumber data lain | Error |
@@ -475,6 +481,25 @@ Uji penerimaan belum pernah dijalankan untuk rilis 1.3, karena belum ada tenant 
 
 Untuk setiap uji catat: ID uji, tanggal dan jam, akun yang dipakai, hasil (lolos, gagal, tidak berlaku), nomor referensi permohonan, dan tangkapan layar atau ekspor list sebagai bukti. Kumpulkan dalam satu lembar hasil, lampirkan daftar temuan beserta keputusannya, lalu simpan bersama catatan rilis (`docs/packaging-owner-checklist.md` langkah O-11). Lembar hasil yang ditandatangani klien adalah bukti penerimaan pilot.
 
+### 12.5 Daftar periksa penerimaan dan pemeriksanya
+
+Paket uji di bagian 12.2 sudah dituangkan menjadi daftar periksa yang bisa dibaca mesin: `packaging/acceptance-checklist.json`, dengan versi yang mudah dibaca di `docs/packaging-acceptance.md` (bahasa Inggris). Isinya 46 butir (42 wajib, 4 opsional) dalam enam kelompok: instalasi, konfigurasi, hak akses dan peran, jalur smoke dan penerimaan (cuti, klaim, dokumen), data demo dan data uji, serta serah terima. Setiap butir punya ID (misalnya `ACC-PTH-03`), kriteria, cara memeriksa, bukti yang harus disimpan, dan pihak yang bertanggung jawab: `owner` (pemilik EELP di pihak pemasok), `implementer` (tim implementasi), atau `client` (perwakilan dan administrator klien). Semua butir berasal dari dokumen yang sudah ada; tidak ada fitur baru.
+
+Cara memakainya:
+
+1. Salin `packaging/acceptance-results.template.json` ke folder catatan rilis di luar repositori (misalnya `07-acceptance/`).
+2. Isi kepala formulir (klien, environment, tanggal mulai dan akhir uji), lalu setiap butir: `result` bernilai `pass`, `fail`, atau `blocked` (huruf kecil), `evidence` berisi nama file bukti, `verifiedBy`, `verifiedOn` (format `YYYY-MM-DD`, di dalam jendela uji), dan `note`. Butir `fail` wajib punya catatan temuan; butir `blocked` wajib punya catatan tentang apa yang menghambat dan siapa yang membukanya. Butir opsional boleh dihapus bila tidak berlaku (tanpa paket solution zip, tanpa environment demo). Teks kriteria tidak boleh diubah; mengubah kriteria berarti permintaan perubahan.
+3. Periksa: `python3 tools/acceptance_check.py check <formulir> --summary-out <folder>/acceptance-summary.json`.
+
+| Kode keluar | Hasil | Artinya |
+|---|---|---|
+| 0 | `PASSED` | Semua butir di formulir `pass`, semua butir wajib ada, tidak ada error; formulir boleh ditandatangani |
+| 1 | `FAILED` | Ada butir `fail`; pilot belum diterima sampai diperbaiki dan diuji ulang |
+| 2 | `INCOMPLETE` | Tidak ada yang gagal, tetapi ada butir kosong, `blocked`, hilang, atau aturan pengisian dilanggar |
+| 3 | `MALFORMED` | File tidak bisa dibaca, bukan JSON, atau bukan formulir hasil EELP; mulai lagi dari templat |
+
+Pemeriksa ini tidak membuka bukti dan tidak menghubungi tenant: ia hanya memastikan catatannya lengkap dan konsisten. Menilai bukti dan menandatangani tetap pekerjaan manusia. Contoh formulir terisi ada di `tests/fixtures/acceptance/`; keduanya **sintetis** (klien fiktif Contoso, tanpa tenant) dan tidak boleh dipakai sebagai bukti. Uji penerimaan untuk rilis 1.3 belum pernah dijalankan.
+
 ## 13. Serah terima dan dukungan
 
 Serah terima terjadi setelah uji penerimaan ditandatangani. Tujuannya sederhana: setelah tanggal itu, klien bisa menjalankan EELP sendiri, dan akses tim implementasi dikurangi ke tingkat yang disepakati.
@@ -516,6 +541,17 @@ Batas dukungan setelah pilot ditetapkan di kontrak, bukan di panduan ini. Yang p
 3. Co-owner flow dan aplikasi dari pihak klien sudah ditambahkan.
 4. Akses tim implementasi sudah dikurangi sesuai kontrak, dan klien sudah mengganti kata sandi akun layanan.
 5. Jadwal tinjauan hak akses kuartalan pertama sudah ditetapkan.
+
+Butir-butir ini juga ada sebagai `ACC-HND-01` sampai `ACC-HND-08` di daftar periksa penerimaan (bagian 12.5).
+
+### 13.5 Templat lingkup pilot dan catatan serah terima
+
+`docs/packaging-pilot-scope.md` (bahasa Inggris) berisi dua templat. Keduanya hanya templat di repositori: belum ada penawaran yang dikirim atau dipublikasikan, dan tidak ada harga yang ditulis. Semua isian berbentuk `<...>`, termasuk harga, yang ditetapkan sendiri oleh pemilik.
+
+- **Templat lingkup pilot harga tetap** (bagian 1): para pihak, tanggal, harga dan tiga milestone (M1 paket siap: langkah pemilik O-01 sampai O-04 dan O-07; M2 terpasang dan lolos uji smoke; M3 diterima dan diserahterimakan), yang termasuk dan tidak termasuk lingkup, asumsi, tanggung jawab klien, prasyarat, batasan yang dinyatakan apa adanya, prosedur permintaan perubahan, dukungan, dan blok tanda tangan penerimaan yang memakai hasil `tools/acceptance_check.py`.
+- **Templat catatan serah terima** (bagian 3): apa yang diserahkan dan kepada siapa, kepemilikan akun dan komponen sejak tanggal serah terima, akses tim implementasi yang dicabut atau dikurangi, risiko yang diterima dan butir terbuka, kontak dukungan, dan tanda tangan.
+
+Batasan yang wajib tetap tertulis di penawaran (bagian 1.7 templat): managed solution belum ada dan pembuatannya adalah langkah pemilik; varian Dataverse masih eksperimental dan tidak ditawarkan; semua alat baru diuji offline; rilis 1.3 belum terpasang di tenant mana pun; empat celah pemisahan tugas diterima sebagai risiko. Jangan menghapus pernyataan ini agar penawaran terlihat lebih kuat; ubah hanya bila faktanya sudah berubah dan buktinya tersimpan.
 
 ## 14. Pertanyaan yang sering muncul
 

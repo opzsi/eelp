@@ -181,6 +181,7 @@ EELP-1.3.0.0-<client>/
   04-import/    guard dry-run and apply logs, eelp-backup-install/ (pac settings file, backups), pac solution list output
   05-access/    group member exports, Set-EELPSecurity verification output, external sharing screenshot
   06-smoke/     evidence per SMOKE item, signed sign-off sheet
+  07-acceptance/ filled acceptance results form, acceptance-summary.json, signed sign-off block and handover note (docs/packaging-acceptance.md, docs/packaging-pilot-scope.md)
   README.txt    who did what and when; repository commit of the release
 ```
 

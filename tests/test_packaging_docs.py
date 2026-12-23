@@ -12,7 +12,9 @@ OWNER = "docs/packaging-owner-checklist.md"
 DEMO = "docs/packaging-demo.md"
 QA = "docs/packaging-qa-report.md"
 SHOTS = "docs/screenshots"
-NEW_DOCS = [MANUAL, OWNER, DEMO, QA, SHOTS + "/README.md"]
+ACCEPTANCE = "docs/packaging-acceptance.md"
+SCOPE = "docs/packaging-pilot-scope.md"
+NEW_DOCS = [MANUAL, OWNER, DEMO, QA, SHOTS + "/README.md", ACCEPTANCE, SCOPE, "tests/fixtures/acceptance/README.md"]
 
 
 def read(rel):
@@ -62,7 +64,7 @@ class ManualTests(unittest.TestCase):
             self.assertGreater(len(body), 300, "section %r is too short to be written out" % s.split("\n", 1)[0])
 
     def test_manual_points_to_the_new_documents_and_keeps_the_honest_statements(self):
-        for rel in (OWNER, DEMO, QA, "tools/demo_reset.py"):
+        for rel in (OWNER, DEMO, QA, "tools/demo_reset.py", ACCEPTANCE, SCOPE, "tools/acceptance_check.py", "packaging/acceptance-checklist.json"):
             self.assertIn("`%s`" % rel, self.text)
         self.assertIn("Solution checker belum pernah dijalankan", self.text)
         self.assertIn("Tidak satu pun langkah ini dikerjakan", self.text)
