@@ -1,0 +1,82 @@
+{
+  "$comment": "EELP deployment settings, release 1.3.0.0, data source Dataverse. Replace every {{...}} value with the client's own value, keep filled copies outside the repository, then run: python3 tools/deployment_settings.py check <file>. No secret belongs in this file.",
+  "settingsFormat": "eelp-deployment-settings/1",
+  "release": "1.3.0.0",
+  "dataSource": "Dataverse",
+  "environment": {
+    "displayName": "{{ENVIRONMENT_DISPLAY_NAME}}",
+    "id": "{{ENVIRONMENT_ID}}",
+    "url": "{{ENVIRONMENT_URL}}"
+  },
+  "serviceAccount": "{{SERVICE_ACCOUNT_UPN}}",
+  "securityRoles": [
+    "EELP Employee",
+    "EELP Manager",
+    "EELP HR",
+    "EELP Finance",
+    "EELP Administrator"
+  ],
+  "EnvironmentVariables": [
+    {
+      "SchemaName": "eelp_AdministratorEmail",
+      "Value": "{{ADMINISTRATOR_EMAIL}}"
+    },
+    {
+      "SchemaName": "eelp_HumanResourcesMailbox",
+      "Value": "{{HUMAN_RESOURCES_MAILBOX}}"
+    },
+    {
+      "SchemaName": "eelp_FinanceMailbox",
+      "Value": "{{FINANCE_MAILBOX}}"
+    },
+    {
+      "SchemaName": "eelp_FinanceApprovers",
+      "Value": "{{FINANCE_APPROVERS}}"
+    },
+    {
+      "SchemaName": "eelp_ItServiceMailbox",
+      "Value": "{{IT_SERVICE_MAILBOX}}"
+    },
+    {
+      "SchemaName": "eelp_FacilitiesMailbox",
+      "Value": "{{FACILITIES_MAILBOX}}"
+    },
+    {
+      "SchemaName": "eelp_ApplicationUrl",
+      "Value": "{{APPLICATION_URL}}"
+    },
+    {
+      "SchemaName": "eelp_ApprovalsCenterUrl",
+      "Value": "https://make.powerautomate.com/approvals/received"
+    },
+    {
+      "SchemaName": "eelp_ExpenseThresholds",
+      "Value": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"
+    },
+    {
+      "SchemaName": "eelp_VisitorRetentionDays",
+      "Value": "30"
+    },
+    {
+      "SchemaName": "eelp_MaxAttachmentMegabytes",
+      "Value": "10"
+    }
+  ],
+  "ConnectionReferences": [
+    {
+      "LogicalName": "eelp_Dataverse",
+      "ConnectionId": "{{CONNECTION_ID_DATAVERSE}}",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_commondataserviceforapps"
+    },
+    {
+      "LogicalName": "eelp_Office365Outlook",
+      "ConnectionId": "{{CONNECTION_ID_OFFICE365OUTLOOK}}",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    {
+      "LogicalName": "eelp_Office365Users",
+      "ConnectionId": "{{CONNECTION_ID_OFFICE365USERS}}",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365users"
+    }
+  ]
+}

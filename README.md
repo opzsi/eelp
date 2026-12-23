@@ -104,7 +104,8 @@ Why polling: the approval runs must continue inside their own stage logic (escal
 | `app/` | `app-spec.md` (combined), `app-spec-sharepoint.md`, `app-spec-dataverse.md`, `theme/fluent-tokens.json` (day and night tokens), `media/` (36 icons in 72 day and night files, `NOTICE.md`) |
 | `dataverse/` | `tables.json`, `mapping.csv`, `security-roles.json`, `solution/` (pack-ready source), `migration-guide.md` |
 | `docs/` | `security-model.md`, `naming-conventions.md`, `app-flow-wiring.md`, `studio-build-checklist.md` (generated), `flow-deployment-guide.md`, `visual-qa-checklist.md`, `qa-report.md` |
-| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `app_scenarios.py` and `app_scenarios.json` (app persona simulator), `ps_syntax.mjs` (PowerShell syntax check) |
+| `tests/` | `validate.py`, `flowsim.py` (workflow simulator), `app_scenarios.py` and `app_scenarios.json` (app persona simulator), `ps_syntax.mjs` (PowerShell syntax check), `test_deployment_settings.py` (deployment settings checker tests) |
+| `packaging/` | Deployment settings templates for the SharePoint and Dataverse data sources (written by `tools/deployment_settings.py`, outside the generated paths of `tools/build.py`) |
 | `MANUAL.md` | User and administrator manual in Bahasa Indonesia |
 
 ## Data source and licensing
@@ -143,6 +144,7 @@ python3 tools/build.py                   # regenerate every generated file after
 python3 tests/run_flow_scenarios.py      # flow simulator: every scenario in flow/test-cases.json
 python3 tests/app_scenarios.py           # app persona simulator: every persona in tests/app_scenarios.json
 python3 tests/validate.py                # full validation, ends with PASSED
+python3 tests/test_deployment_settings.py   # deployment settings checker and templates
 ```
 
 Named end-to-end scenarios (state asserted after every step):
@@ -167,6 +169,21 @@ Prerequisites: PowerShell 7, `PnP.PowerShell`, a site you own, an Entra ID app r
 5. Optional: `./scripts/Import-SampleData.ps1 ... -DemoUserEmail <you> -DemoManagerEmail <your manager> -DemoDirectorEmail <their manager>`.
 6. Import the flows following `docs/flow-deployment-guide.md`.
 7. Build or update EELP from `app/app-spec-sharepoint.md` in the order of `docs/studio-build-checklist.md` (live app `bfcd97d9-68e8-4eea-a0e3-43d2a4d5515e`), import `app/media/`, run `docs/visual-qa-checklist.md`, publish.
+
+## Packaging
+
+EELP is delivered as a fixed-price implementation pilot into the client's own tenant, not as a hosted service. The packaging pack describes what ships and holds the per-client configuration contract:
+
+| Document or file | Content |
+|---|---|
+| `docs/packaging-inventory.md` | Every component (app, 13 flows per data source, lists and library, groups, Dataverse tables and roles, environment variables, connection references, template, scripts, sample data), each marked ships, spec-only or owner-export-needed; prerequisites; licensing notes; the deployment settings contract |
+| `packaging/deployment-settings.template.json` | Deployment settings template, SharePoint data source (fill-in tokens only, no secret, no tenant value) |
+| `packaging/deployment-settings.dataverse.template.json` | The same for the Dataverse data source (experimental) |
+| `tools/deployment_settings.py` | `check <file>` validates a filled settings file against the contract derived from `tools/schema.py`; `template` rewrites the templates |
+| `tests/test_deployment_settings.py` | Checker tests, including failure cases; run in CI |
+| `docs/PACKAGING-MANUAL-ID.md` | Implementer manual in Bahasa Indonesia (sections 1 to 4: the pack, prerequisites, configuration contract; later sections in progress) |
+
+State of the pack: no managed solution has been exported from a live tenant, nothing was installed in a tenant while the pack was prepared, and the Dataverse variant stays experimental. A managed solution with the app, the SharePoint flows, the environment variable definitions and the connection references is owner-export-needed (`docs/packaging-inventory.md` section 8).
 
 ## Evidence
 

@@ -4,3 +4,5 @@ __pycache__/
 # CSV backups written by scripts/Update-EELPRelease.ps1 (default ./eelp-backup-<timestamp>); they hold tenant data
 eelp-backup*/
 node_modules/
+# Filled deployment settings hold client mailboxes and connection IDs; keep them outside the repository (packaging/*.local.json is ignored as a safety net)
+packaging/*.local.json

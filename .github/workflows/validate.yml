@@ -1,4 +1,4 @@
-# Runs the EELP validator, the flow simulator and the app persona simulator on every push and pull request.
+# Runs the EELP validator, the flow simulator, the app persona simulator and the deployment settings tests on every push and pull request.
 # No secrets and no tenant access: the checks run against the repository; npm fetches only the js-yaml parser.
 name: validate
 
@@ -28,6 +28,8 @@ jobs:
         run: python tests/run_flow_scenarios.py
       - name: App persona simulator (every persona in tests/app_scenarios.json)
         run: python tests/app_scenarios.py
+      - name: Deployment settings checker tests (tools/deployment_settings.py, templates in packaging/)
+        run: python tests/test_deployment_settings.py
       - name: Validator (regenerates into a temporary folder and compares, then runs every check)
         env:
           EELP_JS_YAML: ${{ runner.temp }}/jsyaml/node_modules/js-yaml/dist/js-yaml.mjs

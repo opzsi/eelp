@@ -1,0 +1,146 @@
+{
+  "$comment": "EELP deployment settings, release 1.3.0.0, data source SharePoint. Replace every {{...}} value with the client's own value, keep filled copies outside the repository, then run: python3 tools/deployment_settings.py check <file>. No secret belongs in this file.",
+  "settingsFormat": "eelp-deployment-settings/1",
+  "release": "1.3.0.0",
+  "dataSource": "SharePoint",
+  "environment": {
+    "displayName": "{{ENVIRONMENT_DISPLAY_NAME}}",
+    "id": "{{ENVIRONMENT_ID}}",
+    "url": "{{ENVIRONMENT_URL}}"
+  },
+  "sharePoint": {
+    "siteUrl": "{{SITE_URL}}",
+    "pnpClientId": "{{PNP_CLIENT_ID}}"
+  },
+  "serviceAccount": "{{SERVICE_ACCOUNT_UPN}}",
+  "securityGroups": [
+    "EELP Employees",
+    "EELP Managers",
+    "EELP HR",
+    "EELP Finance",
+    "EELP Administrators"
+  ],
+  "EnvironmentVariables": [
+    {
+      "SchemaName": "eelp_SiteUrl",
+      "Value": "{{SITE_URL}}"
+    },
+    {
+      "SchemaName": "eelp_AdministratorEmail",
+      "Value": "{{ADMINISTRATOR_EMAIL}}"
+    },
+    {
+      "SchemaName": "eelp_HumanResourcesMailbox",
+      "Value": "{{HUMAN_RESOURCES_MAILBOX}}"
+    },
+    {
+      "SchemaName": "eelp_FinanceMailbox",
+      "Value": "{{FINANCE_MAILBOX}}"
+    },
+    {
+      "SchemaName": "eelp_FinanceApprovers",
+      "Value": "{{FINANCE_APPROVERS}}"
+    },
+    {
+      "SchemaName": "eelp_ItServiceMailbox",
+      "Value": "{{IT_SERVICE_MAILBOX}}"
+    },
+    {
+      "SchemaName": "eelp_FacilitiesMailbox",
+      "Value": "{{FACILITIES_MAILBOX}}"
+    },
+    {
+      "SchemaName": "eelp_ApplicationUrl",
+      "Value": "{{APPLICATION_URL}}"
+    },
+    {
+      "SchemaName": "eelp_ApprovalsCenterUrl",
+      "Value": "https://make.powerautomate.com/approvals/received"
+    },
+    {
+      "SchemaName": "eelp_ExpenseThresholds",
+      "Value": "IDR:500000:15000000;USD:50:1000;EUR:50:1000;SGD:70:1300"
+    },
+    {
+      "SchemaName": "eelp_VisitorRetentionDays",
+      "Value": "30"
+    },
+    {
+      "SchemaName": "eelp_MaxAttachmentMegabytes",
+      "Value": "10"
+    },
+    {
+      "SchemaName": "eelp_ListNewHireRequests",
+      "Value": "New Hire Requests"
+    },
+    {
+      "SchemaName": "eelp_ListOnboardingTasks",
+      "Value": "Onboarding Tasks"
+    },
+    {
+      "SchemaName": "eelp_ListLeaveRequests",
+      "Value": "Leave Requests"
+    },
+    {
+      "SchemaName": "eelp_ListLeaveBalances",
+      "Value": "Leave Balances"
+    },
+    {
+      "SchemaName": "eelp_ListAssets",
+      "Value": "Assets"
+    },
+    {
+      "SchemaName": "eelp_ListAssetAssignments",
+      "Value": "Asset Assignments"
+    },
+    {
+      "SchemaName": "eelp_ListVisitors",
+      "Value": "Visitors"
+    },
+    {
+      "SchemaName": "eelp_ListExpenseClaims",
+      "Value": "Expense Claims"
+    },
+    {
+      "SchemaName": "eelp_ListDocumentApprovals",
+      "Value": "Document Approvals"
+    },
+    {
+      "SchemaName": "eelp_ListLeaveBalanceTransactions",
+      "Value": "Leave Balance Transactions"
+    },
+    {
+      "SchemaName": "eelp_ListApprovalMatrix",
+      "Value": "Approval Matrix"
+    },
+    {
+      "SchemaName": "eelp_ListApprovalQueue",
+      "Value": "Approval Queue"
+    },
+    {
+      "SchemaName": "eelp_ListOperationsCounters",
+      "Value": "Operations Counters"
+    },
+    {
+      "SchemaName": "eelp_LibraryOnboardingDocuments",
+      "Value": "Onboarding Documents"
+    }
+  ],
+  "ConnectionReferences": [
+    {
+      "LogicalName": "eelp_SharePointOnline",
+      "ConnectionId": "{{CONNECTION_ID_SHAREPOINTONLINE}}",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+    },
+    {
+      "LogicalName": "eelp_Office365Outlook",
+      "ConnectionId": "{{CONNECTION_ID_OFFICE365OUTLOOK}}",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+    },
+    {
+      "LogicalName": "eelp_Office365Users",
+      "ConnectionId": "{{CONNECTION_ID_OFFICE365USERS}}",
+      "ConnectorId": "/providers/Microsoft.PowerApps/apis/shared_office365users"
+    }
+  ]
+}
